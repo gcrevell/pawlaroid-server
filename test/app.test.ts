@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { after, before, test } from 'node:test'
 import { v1Routes } from '../server/api/v1/routes.ts'
+import { defaultSettings } from '../server/settings/default-settings.ts'
 import { serverVersion } from '../server/version.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
@@ -31,7 +32,17 @@ test('GET /api/v1/info returns the server version, and that setup is needed', as
   const res = await fetch(`${base}/api/v1/info`)
   assert.equal(res.status, 200)
   assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8')
-  assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: true })
+  assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: true, publicUrl: null })
+})
+
+test('GET /api/v1/info returns the publicUrl setting when it is set', async () => {
+  const withPublicUrl = await startApp({ routes: v1Routes, settings: { ...defaultSettings, publicUrl: 'https://pupload.example.com' } })
+  try {
+    const res = await fetch(`${withPublicUrl.base}/api/v1/info`)
+    assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: true, publicUrl: 'https://pupload.example.com' })
+  } finally {
+    await withPublicUrl.close()
+  }
 })
 
 test('GET /api/v1/info says setup is not needed once there is an account', async () => {
@@ -39,7 +50,7 @@ test('GET /api/v1/info says setup is not needed once there is an account', async
   try {
     withAccount.db.prepare(`INSERT INTO users (username, created_at) VALUES ('alex', 0)`).run()
     const res = await fetch(`${withAccount.base}/api/v1/info`)
-    assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: false })
+    assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: false, publicUrl: null })
   } finally {
     await withAccount.close()
   }

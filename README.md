@@ -68,7 +68,7 @@ The API is versioned in its path, starting at `/api/v1`. A new version comes onl
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false }`: the server's version, from `PUPLOAD_VERSION`, or `dev` when that isn't set, and whether Pupload still needs its first account (`true` until one is made) |
+| `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false, "publicUrl": null }`: the server's version, from `PUPLOAD_VERSION`, or `dev` when that isn't set, whether Pupload still needs its first account (`true` until one is made), and the `publicUrl` setting, or null when it isn't set |
 | `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
 | `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. A session ends after 30 days unused. 401 for a wrong username or password, and 429 once the sign-in limit below is reached |
 | `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie and answers 204 |
@@ -105,7 +105,7 @@ For a change to the Dockerfile or how the server starts, check that the image bu
 docker build -t pupload:check .
 docker run -d --name pupload-check --read-only -v pupload-check-config:/config -p 127.0.0.1:17875:7875 pupload:check
 docker inspect -f '{{.State.Health.Status}}' pupload-check   # healthy within about 10 s
-curl 127.0.0.1:17875/api/v1/info                             # {"version":"dev","setupNeeded":true}
+curl 127.0.0.1:17875/api/v1/info                             # {"version":"dev","setupNeeded":true,"publicUrl":null}
 docker stop pupload-check
 docker run --rm -v pupload-check-config:/config --entrypoint ls pupload:check /config   # lists pupload.db and settings.json, with no -wal left over
 docker rm -f pupload-check && docker volume rm pupload-check-config

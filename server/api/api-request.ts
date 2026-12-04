@@ -5,6 +5,7 @@ export interface ApiRequest {
   req: IncomingMessage
   url: URL
   ip: string
+  params: Record<string, string>
   json: () => Promise<Record<string, unknown>>
   user: UserRow | undefined
   sessionId: number | undefined

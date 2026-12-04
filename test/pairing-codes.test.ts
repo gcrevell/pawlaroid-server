@@ -31,15 +31,20 @@ test('a code that was never made does not redeem', () => {
   assert.equal(codes.redeem('AAAA-AAAA-AAAA'), undefined)
 })
 
-test('a code works until 3 minutes after it was made', () => {
+test('a code redeems until its 3 minutes are up', () => {
   const { codes, at } = setup()
   const { code } = codes.create(1)
   at(3 * minute - 1)
   assert.ok(codes.redeem(code))
+})
 
-  const later = codes.create(1)
-  at(6 * minute - 1)
-  assert.equal(codes.redeem(later.code), undefined)
+test('a code stops redeeming the moment its 3 minutes are up, even right after another call', () => {
+  const { codes, at } = setup()
+  const { id, code } = codes.create(1)
+  at(3 * minute - 1)
+  assert.equal(codes.status(1, id).status, 'pending')
+  at(3 * minute)
+  assert.equal(codes.redeem(code), undefined)
 })
 
 test('a code typed by hand in lower case, with spaces, redeems', () => {

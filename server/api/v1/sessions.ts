@@ -26,6 +26,7 @@ export async function signIn(request: ApiRequest, { db, now, signInLimiter, cook
 }
 
 export function signOut(request: ApiRequest, { db, cookies }: AppContext): ApiResponse {
-  deleteSession(db, signedIn(request).sessionId)
-  return { status: 204, headers: { 'Set-Cookie': cookies.cleared } }
+  const { sessionId, via } = signedIn(request)
+  deleteSession(db, sessionId)
+  return via === 'cookie' ? { status: 204, headers: { 'Set-Cookie': cookies.cleared } } : { status: 204 }
 }

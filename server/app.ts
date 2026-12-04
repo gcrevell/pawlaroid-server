@@ -13,6 +13,7 @@ import { defaultSettings } from './settings/default-settings.ts'
 import type { Settings } from './settings/settings.ts'
 import { authenticate } from './sessions/authenticate.ts'
 import { currentSession } from './sessions/current-session.ts'
+import { createPairingCodes } from './sessions/pairing-codes.ts'
 import { sessionCookies } from './sessions/session-cookie.ts'
 import { createSignInLimiter } from './sessions/sign-in-limiter.ts'
 import { listWebFiles, type WebFile } from './web-files.ts'
@@ -28,7 +29,15 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): (req: IncomingMessage, res: ServerResponse) => void {
   const { db, setupCode, now = Date.now, settings = defaultSettings } = options
-  const context: AppContext = { db, setupCode, now, settings, cookies: sessionCookies(settings), signInLimiter: createSignInLimiter(now) }
+  const context: AppContext = {
+    db,
+    setupCode,
+    now,
+    settings,
+    cookies: sessionCookies(settings),
+    signInLimiter: createSignInLimiter(now),
+    pairingCodes: createPairingCodes(now),
+  }
   const webFiles = options.webDir === undefined ? new Map<string, WebFile>() : listWebFiles(options.webDir)
   return (req, res) => {
     respond(options.routes, webFiles, context, req, res).catch((err: unknown) => {

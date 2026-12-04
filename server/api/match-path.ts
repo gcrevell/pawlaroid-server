@@ -8,8 +8,10 @@ export function matchPath(routePath: string, pathname: string): Record<string, s
     const name = /^\{(.+)\}$/.exec(routeSegment)?.[1]
     if (name === undefined) {
       if (segment !== routeSegment) return undefined
-    } else if (segment === '') return undefined
-    else params[name] = segment
+    } else {
+      if (segment === '') return undefined
+      params[name] = segment
+    }
   }
   return params
 }

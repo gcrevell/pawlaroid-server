@@ -47,14 +47,16 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile)
   if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pupload only accepts this from its own pages.')
 
-  const matches = allRoutes.flatMap((route) => {
-    const params = matchPath(route.path, pathname)
-    return params === undefined ? [] : [{ route, params }]
-  })
+  const matches = allRoutes
+    .flatMap((route) => {
+      const params = matchPath(route.path, pathname)
+      return params === undefined ? [] : [{ route, params }]
+    })
+    .sort((a, b) => Object.keys(a.params).length - Object.keys(b.params).length)
   const match = matches.find((candidate) => candidate.route.method === req.method)
   if (match === undefined) {
     if (matches.length === 0) return sendError(res, pathname, 404, `There's nothing at ${pathname}.`)
-    const allowed = matches.map((candidate) => candidate.route.method)
+    const allowed = [...new Set(matches.map((candidate) => candidate.route.method))]
     return sendError(res, pathname, 405, `${pathname} only answers ${allowed.join(' and ')}.`, { Allow: allowed.join(', ') })
   }
   const { route, params } = match

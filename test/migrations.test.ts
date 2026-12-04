@@ -93,9 +93,20 @@ test('a session made before migration 3 keeps its row, with no device', () => {
 test('deleting a device deletes its sessions and no others', () => {
   const db = openDatabase(':memory:')
   db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0)`)
-  db.exec(`INSERT INTO devices (id, user_id, install_id, name, model, created_at, last_seen_at) VALUES (1, 1, 'a', 'Alex''s iPhone', 'iPhone17,1', 0, 0)`)
-  db.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, device_id) VALUES (1, 1, x'01', 0, 0, 1), (2, 1, x'02', 0, 0, NULL)`)
+  db.exec(`INSERT INTO devices (id, user_id, install_id, name, model, created_at, last_seen_at) VALUES (1, 1, 'a', 'Alex''s iPhone', 'iPhone17,1', 0, 0), (2, 1, 'b', 'Alex''s iPad', 'iPad16,1', 0, 0)`)
+  db.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, device_id) VALUES (1, 1, x'01', 0, 0, 1), (2, 1, x'02', 0, 0, NULL), (3, 1, x'03', 0, 0, 2)`)
   db.exec('DELETE FROM devices WHERE id = 1')
-  assert.deepEqual(db.prepare('SELECT id FROM sessions').all().map((row) => row.id), [2])
+  assert.deepEqual(db.prepare('SELECT id FROM sessions').all().map((row) => row.id), [2, 3])
+  db.close()
+})
+
+test('deleting a user deletes their devices and leaves other users alone', () => {
+  const db = openDatabase(':memory:')
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0), (2, 'sam', 0)`)
+  db.exec(`INSERT INTO devices (id, user_id, install_id, name, model, created_at, last_seen_at) VALUES (1, 1, 'a', 'Alex''s iPhone', 'iPhone17,1', 0, 0), (2, 2, 'a', 'Sam''s iPhone', 'iPhone17,1', 0, 0)`)
+  db.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, device_id) VALUES (1, 1, x'01', 0, 0, 1), (2, 2, x'02', 0, 0, 2)`)
+  db.exec('DELETE FROM users WHERE id = 2')
+  assert.deepEqual(db.prepare('SELECT id FROM devices').all().map((row) => row.id), [1])
+  assert.deepEqual(db.prepare('SELECT id FROM sessions').all().map((row) => row.id), [1])
   db.close()
 })

@@ -14,8 +14,10 @@ test('a good device comes back as sent', () => {
   assert.deepEqual(deviceFields({ device: good }), good)
 })
 
-test('an uppercase installId comes back in lowercase', () => {
-  assert.equal(deviceFields({ device: { ...good, installId: installId.toUpperCase() } }).installId, installId)
+test('an installId in upper or mixed case comes back in lowercase', () => {
+  for (const sent of [installId.toUpperCase(), '123E4567-e89b-12D3-A456-426614174000']) {
+    assert.equal(deviceFields({ device: { ...good, installId: sent } }).installId, installId)
+  }
 })
 
 test('a name comes back trimmed', () => {
@@ -36,21 +38,35 @@ test('a missing field or one that is not a string is a 400', () => {
 })
 
 test('an installId that is not a UUID is a 400', () => {
-  for (const bad of ['', 'not-a-uuid', '123e4567e89b12d3a456426614174000', `${installId}0`, '123e4567-e89b-12d3-a456-42661417400g']) {
-    rejects({ device: { ...good, installId: bad } }, /^A device installId is a UUID/)
+  const bad = [
+    '',
+    'not-a-uuid',
+    '123e4567e89b12d3a456426614174000',
+    '123e456-7e89b-12d3-a456-426614174000',
+    `${installId}0`,
+    '123e4567-e89b-12d3-a456-42661417400g',
+    `{${installId}}`,
+    `urn:uuid:${installId}`,
+    ` ${installId}`,
+    `${installId}\n`,
+  ]
+  for (const sent of bad) {
+    rejects({ device: { ...good, installId: sent } }, /^A device installId is a UUID/)
   }
 })
 
 test('a name must be 1 to 64 characters after trimming', () => {
-  for (const bad of ['', '   ', '\t\n', 'x'.repeat(65)]) {
+  for (const bad of ['', '   ', '\t\n', 'x'.repeat(65), '😀'.repeat(65)]) {
     rejects({ device: { ...good, name: bad } }, /^A device name is 1 to 64 characters/)
   }
   assert.equal(deviceFields({ device: { ...good, name: ` ${'x'.repeat(64)} ` } }).name, 'x'.repeat(64))
+  assert.equal(deviceFields({ device: { ...good, name: '😀'.repeat(64) } }).name, '😀'.repeat(64))
 })
 
 test('a model must be 1 to 64 characters', () => {
-  for (const bad of ['', 'x'.repeat(65)]) {
+  for (const bad of ['', 'x'.repeat(65), '😀'.repeat(65)]) {
     rejects({ device: { ...good, model: bad } }, /^A device model is 1 to 64 characters/)
   }
   assert.equal(deviceFields({ device: { ...good, model: 'x'.repeat(64) } }).model, 'x'.repeat(64))
+  assert.equal(deviceFields({ device: { ...good, model: '😀'.repeat(64) } }).model, '😀'.repeat(64))
 })

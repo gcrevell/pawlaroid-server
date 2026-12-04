@@ -62,7 +62,54 @@ test('Today and Yesterday follow the calendar on the 25-hour day clocks go back'
   assert.equal(lastSeen('2026-10-31T03:59:00Z', now, options), 'Oct 30, 2026')
 })
 
-test('a time that is not ISO throws and says what is expected', () => {
-  assert.throws(() => addedDate('last Tuesday', options), /Expected an ISO time like "2026-11-02T21:12:00Z", got "last Tuesday"\./)
-  assert.throws(() => lastSeen('', nineThirtyPm, options), /Expected an ISO time/)
+test('Today and Yesterday follow the calendar on the 23-hour day clocks go forward', () => {
+  const now = new Date('2026-03-09T03:30:00Z')
+  assert.equal(lastSeen('2026-03-08T05:00:00Z', now, options), 'Today, 12:00 AM')
+  assert.equal(lastSeen('2026-03-08T04:59:00Z', now, options), 'Yesterday, 11:59 PM')
+  assert.equal(lastSeen('2026-03-07T04:59:00Z', now, options), 'Mar 6, 2026')
+})
+
+test('Today and Yesterday follow a time zone ahead of UTC', () => {
+  const auckland = { locale: 'en-US', timeZone: 'Pacific/Auckland' }
+  assert.equal(lastSeen('2026-11-04T12:00:00Z', nineThirtyPm, auckland), 'Today, 1:00 AM')
+  assert.equal(lastSeen('2026-11-04T10:59:00Z', nineThirtyPm, auckland), 'Yesterday, 11:59 PM')
+})
+
+test('Yesterday holds in a locale with another calendar or other digits', () => {
+  const now = new Date('2026-11-23T02:00:00Z')
+  const seen = '2026-11-22T04:30:00Z'
+  for (const locale of ['fa-IR', 'ar-EG', 'en-US-u-ca-persian']) {
+    const time = new Intl.DateTimeFormat(locale, { timeZone: 'America/New_York', timeStyle: 'short' }).format(new Date(seen))
+    assert.equal(lastSeen(seen, now, { locale, timeZone: 'America/New_York' }), `Yesterday, ${time}`, locale)
+  }
+})
+
+test('another locale words the minutes, times and dates, and Just now, Today and Yesterday stay English', () => {
+  const german = { locale: 'de-DE', timeZone: 'America/New_York' }
+  assert.equal(lastSeen('2026-11-05T02:20:00Z', nineThirtyPm, german), 'vor 10 Minuten')
+  assert.equal(lastSeen('2026-11-04T04:59:59Z', nineThirtyPm, german), 'Yesterday, 23:59')
+  assert.equal(lastSeen('2026-10-14T16:00:00Z', nineThirtyPm, german), '14.10.2026')
+})
+
+test('without options, the locale and time zone are the runtime’s own', () => {
+  const { locale, timeZone } = new Intl.DateTimeFormat().resolvedOptions()
+  assert.equal(lastSeen('2026-11-04T04:59:59Z', nineThirtyPm), lastSeen('2026-11-04T04:59:59Z', nineThirtyPm, { locale, timeZone }))
+  assert.equal(addedDate('2026-11-02T21:12:00Z'), addedDate('2026-11-02T21:12:00Z', { locale, timeZone }))
+})
+
+test('a time that is not ISO with a time zone throws and says what is expected', () => {
+  for (const iso of ['last Tuesday', '', '2026-11-02', '2026-11-02T21:12:00', 'Nov 2 2026']) {
+    assert.throws(() => addedDate(iso, options), { message: `Expected an ISO time with a time zone, like "2026-11-02T21:12:00Z", got ${JSON.stringify(iso)}.` })
+  }
+  assert.throws(() => lastSeen('2026-11-02T21:12:00', nineThirtyPm, options), /Expected an ISO time with a time zone/)
+})
+
+test('a now that is not a valid Date throws and says so', () => {
+  assert.throws(() => lastSeen('2026-11-02T21:12:00Z', new Date('x'), options), { message: 'lastSeen needs now to be a valid Date, got Invalid Date.' })
+})
+
+test('a locale or time zone that is not valid throws, even when the answer would be Just now', () => {
+  const iso = nineThirtyPm.toISOString()
+  assert.throws(() => lastSeen(iso, nineThirtyPm, { locale: 'en-US', timeZone: 'Mars/Base' }), RangeError)
+  assert.throws(() => lastSeen(iso, nineThirtyPm, { locale: '', timeZone: 'America/New_York' }), RangeError)
 })

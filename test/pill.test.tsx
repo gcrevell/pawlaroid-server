@@ -31,5 +31,5 @@ test('a Pill draws its icon before its words, hidden from screen readers', () =>
 
 test('a Pill has no icon when icon is left out', () => {
   const { container } = render(<Pill>Archived</Pill>)
-  assert.equal(container.querySelector('svg'), null)
+  assert.ok(container.querySelector('svg') === null)
 })

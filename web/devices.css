@@ -1,0 +1,23 @@
+.devices-page {
+  --gutter: 16px;
+  width: 100%;
+  max-width: calc(1100px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding: 28px var(--gutter) 40px;
+}
+
+.devices-page h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+@media (width >= 600px) {
+  .devices-page { --gutter: 24px; padding-top: 40px; }
+}
+
+@media (width >= 1024px) {
+  .devices-page { --gutter: 32px; }
+}

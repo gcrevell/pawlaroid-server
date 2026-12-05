@@ -103,7 +103,7 @@ test('setup creates an admin, stores a hash that verifies, and info stops asking
   assert.equal(await verifyPassword('another long passphrase', row.password_hash), false)
 
   const info = await fetch(`${app.base}/api/v1/info`)
-  assert.deepEqual(await info.json(), { version: serverVersion(), setupNeeded: false })
+  assert.deepEqual(await info.json(), { version: serverVersion(), setupNeeded: false, publicUrl: null })
 }))
 
 test('a second setup gets 409', () => withApp(async (app) => {

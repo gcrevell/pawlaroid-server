@@ -69,7 +69,7 @@ test('a QrCode draws each finder as a ring around a rounded center, in the three
   }
 })
 
-test('a QrCode uses only #1A1824, so it stays dark in dark mode', () => {
+test('a QrCode paints its dots and finders in #1A1824, and in nothing else', () => {
   const { container } = render(<QrCode text={address} label={label} />)
   const painted = [...container.querySelectorAll('[fill], [stroke]')]
   assert.ok(painted.length > 100)

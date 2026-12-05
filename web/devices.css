@@ -23,3 +23,20 @@
 }
 
 .qr-code { display: block; width: 100%; height: auto; }
+
+.code-boxes { display: flex; gap: 8px; }
+.code-box {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  place-items: center;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font: 700 20px/1 var(--font-mono);
+  letter-spacing: 1px;
+}
+.code-box--waiting { color: var(--text-muted); }
+.code-box--expired { color: var(--text-muted); text-decoration: line-through; }

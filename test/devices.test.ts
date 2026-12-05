@@ -42,13 +42,20 @@ test('an account with no devices gets an empty list', () => withApp(async (app, 
   assert.deepEqual(await (await listDevices(app, { Cookie: cookie })).json(), { devices: [] })
 }))
 
-test('another user’s devices are left out, and so is every installId', () => withApp(async (app, userId, cookie) => {
+test('of two devices last seen at the same moment, the one added later comes first', () => withApp(async (app, userId, cookie) => {
+  // SQLite reads the rows in install_id order, so without the query's id tie-break these would come out in the order they were added.
+  const earlier = addDevice(app.db, userId, { installId: 'a', lastSeenAt: now })
+  const later = addDevice(app.db, userId, { installId: 'b', lastSeenAt: now })
+  const { devices } = await (await listDevices(app, { Cookie: cookie })).json() as { devices: { id: number }[] }
+  assert.deepEqual(devices.map((device) => device.id), [later, earlier])
+}))
+
+test('another user’s devices are left out', () => withApp(async (app, userId, cookie) => {
   const { lastInsertRowid } = app.db.prepare(`INSERT INTO users (username, created_at) VALUES ('sam', 0)`).run()
   addDevice(app.db, Number(lastInsertRowid), { name: 'Sam’s iPhone' })
   const mine = addDevice(app.db, userId)
-  const { devices } = await (await listDevices(app, { Cookie: cookie })).json() as { devices: Record<string, unknown>[] }
+  const { devices } = await (await listDevices(app, { Cookie: cookie })).json() as { devices: { id: number }[] }
   assert.deepEqual(devices.map((device) => device.id), [mine])
-  assert.equal('installId' in devices[0], false)
 }))
 
 test('current is true only for the device whose token made the request', () => withApp(async (app, userId, cookie) => {

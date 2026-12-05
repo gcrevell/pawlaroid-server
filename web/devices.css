@@ -36,7 +36,7 @@
   background: var(--surface-sunken);
   color: var(--text-primary);
   font: 700 20px/1 var(--font-mono);
-  letter-spacing: 1px;
+  letter-spacing: 0.08em;
 }
 .code-box--waiting { color: var(--text-muted); }
 .code-box--expired { color: var(--text-muted); text-decoration: line-through; }

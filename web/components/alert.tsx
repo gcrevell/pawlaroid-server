@@ -1,3 +1,30 @@
-export function Alert({ message }: { message: string | null }) {
-  return <p class="alert alert--error" role="alert" hidden={message === null}>{message}</p>
+import type { VNode } from 'preact'
+import { Icon } from './icon.tsx'
+
+export type AlertVariant = 'error' | 'warning' | 'info' | 'success'
+
+const icons = {
+  error: Icon.AlertError,
+  warning: Icon.AlertWarning,
+  info: Icon.AlertInfo,
+  success: Icon.AlertSuccess,
+}
+
+export interface AlertProps {
+  message: VNode | string | null
+  variant: AlertVariant
+  title?: string
+}
+
+export function Alert({ message, variant, title }: AlertProps) {
+  const Glyph = icons[variant]
+  return (
+    <div class={`alert alert--${variant}`} role="alert" hidden={message === null}>
+      <Glyph class="alert-icon" />
+      <div class="alert-body">
+        {title !== undefined && <strong class="alert-title">{title}</strong>}
+        <span>{message}</span>
+      </div>
+    </div>
+  )
 }

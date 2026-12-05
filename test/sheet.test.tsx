@@ -45,7 +45,7 @@ test('a Sheet is labeled by its title, an h2', () => {
 test('a Sheet shows its children in the body and its footer only when it has one', () => {
   const { dialog } = renderSheet(true)
   assert.equal(dialog.querySelector('.popover-body')?.textContent, 'Steps')
-  assert.equal(dialog.querySelector('.popover-foot'), null)
+  assert.ok(dialog.querySelector('.popover-foot') === null)
   render(<Sheet open title="With footer" onClose={() => {}} footer="Done">Steps</Sheet>)
   assert.equal(document.querySelector('.popover-foot')?.textContent, 'Done')
 })

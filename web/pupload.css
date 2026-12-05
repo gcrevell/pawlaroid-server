@@ -151,11 +151,11 @@ body {
 
 .pill {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   padding: 1px 10px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--pill-tone) 15%, transparent);
+  background: color-mix(in srgb, var(--pill-tone) var(--pill-tint, 15%), transparent);
   color: var(--pill-tone);
   font-size: 13px;
   font-weight: 600;
@@ -163,9 +163,10 @@ body {
   white-space: nowrap;
 }
 .pill--neutral { --pill-tone: var(--text-muted); }
+.pill--accent { --pill-tone: var(--accent-primary); --pill-tint: 10%; }
 .pill--success { --pill-tone: var(--state-success); }
 .pill--warning { --pill-tone: var(--state-warning); }
-.pill-icon { width: 14px; height: 14px; flex: none; }
+.pill-icon { width: 14px; height: 14px; flex: none; align-self: center; }
 
 .visually-hidden {
   position: absolute;

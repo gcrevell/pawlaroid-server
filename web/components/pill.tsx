@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { Icon, type IconName } from './icon.tsx'
 
 export interface PillProps {
-  tone?: 'neutral' | 'success' | 'warning'
+  tone?: 'neutral' | 'accent' | 'success' | 'warning'
   icon?: IconName
   children: ComponentChildren
 }

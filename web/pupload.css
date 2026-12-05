@@ -218,6 +218,7 @@ body {
 @keyframes spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 .labeled-spinner { display: inline-flex; align-items: center; gap: 10px; color: var(--text-secondary); }
+.labeled-spinner:has(> .spinner--lg) { gap: 14px; }
 
 html:has(dialog[open]) { overflow: hidden; }
 .modal {

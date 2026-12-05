@@ -32,7 +32,7 @@ async function get<T>(path: string, signal: AbortSignal | undefined): Promise<T>
     return undefined
   })
   if (!response.ok) throw new ApiError(errorOf(body))
-  if (body === undefined) throw new ApiError(problem)
+  if (typeof body !== 'object' || body === null) throw new ApiError(problem)
   return body as T
 }
 

@@ -10,7 +10,7 @@ const unreachable = "Couldn't reach Pupload. Check your connection and try again
 const problem = 'Pupload had a problem. Try again.'
 
 let assigned: string[]
-let requests: { path: string; signal: AbortSignal | null | undefined }[]
+let requests: { path: string; init: RequestInit | undefined }[]
 
 beforeEach(() => {
   assigned = []
@@ -25,7 +25,7 @@ afterEach(() => {
 
 function answer(respond: (signal: AbortSignal | null | undefined) => Response | Promise<Response>): void {
   mock.method(globalThis, 'fetch', (path: string, init?: RequestInit) => {
-    requests.push({ path, signal: init?.signal })
+    requests.push({ path, init })
     return Promise.resolve(respond(init?.signal))
   })
 }
@@ -39,16 +39,16 @@ async function rejection(promise: Promise<unknown>): Promise<unknown> {
   throw new Error('The call resolved, and it should have rejected.')
 }
 
-test('each call asks its own path and passes its signal on', async () => {
+test('each call is a plain GET of its own path, with its signal passed on', async () => {
   answer(() => Response.json({ user, devices: [] }))
   const signal = new AbortController().signal
   await getMe(signal)
   await getInfo(signal)
   await getDevices(signal)
   assert.deepEqual(requests, [
-    { path: '/api/v1/me', signal },
-    { path: '/api/v1/info', signal },
-    { path: '/api/v1/devices', signal },
+    { path: '/api/v1/me', init: { signal } },
+    { path: '/api/v1/info', init: { signal } },
+    { path: '/api/v1/devices', init: { signal } },
   ])
 })
 
@@ -84,11 +84,20 @@ test('a failure without an error in its body says Pupload had a problem', async 
     () => Response.json({}, { status: 500 }),
     () => Response.json({ error: 7 }, { status: 500 }),
     () => new Response('<h1>Bad gateway</h1>', { status: 502 }),
-    () => new Response('not JSON', { status: 200 }),
   ]
   for (const respond of responses) {
     answer(respond)
     const err = await rejection(getInfo())
+    assert.ok(err instanceof ApiError)
+    assert.equal(err.message, problem)
+    mock.restoreAll()
+  }
+})
+
+test('a success whose body is not a JSON object says Pupload had a problem', async () => {
+  for (const respond of [() => new Response('not JSON'), () => Response.json(null)]) {
+    answer(respond)
+    const err = await rejection(getMe())
     assert.ok(err instanceof ApiError)
     assert.equal(err.message, problem)
     mock.restoreAll()
@@ -114,4 +123,20 @@ test('an aborted call rejects with the AbortError fetch gave, not an ApiError', 
   assert.equal(err.name, 'AbortError')
   assert.equal(err, controller.signal.reason)
   assert.deepEqual(assigned, [])
+})
+
+test('a call aborted while its body is read rejects with the AbortError too', async () => {
+  answer((signal) => new Response(new ReadableStream({
+    start(stream) {
+      signal?.addEventListener('abort', () => stream.error(signal.reason))
+    },
+  })))
+  const controller = new AbortController()
+  const call = rejection(getDevices(controller.signal))
+  await new Promise((resolve) => setImmediate(resolve))
+  controller.abort()
+  const err = await call
+  assert.ok(err instanceof DOMException)
+  assert.equal(err.name, 'AbortError')
+  assert.equal(err, controller.signal.reason)
 })

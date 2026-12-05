@@ -15,6 +15,6 @@ export function setupCodeMatches(expected: string | undefined, given: string): b
   return want.length === have.length && timingSafeEqual(want, have)
 }
 
-function normalize(code: string): string {
+export function normalize(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, '')
 }

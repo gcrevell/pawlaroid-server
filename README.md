@@ -73,6 +73,7 @@ The API is versioned in its path, starting at `/api/v1`. A new version comes onl
 | `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. A session ends after 30 days unused. 401 for a wrong username or password, and 429 once the sign-in limit below is reached |
 | `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie if the request used one, and answers 204 |
 | `GET /api/v1/me` | `{ "user": { "id", "username", "isAdmin", "createdAt" } }`: the account that is signed in |
+| `POST /api/v1/pairing-codes` | Takes no body and makes a one-time code that pairs a device, replacing the signed-in user's previous one. Answers 201 with `{ "id", "code", "expiresAt" }`, like `7KQ2-M9XD-PL4R`, good for 3 minutes. Codes are kept in memory, so a restart drops them |
 
 Everything under the API needs the session cookie or a bearer token (`Authorization: Bearer <token>`, where the token is a session token like the cookie's), except `info`, setup and sign-in. A request with an `Authorization` header is judged by it alone, even if it also has a cookie, and any scheme but `Bearer` gets 401. Without a valid credential the API answers 401, and clears a cookie that no longer matches a session; a request that used a bearer token never gets `Set-Cookie`. A person who isn't an admin gets 403 from an endpoint that is for admins only.
 

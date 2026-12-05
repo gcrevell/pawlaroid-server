@@ -121,29 +121,37 @@ function addSession(app: StartedApp): string {
   return addDeviceSession(app.db, id, addDevice(app.db, id), 0)
 }
 
-function lastSeenAt(app: StartedApp): number {
-  return (app.db.prepare('SELECT last_seen_at FROM devices').get() as { last_seen_at: number }).last_seen_at
+function lastSeenAt(app: StartedApp): unknown[] {
+  return app.db.prepare('SELECT last_seen_at FROM devices ORDER BY id').all().map((row) => row.last_seen_at)
 }
 
-test('a device session used after the hour moves its device’s last_seen_at', () => withApp(async (app, _bearer, _cookie, clock) => {
+function lastUsedAt(app: StartedApp): unknown[] {
+  return app.db.prepare('SELECT last_used_at FROM sessions ORDER BY id').all().map((row) => row.last_used_at)
+}
+
+test('a device session used after the hour moves its own device’s last_seen_at and no other', () => withApp(async (app, _bearer, _cookie, clock) => {
   const token = addSession(app)
+  addSession(app)
   clock.t = hour + 1
   assert.equal((await get(app, '/api/v1/me', { Authorization: `Bearer ${token}` })).status, 200)
-  assert.equal(lastSeenAt(app), hour + 1)
+  assert.deepEqual(lastUsedAt(app), [0, 0, hour + 1, 0])
+  assert.deepEqual(lastSeenAt(app), [hour + 1, 0])
 }))
 
 test('a device session used within the hour leaves its device’s last_seen_at alone', () => withApp(async (app, _bearer, _cookie, clock) => {
   const token = addSession(app)
   clock.t = 59 * minute
   assert.equal((await get(app, '/api/v1/me', { Authorization: `Bearer ${token}` })).status, 200)
-  assert.equal(lastSeenAt(app), 0)
+  assert.deepEqual(lastSeenAt(app), [0])
 }))
 
 test('a browser session’s update touches no device', () => withApp(async (app, _bearer, cookie, clock) => {
   addSession(app)
+  addSession(app)
   clock.t = hour + 1
   assert.equal((await get(app, '/api/v1/me', { Cookie: `pupload_session=${cookie}` })).status, 200)
-  assert.equal(lastSeenAt(app), 0)
+  assert.deepEqual(lastUsedAt(app), [0, hour + 1, 0, 0])
+  assert.deepEqual(lastSeenAt(app), [0, 0])
 }))
 
 test('a request knows its session’s device, or null for a browser session', () => withApp(async (app, bearer, cookie) => {

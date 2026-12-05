@@ -151,3 +151,46 @@ test('10 wrong codes pause pairing, and a right code before that starts the coun
   assert.equal(res.headers.get('Retry-After'), '900')
   assert.deepEqual(await res.json(), { error: 'Too many failed sign-ins. Try again in 15 minutes.' })
 }))
+
+async function newCodeWithId(app: StartedApp, cookie: string): Promise<{ id: string; code: string }> {
+  return (await (await makeCode(app, { Cookie: cookie })).json()) as { id: string; code: string }
+}
+
+async function statusOf(app: StartedApp, cookie: string, id: string): Promise<unknown> {
+  const res = await fetch(`${app.base}/api/v1/pairing-codes/${id}`, { headers: { Cookie: cookie } })
+  assert.equal(res.status, 200)
+  return res.json()
+}
+
+test('a new code reads pending, and used with its device after a sign-in', () => withSignedInApp(async (app, cookie) => {
+  const { id, code } = await newCodeWithId(app, cookie)
+  assert.deepEqual(await statusOf(app, cookie, id), { status: 'pending', device: null })
+
+  const signedIn = await (await signInWithCode(app, { pairingCode: code })).json() as { device: { id: number; name: string } }
+  assert.deepEqual(await statusOf(app, cookie, id), { status: 'used', device: signedIn.device })
+}))
+
+test('a used code reads expired once its 3 minutes are up', () => withSignedInApp(async (app, cookie, clock) => {
+  const { id, code } = await newCodeWithId(app, cookie)
+  await signInWithCode(app, { pairingCode: code })
+  clock.t += 3 * 60 * 1000
+  assert.deepEqual(await statusOf(app, cookie, id), { status: 'expired', device: null })
+}))
+
+test('a replaced code, an unknown id and another user’s code read expired', () => withSignedInApp(async (app, cookie) => {
+  const replaced = await newCodeWithId(app, cookie)
+  const newer = await newCodeWithId(app, cookie)
+  assert.deepEqual(await statusOf(app, cookie, replaced.id), { status: 'expired', device: null })
+  assert.deepEqual(await statusOf(app, cookie, 'no-such-code'), { status: 'expired', device: null })
+
+  app.db.prepare(`INSERT INTO users (username, password_hash, is_admin, created_at) SELECT 'sam', password_hash, 0, 0 FROM users WHERE username = 'alex'`).run()
+  const sam = `pupload_session=${sessionToken(await signIn(app, { username: 'sam' }))}`
+  assert.deepEqual(await statusOf(app, sam, newer.id), { status: 'expired', device: null })
+}))
+
+test('asking for a code’s status without a session gets 401', () => withSignedInApp(async (app, cookie) => {
+  const { id } = await newCodeWithId(app, cookie)
+  const res = await fetch(`${app.base}/api/v1/pairing-codes/${id}`)
+  assert.equal(res.status, 401)
+  assert.deepEqual(await res.json(), { error: 'Sign in first.' })
+}))

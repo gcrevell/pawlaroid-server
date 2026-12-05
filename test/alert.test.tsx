@@ -32,7 +32,7 @@ test('an Alert shows its title in bold above its message, only when it has one',
   assert.equal(titled.firstElementChild?.tagName, 'STRONG')
   assert.equal(titled.firstElementChild?.className, 'alert-title')
   assert.equal(titled.textContent, "CarefulThis can't be undone.")
-  assert.equal(untitled.querySelector('.alert-title'), null)
+  assert.ok(untitled.querySelector('.alert-title') === null)
 })
 
 test('an Alert shows a string message', () => {

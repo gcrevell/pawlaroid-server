@@ -70,7 +70,7 @@ The API is versioned in its path, starting at `/api/v1`. A new version comes onl
 | --- | --- |
 | `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false, "publicUrl": null }`: the server's version, from `PUPLOAD_VERSION`, or `dev` when that isn't set, whether Pupload still needs its first account (`true` until one is made), and the `publicUrl` setting, or null when it isn't set |
 | `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
-| `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. With a `"device": { "installId", "name", "model" }` as well, it answers with `{ "user": …, "token", "device": { "id", "name" } }` and sets no cookie, and a `device` that breaks the rules gets 400. A session ends after 30 days unused. 401 for a wrong username or password, and 429 once the sign-in limit below is reached |
+| `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. With a `"device": { "installId", "name", "model" }` as well, it answers with `{ "user": …, "token", "device": { "id", "name" } }` and sets no cookie, and a `device` that breaks the rules gets 400. A `{ "pairingCode", "device" }` body signs in with a pairing code instead, answering the same way, and 400 if it has a `username` or no `device`. A session ends after 30 days unused. 401 for a wrong username or password, or a wrong, used or expired pairing code, and 429 once the sign-in limit below is reached |
 | `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie if the request used one, and answers 204 |
 | `GET /api/v1/me` | `{ "user": { "id", "username", "isAdmin", "createdAt" } }`: the account that is signed in |
 | `POST /api/v1/pairing-codes` | Takes no body and makes a one-time code that pairs a device, replacing the signed-in user's previous one. Answers 201 with `{ "id", "code", "expiresAt" }`, like `7KQ2-M9XD-PL4R`, good for 3 minutes. Codes are kept in memory, so a restart drops them |
@@ -79,7 +79,7 @@ Everything under the API needs the session cookie or a bearer token (`Authorizat
 
 Pupload clears expired sessions when it starts.
 
-After 10 failed sign-ins for one username from one address within 15 minutes, sign-in answers 429 with `Retry-After` until the oldest of them is 15 minutes old.
+After 10 failed sign-ins for one username from one address within 15 minutes, sign-in answers 429 with `Retry-After` until the oldest of them is 15 minutes old. Pairing codes count too: 10 wrong codes from one address within 15 minutes pause pairing from it.
 
 An error under `/api` answers with its HTTP status and a body of `{ "error": "…" }`, where the message is a sentence that can be shown to the person.
 

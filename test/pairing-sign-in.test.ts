@@ -5,12 +5,15 @@ import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
 const now = Date.UTC(2026, 11, 4, 12)
+const device = { installId: '123e4567-e89b-12d3-a456-426614174000', name: 'Alex’s iPhone', model: 'iPhone16,2' }
+const noCode = { error: 'That pairing code is wrong, used or expired. Make a new one on the Devices page.' }
 
-async function withSignedInApp(run: (app: StartedApp, cookie: string) => Promise<void>): Promise<void> {
-  const app = await startApp({ routes: v1Routes, now: () => now })
+async function withSignedInApp(run: (app: StartedApp, cookie: string, clock: { t: number }) => Promise<void>): Promise<void> {
+  const clock = { t: now }
+  const app = await startApp({ routes: v1Routes, now: () => clock.t })
   try {
     await createAccount(app)
-    await run(app, `pupload_session=${sessionToken(await signIn(app))}`)
+    await run(app, `pupload_session=${sessionToken(await signIn(app))}`, clock)
   } finally {
     await app.close()
   }
@@ -52,4 +55,89 @@ test('a cross-site request to make a pairing code gets 403', () => withSignedInA
   const res = await makeCode(app, { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' })
   assert.equal(res.status, 403)
   assert.deepEqual(await res.json(), { error: 'Pupload only accepts this from its own pages.' })
+}))
+
+async function newCode(app: StartedApp, cookie: string): Promise<string> {
+  return ((await (await makeCode(app, { Cookie: cookie })).json()) as { code: string }).code
+}
+
+function signInWithCode(app: StartedApp, fields: Record<string, unknown>): Promise<Response> {
+  return fetch(`${app.base}/api/v1/sessions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ device, ...fields }),
+  })
+}
+
+test('a pairing code signs a device in to the account that made it, with a token and no cookie', () => withSignedInApp(async (app, cookie) => {
+  app.db.prepare(`INSERT INTO users (username, is_admin, created_at) VALUES ('sam', 0, 0)`).run()
+  const res = await signInWithCode(app, { pairingCode: await newCode(app, cookie) })
+  assert.equal(res.status, 201)
+  assert.deepEqual(res.headers.getSetCookie(), [])
+  const body = await res.json() as { user: { username: string }; token: string; device: { id: number; name: string } }
+  assert.deepEqual(Object.keys(body), ['user', 'token', 'device'])
+  assert.equal(body.user.username, 'alex')
+  assert.deepEqual(body.device, { id: 1, name: 'Alex’s iPhone' })
+
+  const row = app.db.prepare('SELECT users.username FROM devices JOIN users ON users.id = devices.user_id').get() as { username: string }
+  assert.equal(row.username, 'alex')
+  const me = await fetch(`${app.base}/api/v1/me`, { headers: { Authorization: `Bearer ${body.token}` } })
+  assert.equal(((await me.json()) as { user: { username: string } }).user.username, 'alex')
+}))
+
+test('the code can be typed in lowercase and without its hyphens', () => withSignedInApp(async (app, cookie) => {
+  const code = await newCode(app, cookie)
+  assert.equal((await signInWithCode(app, { pairingCode: code.toLowerCase().replaceAll('-', '') })).status, 201)
+}))
+
+test('a wrong, used or expired code gets 401', () => withSignedInApp(async (app, cookie, clock) => {
+  const wrong = await signInWithCode(app, { pairingCode: '2222-2222-2222' })
+  assert.equal(wrong.status, 401)
+  assert.deepEqual(await wrong.json(), noCode)
+
+  const used = await newCode(app, cookie)
+  assert.equal((await signInWithCode(app, { pairingCode: used })).status, 201)
+  const again = await signInWithCode(app, { pairingCode: used })
+  assert.equal(again.status, 401)
+  assert.deepEqual(await again.json(), noCode)
+
+  const expired = await newCode(app, cookie)
+  clock.t += 3 * 60 * 1000
+  const late = await signInWithCode(app, { pairingCode: expired })
+  assert.equal(late.status, 401)
+  assert.deepEqual(await late.json(), noCode)
+}))
+
+test('a malformed body leaves the code usable', () => withSignedInApp(async (app, cookie) => {
+  const pairingCode = await newCode(app, cookie)
+  for (const fields of [{ pairingCode: 7 }, { pairingCode, device: 'iPhone' }, { pairingCode, device: { ...device, installId: 'not-a-uuid' } }]) {
+    assert.equal((await signInWithCode(app, fields)).status, 400)
+  }
+  assert.equal((await signInWithCode(app, { pairingCode })).status, 201)
+}))
+
+test('a pairingCode without a device gets 400 and the code stays usable', () => withSignedInApp(async (app, cookie) => {
+  const pairingCode = await newCode(app, cookie)
+  const res = await signInWithCode(app, { pairingCode, device: undefined })
+  assert.equal(res.status, 400)
+  assert.deepEqual(await res.json(), { error: 'Send device as an object with installId, name and model.' })
+  assert.equal((await signInWithCode(app, { pairingCode })).status, 201)
+}))
+
+test('a username with a pairingCode gets 400 and the code stays usable', () => withSignedInApp(async (app, cookie) => {
+  const pairingCode = await newCode(app, cookie)
+  const res = await signInWithCode(app, { pairingCode, username: 'alex', password: 'a long passphrase' })
+  assert.equal(res.status, 400)
+  assert.deepEqual(await res.json(), { error: 'Send either a username and password or a pairingCode, not both.' })
+  assert.equal((await signInWithCode(app, { pairingCode })).status, 201)
+}))
+
+test('10 wrong codes pause pairing, and a right code before that starts the count over', () => withSignedInApp(async (app, cookie) => {
+  for (let n = 0; n < 9; n++) assert.equal((await signInWithCode(app, { pairingCode: '2222-2222-2222' })).status, 401)
+  assert.equal((await signInWithCode(app, { pairingCode: await newCode(app, cookie) })).status, 201)
+  for (let n = 0; n < 10; n++) assert.equal((await signInWithCode(app, { pairingCode: '2222-2222-2222' })).status, 401)
+
+  const res = await signInWithCode(app, { pairingCode: await newCode(app, cookie) })
+  assert.equal(res.status, 429)
+  assert.match(res.headers.get('Retry-After') ?? '', /^\d+$/)
 }))

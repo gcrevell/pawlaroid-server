@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Button } from './button.tsx'
 import { Icon } from './icon.tsx'
 
 export interface CopyButtonProps {
@@ -11,18 +10,33 @@ export interface CopyButtonProps {
 
 const copiedForMs = 2000
 
+function selectAll(textarea: HTMLTextAreaElement, options?: FocusOptions) {
+  textarea.focus(options)
+  textarea.setSelectionRange(0, textarea.value.length)
+}
+
+function copyFromTextarea(textarea: HTMLTextAreaElement) {
+  const previous = document.activeElement
+  selectAll(textarea, { preventScroll: true })
+  let done: boolean
+  try {
+    done = document.execCommand('copy')
+  } catch {
+    done = false
+  }
+  if (done) {
+    textarea.blur()
+    if (previous instanceof HTMLElement && previous !== textarea) previous.focus({ preventScroll: true })
+  }
+  return done
+}
+
 async function copyText(text: string, textarea: HTMLTextAreaElement) {
   try {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    textarea.select()
-    textarea.setSelectionRange(0, text.length)
-    try {
-      return document.execCommand('copy')
-    } catch {
-      return false
-    }
+    return copyFromTextarea(textarea)
   }
 }
 
@@ -34,9 +48,7 @@ export function CopyButton({ text, label, look, disabled }: CopyButtonProps) {
 
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => {
-    if (!byHand) return
-    textarea.current?.focus()
-    textarea.current?.select()
+    if (byHand && textarea.current !== null) selectAll(textarea.current)
   }, [byHand])
 
   async function copy() {
@@ -49,17 +61,17 @@ export function CopyButton({ text, label, look, disabled }: CopyButtonProps) {
   }
 
   const Glyph = copied ? Icon.Check : Icon.Copy
-  const icon = <Glyph />
   return (
     <span class="copy">
-      {look === 'icon' ? (
-        <button type="button" class="icon-button" aria-label={label} disabled={disabled} onClick={() => void copy()}>{icon}</button>
-      ) : (
-        <Button variant="secondary" type="button" aria-label={label} disabled={disabled} onClick={() => void copy()}>
-          {icon}
-          {copied ? 'Copied' : label}
-        </Button>
-      )}
+      <button
+        type="button"
+        class={look === 'icon' ? 'icon-button' : 'icon-button icon-button--bordered'}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => void copy()}
+      >
+        <Glyph />
+      </button>
       <span class="visually-hidden" role="status">{copied ? 'Copied' : ''}</span>
       <textarea
         ref={textarea}

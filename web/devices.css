@@ -40,3 +40,6 @@
 }
 .code-box--waiting { color: var(--text-muted); }
 .code-box--expired { color: var(--text-muted); text-decoration: line-through; }
+
+.time-left-empty { display: inline-flex; align-items: baseline; padding: 1px 0; font-size: 13px; line-height: 20px; }
+.time-left-empty::before { content: '\200b'; }

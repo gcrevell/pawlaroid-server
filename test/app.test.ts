@@ -13,6 +13,10 @@ before(async () => {
       ...v1Routes,
       { method: 'GET', path: '/api/test/ping', auth: 'public', handle: () => ({ body: { pong: true } }) },
       { method: 'GET', path: '/api/test/ip', auth: 'public', handle: (request) => ({ body: { ip: request.ip } }) },
+      { method: 'GET', path: '/api/test/params', auth: 'public', handle: (request) => ({ body: { params: request.params } }) },
+      { method: 'GET', path: '/api/test/things/{id}', auth: 'public', handle: (request) => ({ body: { params: request.params } }) },
+      { method: 'GET', path: '/api/test/things/{id}/parts/{part}', auth: 'public', handle: (request) => ({ body: { params: request.params } }) },
+      { method: 'GET', path: '/api/test/things/new', auth: 'public', handle: () => ({ body: { literal: true } }) },
     ],
   })
   base = app.base
@@ -55,6 +59,55 @@ test('a route passed to createApp answers', async () => {
   const res = await fetch(`${base}/api/test/ping`)
   assert.equal(res.status, 200)
   assert.deepEqual(await res.json(), { pong: true })
+})
+
+test('a path parameter reaches the handler in request.params', async () => {
+  const res = await fetch(`${base}/api/test/things/abc123`)
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { params: { id: 'abc123' } })
+})
+
+test('several path parameters each reach the handler', async () => {
+  const res = await fetch(`${base}/api/test/things/abc123/parts/7`)
+  assert.deepEqual(await res.json(), { params: { id: 'abc123', part: '7' } })
+})
+
+test('request.params is empty on a route without parameters', async () => {
+  const res = await fetch(`${base}/api/test/params`)
+  assert.deepEqual(await res.json(), { params: {} })
+})
+
+test('another method on a route with a parameter is a 405', async () => {
+  const res = await fetch(`${base}/api/test/things/abc123`, { method: 'DELETE' })
+  assert.equal(res.status, 405)
+  assert.equal(res.headers.get('allow'), 'GET')
+})
+
+test('a path with an extra segment past a route with a parameter is a 404', async () => {
+  const res = await fetch(`${base}/api/test/things/abc123/extra`)
+  assert.equal(res.status, 404)
+})
+
+test('an empty segment where a parameter goes is a 404', async () => {
+  const res = await fetch(`${base}/api/test/things/`)
+  assert.equal(res.status, 404)
+})
+
+test('a literal route wins over a parameter route listed before it', async () => {
+  const res = await fetch(`${base}/api/test/things/new`)
+  assert.deepEqual(await res.json(), { literal: true })
+})
+
+test('a method that two matching routes both answer is named once in a 405', async () => {
+  const res = await fetch(`${base}/api/test/things/new`, { method: 'DELETE' })
+  assert.equal(res.status, 405)
+  assert.equal(res.headers.get('allow'), 'GET')
+  assert.deepEqual(await res.json(), { error: '/api/test/things/new only answers GET.' })
+})
+
+test('a query string is not part of what a parameter matches', async () => {
+  const res = await fetch(`${base}/api/test/things/abc123?part=7`)
+  assert.deepEqual(await res.json(), { params: { id: 'abc123' } })
 })
 
 test('request.ip is the address the request came from', async () => {

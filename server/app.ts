@@ -7,6 +7,7 @@ import type { AppContext } from './api/app-context.ts'
 import { clientAddress } from './api/client-address.ts'
 import { isCrossSite } from './api/cross-site.ts'
 import { HttpError } from './api/http-error.ts'
+import { matchPath } from './api/match-path.ts'
 import { readJson } from './api/read-json.ts'
 import type { Route } from './api/route.ts'
 import { defaultSettings } from './settings/default-settings.ts'
@@ -46,15 +47,21 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile)
   if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pupload only accepts this from its own pages.')
 
-  const routes = allRoutes.filter((route) => route.path === pathname)
-  const route = routes.find((candidate) => candidate.method === req.method)
-  if (route === undefined) {
-    if (routes.length === 0) return sendError(res, pathname, 404, `There's nothing at ${pathname}.`)
-    const allowed = routes.map((candidate) => candidate.method)
+  const matches = allRoutes
+    .flatMap((route) => {
+      const params = matchPath(route.path, pathname)
+      return params === undefined ? [] : [{ route, params }]
+    })
+    .sort((a, b) => Object.keys(a.params).length - Object.keys(b.params).length)
+  const match = matches.find((candidate) => candidate.route.method === req.method)
+  if (match === undefined) {
+    if (matches.length === 0) return sendError(res, pathname, 404, `There's nothing at ${pathname}.`)
+    const allowed = [...new Set(matches.map((candidate) => candidate.route.method))]
     return sendError(res, pathname, 405, `${pathname} only answers ${allowed.join(' and ')}.`, { Allow: allowed.join(', ') })
   }
+  const { route, params } = match
   try {
-    const request = apiRequest(req, context)
+    const request = apiRequest(req, context, params)
     const refreshedCookie = authenticate(route, request, context)
     sendResponse(res, withCookie(await route.handle(request, context), refreshedCookie))
   } catch (err) {
@@ -75,12 +82,13 @@ function withCookie(response: ApiResponse, cookie: string | undefined): ApiRespo
   return { ...response, headers: { ...response.headers, 'Set-Cookie': cookie } }
 }
 
-function apiRequest(req: IncomingMessage, { settings }: AppContext): ApiRequest {
+function apiRequest(req: IncomingMessage, { settings }: AppContext, params: Record<string, string>): ApiRequest {
   let body: Promise<Record<string, unknown>> | undefined
   return {
     req,
     url: new URL(req.url ?? '/', 'http://localhost'),
     ip: clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for']?.toString(), settings.trustedProxies),
+    params,
     json: () => (body ??= readJson(req)),
     user: undefined,
     sessionId: undefined,

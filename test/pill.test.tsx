@@ -23,7 +23,7 @@ test('a Pill draws its icon before its words, hidden from screen readers', () =>
   const { container } = render(<Pill tone="warning" icon="alert-warning">Expired</Pill>)
   const pill = container.querySelector('.pill')
   const icon = pill?.querySelector('svg')
-  assert.equal(pill?.firstChild, icon)
+  assert.ok(pill?.firstChild === icon)
   assert.equal(icon?.outerHTML, render(<Icon name="alert-warning" class="pill-icon" />).container.innerHTML)
   assert.equal(icon?.getAttribute('aria-hidden'), 'true')
   assert.equal(pill?.lastChild?.textContent, 'Expired')

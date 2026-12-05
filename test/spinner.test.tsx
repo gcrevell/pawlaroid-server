@@ -4,10 +4,13 @@ import { test } from 'node:test'
 import { render, screen } from '@testing-library/preact'
 import { Spinner } from '../web/components/spinner.tsx'
 
-test('a Spinner shows its label beside the ring, where it is read out', () => {
+test('a Spinner reads out its label after the ring, with no live region of its own', () => {
   const { container } = render(<Spinner label="Loading" />)
-  assert.equal(container.querySelector('.labeled-spinner')?.textContent, 'Loading')
-  assert.ok(screen.getByText('Loading'))
+  const root = container.querySelector('.labeled-spinner')
+  assert.deepEqual(Array.from(root?.childNodes ?? [], (node) => node.nodeName), ['SPAN', '#text'])
+  assert.equal(root?.lastChild?.textContent, 'Loading')
+  assert.equal(screen.getByText('Loading').closest('[aria-hidden]')?.outerHTML, undefined)
+  assert.equal(container.querySelector('[role], [aria-live]')?.outerHTML, undefined)
 })
 
 test('a Spinner hides its ring from screen readers', () => {

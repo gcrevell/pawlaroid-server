@@ -1,25 +1,11 @@
-import type { SVGAttributes, TargetedFocusEvent, TargetedKeyboardEvent } from 'preact'
+import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { Icon } from './icon.tsx'
 import { applyTheme, currentTheme, type Theme } from './theme.ts'
 
 const themes: Theme[] = ['auto', 'light', 'dark']
 const titles: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 const steps: Record<string, number | undefined> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
-
-const shapes = {
-  auto: () => <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" /></>,
-  light: () => <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></>,
-  dark: () => <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
-  close: () => <path d="M6 6l12 12M18 6L6 18" />,
-}
-
-function Icon({ name, ...svg }: SVGAttributes<SVGSVGElement> & { name: keyof typeof shapes }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...svg}>
-      {shapes[name]()}
-    </svg>
-  )
-}
 
 export function ThemePicker() {
   const [theme, setTheme] = useState(currentTheme)

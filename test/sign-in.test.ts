@@ -118,3 +118,81 @@ test('with an http publicUrl, the cookie is the plain one', () => withPublicUrl(
   const res = await signIn(app)
   assert.match(res.headers.getSetCookie()[0], /^pupload_session=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
 }))
+
+const installId = '123e4567-e89b-12d3-a456-426614174000'
+const device = { installId, name: 'Alex’s iPhone', model: 'iPhone16,2' }
+
+interface TokenAnswer {
+  user: { id: number; username: string }
+  token: string
+  device: { id: number; name: string }
+}
+
+function deviceRows(app: StartedApp): Record<string, unknown>[] {
+  return app.db.prepare('SELECT * FROM devices ORDER BY id').all().map((row) => ({ ...row }))
+}
+
+test('signing in with a device answers with a token and no cookie', () => withAccount(async (app) => {
+  const res = await signIn(app, { device })
+  assert.equal(res.status, 201)
+  assert.deepEqual(res.headers.getSetCookie(), [])
+  const body = await res.json() as TokenAnswer
+  assert.deepEqual(Object.keys(body), ['user', 'token', 'device'])
+  assert.equal(body.user.username, 'alex')
+  assert.match(body.token, /^[A-Za-z0-9_-]{43}$/)
+  assert.deepEqual(body.device, { id: 1, name: 'Alex’s iPhone' })
+  const session = app.db.prepare('SELECT device_id FROM sessions').get() as { device_id: number }
+  assert.equal(session.device_id, body.device.id)
+
+  const me = await fetch(`${app.base}/api/v1/me`, { headers: { Authorization: `Bearer ${body.token}` } })
+  assert.equal(me.status, 200)
+  assert.equal(((await me.json()) as { user: { username: string } }).user.username, 'alex')
+}))
+
+test('signing in again with the same installId keeps the device and overwrites its name and model', () => withAccount(async (app) => {
+  const first = await (await signIn(app, { device })).json() as TokenAnswer
+  const second = await (await signIn(app, { device: { ...device, installId: installId.toUpperCase(), name: 'Work iPhone', model: 'iPhone17,1' } })).json() as TokenAnswer
+  assert.equal(second.device.id, first.device.id)
+  assert.equal(second.device.name, 'Work iPhone')
+  const rows = deviceRows(app)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].name, 'Work iPhone')
+  assert.equal(rows[0].model, 'iPhone17,1')
+  assert.equal(sessionRows(app).length, 2)
+}))
+
+test('signing in again brings back an archived device', () => withAccount(async (app) => {
+  await signIn(app, { device })
+  app.db.prepare('UPDATE devices SET archived_at = 1').run()
+  await signIn(app, { device })
+  assert.equal(deviceRows(app)[0].archived_at, null)
+}))
+
+test("another user's installId makes a new device", () => withAccount(async (app) => {
+  app.db.prepare(`INSERT INTO users (username, password_hash, is_admin, created_at) SELECT 'sam', password_hash, 0, 0 FROM users WHERE username = 'alex'`).run()
+  const alex = await (await signIn(app, { device })).json() as TokenAnswer
+  const sam = await (await signIn(app, { username: 'sam', device })).json() as TokenAnswer
+  assert.notEqual(sam.device.id, alex.device.id)
+  assert.equal(deviceRows(app).length, 2)
+}))
+
+test('a device that breaks a rule gets 400 and makes no session or device', () => withAccount(async (app) => {
+  for (const bad of [null, 'iPhone', { ...device, installId: 'not-a-uuid' }, { ...device, name: '' }, { ...device, model: undefined }]) {
+    const res = await signIn(app, { device: bad })
+    assert.equal(res.status, 400)
+  }
+  assert.equal(sessionRows(app).length, 0)
+  assert.equal(deviceRows(app).length, 0)
+}))
+
+test('a device that breaks a rule does not count against the sign-in limit', () => withAccount(async (app) => {
+  for (let n = 0; n < 12; n++) assert.equal((await signIn(app, { device: 'iPhone' })).status, 400)
+  assert.equal((await signIn(app, { device })).status, 201)
+}))
+
+test('a wrong password with a device gets the same 401 and makes no device', () => withAccount(async (app) => {
+  const res = await signIn(app, { password: 'not the passphrase', device })
+  assert.equal(res.status, 401)
+  assert.deepEqual(await res.json(), noMatch)
+  assert.equal(deviceRows(app).length, 0)
+}))

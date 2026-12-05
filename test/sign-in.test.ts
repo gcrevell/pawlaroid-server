@@ -25,7 +25,9 @@ function sessionRows(app: StartedApp): Record<string, unknown>[] {
 test('signing in answers 201 with the user and a session cookie', () => withAccount(async (app) => {
   const res = await signIn(app)
   assert.equal(res.status, 201)
-  const { user } = await res.json() as { user: { id: number; username: string; isAdmin: boolean; createdAt: string } }
+  const body = await res.json() as { user: { id: number; username: string; isAdmin: boolean; createdAt: string } }
+  assert.deepEqual(Object.keys(body), ['user'])
+  const { user } = body
   assert.deepEqual(Object.keys(user), ['id', 'username', 'isAdmin', 'createdAt'])
   assert.equal(user.username, 'alex')
   assert.equal(user.isAdmin, true)
@@ -159,7 +161,25 @@ test('signing in again with the same installId keeps the device and overwrites i
   assert.equal(rows[0].name, 'Work iPhone')
   assert.equal(rows[0].model, 'iPhone17,1')
   assert.equal(sessionRows(app).length, 2)
+  const firstToken = await fetch(`${app.base}/api/v1/me`, { headers: { Authorization: `Bearer ${first.token}` } })
+  assert.equal(firstToken.status, 200)
 }))
+
+test('signing in again keeps when the device was added and moves when it was last seen', async () => {
+  const clock = { t: 1000 }
+  const app = await startApp({ routes: v1Routes, now: () => clock.t })
+  try {
+    await createAccount(app)
+    await signIn(app, { device })
+    clock.t = 5000
+    await signIn(app, { device })
+    const [row] = deviceRows(app)
+    assert.equal(row.created_at, 1000)
+    assert.equal(row.last_seen_at, 5000)
+  } finally {
+    await app.close()
+  }
+})
 
 test('signing in again brings back an archived device', () => withAccount(async (app) => {
   await signIn(app, { device })

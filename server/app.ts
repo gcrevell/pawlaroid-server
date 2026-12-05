@@ -101,6 +101,7 @@ function apiRequest(req: IncomingMessage, { settings }: AppContext, params: Reco
     json: () => (body ??= readJson(req)),
     user: undefined,
     sessionId: undefined,
+    deviceId: undefined,
     via: undefined,
   }
 }

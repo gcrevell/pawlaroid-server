@@ -1,17 +1,21 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { signedIn } from '../server/api/api-request.ts'
+import type { Route } from '../server/api/route.ts'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { createSession, sessionLifetime } from '../server/sessions/sessions.ts'
+import { addDevice, addDeviceSession } from './helpers/add-device.ts'
 import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
 const minute = 60 * 1000
 const hour = 60 * minute
 const cleared = 'pupload_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+const deviceIdRoute: Route = { method: 'GET', path: '/test/device-id', handle: (request) => ({ body: { deviceId: signedIn(request).deviceId } }) }
 
 async function withApp(run: (app: StartedApp, bearerToken: string, cookieToken: string, clock: { t: number }) => Promise<void>): Promise<void> {
   const clock = { t: 0 }
-  const app = await startApp({ routes: v1Routes, now: () => clock.t })
+  const app = await startApp({ routes: [...v1Routes, deviceIdRoute], now: () => clock.t })
   try {
     await createAccount(app)
     const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
@@ -110,4 +114,43 @@ test('GET / ignores the header and goes by the cookie alone', () => withApp(asyn
   assert.equal(res.status, 302)
   assert.equal(res.headers.get('location'), '/auth/login')
   assert.equal((await get(app, '/', { Authorization: 'Bearer not-a-session', Cookie: `pupload_session=${cookie}` })).status, 200)
+}))
+
+function addSession(app: StartedApp): string {
+  const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
+  return addDeviceSession(app.db, id, addDevice(app.db, id), 0)
+}
+
+function lastSeenAt(app: StartedApp): number {
+  return (app.db.prepare('SELECT last_seen_at FROM devices').get() as { last_seen_at: number }).last_seen_at
+}
+
+test('a device session used after the hour moves its device’s last_seen_at', () => withApp(async (app, _bearer, _cookie, clock) => {
+  const token = addSession(app)
+  clock.t = hour + 1
+  assert.equal((await get(app, '/api/v1/me', { Authorization: `Bearer ${token}` })).status, 200)
+  assert.equal(lastSeenAt(app), hour + 1)
+}))
+
+test('a device session used within the hour leaves its device’s last_seen_at alone', () => withApp(async (app, _bearer, _cookie, clock) => {
+  const token = addSession(app)
+  clock.t = 59 * minute
+  assert.equal((await get(app, '/api/v1/me', { Authorization: `Bearer ${token}` })).status, 200)
+  assert.equal(lastSeenAt(app), 0)
+}))
+
+test('a browser session’s update touches no device', () => withApp(async (app, _bearer, cookie, clock) => {
+  addSession(app)
+  clock.t = hour + 1
+  assert.equal((await get(app, '/api/v1/me', { Cookie: `pupload_session=${cookie}` })).status, 200)
+  assert.equal(lastSeenAt(app), 0)
+}))
+
+test('a request knows its session’s device, or null for a browser session', () => withApp(async (app, bearer, cookie) => {
+  const token = addSession(app)
+  const { id } = app.db.prepare('SELECT id FROM devices').get() as { id: number }
+  const deviceId = async (headers: Record<string, string>) => ((await (await get(app, '/test/device-id', headers)).json()) as { deviceId: number | null }).deviceId
+  assert.equal(await deviceId({ Authorization: `Bearer ${token}` }), id)
+  assert.equal(await deviceId({ Authorization: `Bearer ${bearer}` }), null)
+  assert.equal(await deviceId({ Cookie: `pupload_session=${cookie}` }), null)
 }))

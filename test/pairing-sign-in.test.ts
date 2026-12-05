@@ -188,6 +188,14 @@ test('a used code whose device is gone reads used with no device', () => withSig
   assert.deepEqual(await statusOf(app, cookie, id), { status: 'used', device: null })
 }))
 
+test('a used code never names another user’s device', () => withSignedInApp(async (app, cookie) => {
+  const { id, code } = await newCodeWithId(app, cookie)
+  assert.equal((await signInWithCode(app, { pairingCode: code })).status, 201)
+  app.db.prepare(`INSERT INTO users (username, created_at) VALUES ('sam', 0)`).run()
+  app.db.prepare(`UPDATE devices SET user_id = (SELECT id FROM users WHERE username = 'sam')`).run()
+  assert.deepEqual(await statusOf(app, cookie, id), { status: 'used', device: null })
+}))
+
 test('a replaced code, an unknown id and another user’s code read expired', () => withSignedInApp(async (app, cookie) => {
   const replaced = await newCodeWithId(app, cookie)
   const newer = await newCodeWithId(app, cookie)

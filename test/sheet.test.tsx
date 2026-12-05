@@ -39,7 +39,7 @@ test('a Sheet is labeled by its title, an h2', () => {
   const heading = screen.getByRole('heading', { level: 2, name: 'Pair a device' })
   assert.equal(dialog.getAttribute('aria-labelledby'), heading.id)
   assert.ok(heading.id)
-  assert.equal(screen.getByRole('dialog', { name: 'Pair a device' }), dialog)
+  assert.ok(screen.getByRole('dialog', { name: 'Pair a device' }) === dialog)
 })
 
 test('a Sheet shows its children in the body and its footer only when it has one', () => {

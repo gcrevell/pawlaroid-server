@@ -172,9 +172,20 @@ test('a new code reads pending, and used with its device after a sign-in', () =>
 
 test('a used code reads expired once its 3 minutes are up', () => withSignedInApp(async (app, cookie, clock) => {
   const { id, code } = await newCodeWithId(app, cookie)
-  await signInWithCode(app, { pairingCode: code })
-  clock.t += 3 * 60 * 1000
+  const res = await signInWithCode(app, { pairingCode: code })
+  assert.equal(res.status, 201)
+  const { device: signedInDevice } = await res.json() as { device: { id: number; name: string } }
+  clock.t += 3 * 60 * 1000 - 1
+  assert.deepEqual(await statusOf(app, cookie, id), { status: 'used', device: signedInDevice })
+  clock.t += 1
   assert.deepEqual(await statusOf(app, cookie, id), { status: 'expired', device: null })
+}))
+
+test('a used code whose device is gone reads used with no device', () => withSignedInApp(async (app, cookie) => {
+  const { id, code } = await newCodeWithId(app, cookie)
+  assert.equal((await signInWithCode(app, { pairingCode: code })).status, 201)
+  app.db.prepare('DELETE FROM devices').run()
+  assert.deepEqual(await statusOf(app, cookie, id), { status: 'used', device: null })
 }))
 
 test('a replaced code, an unknown id and another user’s code read expired', () => withSignedInApp(async (app, cookie) => {
@@ -186,6 +197,14 @@ test('a replaced code, an unknown id and another user’s code read expired', ()
   app.db.prepare(`INSERT INTO users (username, password_hash, is_admin, created_at) SELECT 'sam', password_hash, 0, 0 FROM users WHERE username = 'alex'`).run()
   const sam = `pupload_session=${sessionToken(await signIn(app, { username: 'sam' }))}`
   assert.deepEqual(await statusOf(app, sam, newer.id), { status: 'expired', device: null })
+}))
+
+test('a bearer token can ask for a code’s status', () => withSignedInApp(async (app, cookie) => {
+  const { id } = await newCodeWithId(app, cookie)
+  const { token } = await (await signIn(app, { device })).json() as { token: string }
+  const res = await fetch(`${app.base}/api/v1/pairing-codes/${id}`, { headers: { Authorization: `Bearer ${token}` } })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { status: 'pending', device: null })
 }))
 
 test('asking for a code’s status without a session gets 401', () => withSignedInApp(async (app, cookie) => {

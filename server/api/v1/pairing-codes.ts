@@ -9,7 +9,8 @@ export function createPairingCode(request: ApiRequest, { pairingCodes }: AppCont
 }
 
 export function pairingCodeStatus(request: ApiRequest, { db, pairingCodes }: AppContext): ApiResponse & { body: PairingCodeStatusResponse } {
-  const { status, deviceId } = pairingCodes.status(signedIn(request).user.id, request.params.id)
-  const device = deviceId === null ? undefined : db.prepare('SELECT id, name FROM devices WHERE id = ?').get(deviceId) as { id: number; name: string } | undefined
+  const { user } = signedIn(request)
+  const { status, deviceId } = pairingCodes.status(user.id, request.params.id)
+  const device = deviceId === null ? undefined : db.prepare('SELECT id, name FROM devices WHERE id = ? AND user_id = ?').get(deviceId, user.id) as { id: number; name: string } | undefined
   return { body: { status, device: device ?? null } }
 }

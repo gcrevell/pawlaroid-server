@@ -132,6 +132,15 @@ test('a username with a pairingCode gets 400 and the code stays usable', () => w
   assert.equal((await signInWithCode(app, { pairingCode })).status, 201)
 }))
 
+test('malformed bodies do not count toward the pause', () => withSignedInApp(async (app, cookie) => {
+  for (let n = 0; n < 4; n++) {
+    for (const fields of [{ pairingCode: 7 }, { pairingCode: '2222-2222-2222', device: 'iPhone' }, { pairingCode: '2222-2222-2222', username: 'alex' }]) {
+      assert.equal((await signInWithCode(app, fields)).status, 400)
+    }
+  }
+  assert.equal((await signInWithCode(app, { pairingCode: await newCode(app, cookie) })).status, 201)
+}))
+
 test('10 wrong codes pause pairing, and a right code before that starts the count over', () => withSignedInApp(async (app, cookie) => {
   for (let n = 0; n < 9; n++) assert.equal((await signInWithCode(app, { pairingCode: '2222-2222-2222' })).status, 401)
   assert.equal((await signInWithCode(app, { pairingCode: await newCode(app, cookie) })).status, 201)
@@ -139,5 +148,6 @@ test('10 wrong codes pause pairing, and a right code before that starts the coun
 
   const res = await signInWithCode(app, { pairingCode: await newCode(app, cookie) })
   assert.equal(res.status, 429)
-  assert.match(res.headers.get('Retry-After') ?? '', /^\d+$/)
+  assert.equal(res.headers.get('Retry-After'), '900')
+  assert.deepEqual(await res.json(), { error: 'Too many failed sign-ins. Try again in 15 minutes.' })
 }))

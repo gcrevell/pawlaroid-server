@@ -19,10 +19,9 @@ test('CodeBoxes shows each group of the code in its own box, hidden from screen 
 })
 
 test('CodeBoxes reads the code out a character at a time, with a comma between groups', () => {
-  const { boxes, copy } = show({ code, expired: false })
+  const { copy } = show({ code, expired: false })
   assert.equal(copy?.textContent, '7 K Q 2, M 9 X D, P L 4 R')
-  assert.equal(copy?.getAttribute('aria-hidden'), null)
-  assert.equal(boxes.some((box) => box.contains(copy)), false)
+  assert.ok(copy?.closest('[aria-hidden]') === null)
 })
 
 test('CodeBoxes starts the hidden copy with "Expired code: " once the code is expired', () => {
@@ -30,7 +29,7 @@ test('CodeBoxes starts the hidden copy with "Expired code: " once the code is ex
   assert.equal(copy?.textContent, 'Expired code: 7 K Q 2, M 9 X D, P L 4 R')
 })
 
-test('CodeBoxes strikes the code through once it is expired, and not before', () => {
+test('CodeBoxes marks every box expired once the code is expired, and none before', () => {
   const expired = show({ code, expired: true })
   assert.ok(expired.boxes.every((box) => box.classList.contains('code-box--expired')))
   const live = show({ code, expired: false })
@@ -41,7 +40,7 @@ test('CodeBoxes shows three boxes of dots and no hidden copy while the code is n
   const { boxes, copy } = show({ code: null, expired: false })
   assert.deepEqual(boxes.map((box) => box.textContent), ['····', '····', '····'])
   assert.ok(boxes.every((box) => box.getAttribute('aria-hidden') === 'true'))
-  assert.equal(copy, null)
+  assert.ok(copy === null)
 })
 
 test('CodeBoxes looks the same with a null code whether or not expired is set', () => {

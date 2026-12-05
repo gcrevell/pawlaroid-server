@@ -68,13 +68,14 @@ The API is versioned in its path, starting at `/api/v1`. A new version comes onl
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false }`: the server's version, from `PUPLOAD_VERSION`, or `dev` when that isn't set, and whether Pupload still needs its first account (`true` until one is made) |
+| `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false, "publicUrl": null }`: the server's version, from `PUPLOAD_VERSION`, or `dev` when that isn't set, whether Pupload still needs its first account (`true` until one is made), and the `publicUrl` setting, or null when it isn't set |
 | `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
 | `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. A session ends after 30 days unused. 401 for a wrong username or password, and 429 once the sign-in limit below is reached |
-| `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie and answers 204 |
+| `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie if the request used one, and answers 204 |
 | `GET /api/v1/me` | `{ "user": { "id", "username", "isAdmin", "createdAt" } }`: the account that is signed in |
+| `POST /api/v1/pairing-codes` | Takes no body and makes a one-time code that pairs a device, replacing the signed-in user's previous one. Answers 201 with `{ "id", "code", "expiresAt" }`, like `7KQ2-M9XD-PL4R`, good for 3 minutes. Codes are kept in memory, so a restart drops them |
 
-Everything under the API needs the session cookie, except `info`, setup and sign-in. Without a valid one it answers 401, and clears a cookie that no longer matches a session. A person who isn't an admin gets 403 from an endpoint that is for admins only.
+Everything under the API needs the session cookie or a bearer token (`Authorization: Bearer <token>`, where the token is a session token like the cookie's), except `info`, setup and sign-in. A request with an `Authorization` header is judged by it alone, even if it also has a cookie, and any scheme but `Bearer` gets 401. Without a valid credential the API answers 401, and clears a cookie that no longer matches a session; a request that used a bearer token never gets `Set-Cookie`. A person who isn't an admin gets 403 from an endpoint that is for admins only.
 
 Pupload clears expired sessions when it starts.
 
@@ -105,7 +106,7 @@ For a change to the Dockerfile or how the server starts, check that the image bu
 docker build -t pupload:check .
 docker run -d --name pupload-check --read-only -v pupload-check-config:/config -p 127.0.0.1:17875:7875 pupload:check
 docker inspect -f '{{.State.Health.Status}}' pupload-check   # healthy within about 10 s
-curl 127.0.0.1:17875/api/v1/info                             # {"version":"dev","setupNeeded":true}
+curl 127.0.0.1:17875/api/v1/info                             # {"version":"dev","setupNeeded":true,"publicUrl":null}
 docker stop pupload-check
 docker run --rm -v pupload-check-config:/config --entrypoint ls pupload:check /config   # lists pupload.db and settings.json, with no -wal left over
 docker rm -f pupload-check && docker volume rm pupload-check-config

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { after, test } from 'node:test'
 import { DatabaseError } from '../server/db/database-error.ts'
 import { loadMigrations, migrationsFolder } from '../server/db/load-migrations.ts'
+import { migrate } from '../server/db/migrate.ts'
 import { openDatabase } from '../server/db/open-database.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'pupload-migrations-'))
@@ -77,4 +78,35 @@ test('a gap in the numbers is refused, naming the folder and the missing number'
 test('files that start at 0002 are missing migration 1', () => {
   const folder = folderWith({ '0002-second.sql': 'SELECT 2' })
   assert.throws(() => loadMigrations(folder), refusal(`There's no migration 1 in ${folder}.`))
+})
+
+test('a session made before migration 3 keeps its row, with no device', () => {
+  const migrations = loadMigrations()
+  const db = openDatabase(':memory:', migrations.slice(0, 2))
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0)`)
+  db.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at) VALUES (1, 1, x'01', 0, 0)`)
+  migrate(db, migrations)
+  assert.deepEqual({ ...db.prepare('SELECT id, user_id, device_id FROM sessions').get() }, { id: 1, user_id: 1, device_id: null })
+  db.close()
+})
+
+test('deleting a device deletes its sessions and no others', () => {
+  const db = openDatabase(':memory:')
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0)`)
+  db.exec(`INSERT INTO devices (id, user_id, install_id, name, model, created_at, last_seen_at) VALUES (1, 1, 'a', 'Alex''s iPhone', 'iPhone17,1', 0, 0), (2, 1, 'b', 'Alex''s iPad', 'iPad16,1', 0, 0)`)
+  db.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, device_id) VALUES (1, 1, x'01', 0, 0, 1), (2, 1, x'02', 0, 0, NULL), (3, 1, x'03', 0, 0, 2)`)
+  db.exec('DELETE FROM devices WHERE id = 1')
+  assert.deepEqual(db.prepare('SELECT id FROM sessions').all().map((row) => row.id), [2, 3])
+  db.close()
+})
+
+test('deleting a user deletes their devices and leaves other users alone', () => {
+  const db = openDatabase(':memory:')
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0), (2, 'sam', 0)`)
+  db.exec(`INSERT INTO devices (id, user_id, install_id, name, model, created_at, last_seen_at) VALUES (1, 1, 'a', 'Alex''s iPhone', 'iPhone17,1', 0, 0), (2, 2, 'a', 'Sam''s iPhone', 'iPhone17,1', 0, 0)`)
+  db.exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_used_at, device_id) VALUES (1, 1, x'01', 0, 0, 1), (2, 2, x'02', 0, 0, 2)`)
+  db.exec('DELETE FROM users WHERE id = 2')
+  assert.deepEqual(db.prepare('SELECT id FROM devices').all().map((row) => row.id), [1])
+  assert.deepEqual(db.prepare('SELECT id FROM sessions').all().map((row) => row.id), [1])
+  db.close()
 })

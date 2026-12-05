@@ -7,12 +7,14 @@ import type { AppContext } from './api/app-context.ts'
 import { clientAddress } from './api/client-address.ts'
 import { isCrossSite } from './api/cross-site.ts'
 import { HttpError } from './api/http-error.ts'
+import { matchPath } from './api/match-path.ts'
 import { readJson } from './api/read-json.ts'
 import type { Route } from './api/route.ts'
 import { defaultSettings } from './settings/default-settings.ts'
 import type { Settings } from './settings/settings.ts'
 import { authenticate } from './sessions/authenticate.ts'
 import { currentSession } from './sessions/current-session.ts'
+import { createPairingCodes } from './sessions/pairing-codes.ts'
 import { sessionCookies } from './sessions/session-cookie.ts'
 import { createSignInLimiter } from './sessions/sign-in-limiter.ts'
 import { listWebFiles, type WebFile } from './web-files.ts'
@@ -28,7 +30,15 @@ export interface AppOptions {
 
 export function createApp(options: AppOptions): (req: IncomingMessage, res: ServerResponse) => void {
   const { db, setupCode, now = Date.now, settings = defaultSettings } = options
-  const context: AppContext = { db, setupCode, now, settings, cookies: sessionCookies(settings), signInLimiter: createSignInLimiter(now) }
+  const context: AppContext = {
+    db,
+    setupCode,
+    now,
+    settings,
+    cookies: sessionCookies(settings),
+    signInLimiter: createSignInLimiter(now),
+    pairingCodes: createPairingCodes(now),
+  }
   const webFiles = options.webDir === undefined ? new Map<string, WebFile>() : listWebFiles(options.webDir)
   return (req, res) => {
     respond(options.routes, webFiles, context, req, res).catch((err: unknown) => {
@@ -46,15 +56,21 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile)
   if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pupload only accepts this from its own pages.')
 
-  const routes = allRoutes.filter((route) => route.path === pathname)
-  const route = routes.find((candidate) => candidate.method === req.method)
-  if (route === undefined) {
-    if (routes.length === 0) return sendError(res, pathname, 404, `There's nothing at ${pathname}.`)
-    const allowed = routes.map((candidate) => candidate.method)
+  const matches = allRoutes
+    .flatMap((route) => {
+      const params = matchPath(route.path, pathname)
+      return params === undefined ? [] : [{ route, params }]
+    })
+    .sort((a, b) => Object.keys(a.params).length - Object.keys(b.params).length)
+  const match = matches.find((candidate) => candidate.route.method === req.method)
+  if (match === undefined) {
+    if (matches.length === 0) return sendError(res, pathname, 404, `There's nothing at ${pathname}.`)
+    const allowed = [...new Set(matches.map((candidate) => candidate.route.method))]
     return sendError(res, pathname, 405, `${pathname} only answers ${allowed.join(' and ')}.`, { Allow: allowed.join(', ') })
   }
+  const { route, params } = match
   try {
-    const request = apiRequest(req, context)
+    const request = apiRequest(req, context, params)
     const refreshedCookie = authenticate(route, request, context)
     sendResponse(res, withCookie(await route.handle(request, context), refreshedCookie))
   } catch (err) {
@@ -64,7 +80,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
 }
 
 function sendHome(req: IncomingMessage, res: ServerResponse, context: AppContext): void {
-  const { token, session } = currentSession(req.headers.cookie, context)
+  const { token, session } = currentSession(context.cookies.tokenFrom(req.headers.cookie), context)
   if (session !== undefined) return sendText(res, 200, 'hello world\n')
   res.writeHead(302, { Location: '/auth/login', ...(token === undefined ? {} : { 'Set-Cookie': context.cookies.cleared }) })
   res.end()
@@ -75,15 +91,17 @@ function withCookie(response: ApiResponse, cookie: string | undefined): ApiRespo
   return { ...response, headers: { ...response.headers, 'Set-Cookie': cookie } }
 }
 
-function apiRequest(req: IncomingMessage, { settings }: AppContext): ApiRequest {
+function apiRequest(req: IncomingMessage, { settings }: AppContext, params: Record<string, string>): ApiRequest {
   let body: Promise<Record<string, unknown>> | undefined
   return {
     req,
     url: new URL(req.url ?? '/', 'http://localhost'),
     ip: clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for']?.toString(), settings.trustedProxies),
+    params,
     json: () => (body ??= readJson(req)),
     user: undefined,
     sessionId: undefined,
+    via: undefined,
   }
 }
 

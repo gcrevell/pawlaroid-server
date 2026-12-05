@@ -71,7 +71,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
 }
 
 function sendHome(req: IncomingMessage, res: ServerResponse, context: AppContext): void {
-  const { token, session } = currentSession(req.headers.cookie, context)
+  const { token, session } = currentSession(context.cookies.tokenFrom(req.headers.cookie), context)
   if (session !== undefined) return sendText(res, 200, 'hello world\n')
   res.writeHead(302, { Location: '/auth/login', ...(token === undefined ? {} : { 'Set-Cookie': context.cookies.cleared }) })
   res.end()
@@ -92,6 +92,7 @@ function apiRequest(req: IncomingMessage, { settings }: AppContext, params: Reco
     json: () => (body ??= readJson(req)),
     user: undefined,
     sessionId: undefined,
+    via: undefined,
   }
 }
 

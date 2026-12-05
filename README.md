@@ -71,10 +71,10 @@ The API is versioned in its path, starting at `/api/v1`. A new version comes onl
 | `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false }`: the server's version, from `PUPLOAD_VERSION`, or `dev` when that isn't set, and whether Pupload still needs its first account (`true` until one is made) |
 | `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
 | `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. A session ends after 30 days unused. 401 for a wrong username or password, and 429 once the sign-in limit below is reached |
-| `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie and answers 204 |
+| `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie if the request used one, and answers 204 |
 | `GET /api/v1/me` | `{ "user": { "id", "username", "isAdmin", "createdAt" } }`: the account that is signed in |
 
-Everything under the API needs the session cookie, except `info`, setup and sign-in. Without a valid one it answers 401, and clears a cookie that no longer matches a session. A person who isn't an admin gets 403 from an endpoint that is for admins only.
+Everything under the API needs the session cookie or a bearer token (`Authorization: Bearer <token>`, where the token is a session token like the cookie's), except `info`, setup and sign-in. A request with an `Authorization` header is judged by it alone, even if it also has a cookie, and any scheme but `Bearer` gets 401. Without a valid credential the API answers 401, and clears a cookie that no longer matches a session; a request that used a bearer token never gets `Set-Cookie`. A person who isn't an admin gets 403 from an endpoint that is for admins only.
 
 Pupload clears expired sessions when it starts.
 

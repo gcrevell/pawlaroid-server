@@ -19,7 +19,7 @@ export interface AlertProps {
 export function Alert({ message, variant, title }: AlertProps) {
   const Glyph = icons[variant]
   return (
-    <div class={`alert alert--${variant}`} role="alert" hidden={message === null}>
+    <div class={`alert alert--${variant}`} role={variant === 'error' ? 'alert' : undefined} hidden={message === null}>
       <Glyph class="alert-icon" />
       <div class="alert-body">
         {title !== undefined && <strong class="alert-title">{title}</strong>}

@@ -23,6 +23,18 @@ for (const [variant, Glyph] of glyphs) {
   })
 }
 
+test('an Alert with the error variant has role="alert"', () => {
+  render(<Alert variant="error" message="That didn't work." />)
+  assert.ok(screen.getByRole('alert'))
+})
+
+for (const [variant] of glyphs.filter(([variant]) => variant !== 'error')) {
+  test(`an Alert with the ${variant} variant has no role`, () => {
+    const { container } = render(<Alert variant={variant} message="Saved." />)
+    assert.equal(container.querySelector('.alert')?.hasAttribute('role'), false)
+  })
+}
+
 test('an Alert shows its title in bold above its message, only when it has one', () => {
   const { container } = render(<>
     <Alert variant="warning" title="Careful" message="This can't be undone." />

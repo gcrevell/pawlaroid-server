@@ -13,7 +13,7 @@
     "prestart": "npm run build",
     "start": "node server/index.ts",
     "pretest": "npm run build",
-    "test": "node --import ./test/helpers/jsx.ts --test \"test/*.test.ts\" \"test/*.test.tsx\"",
+    "test": "node --enable-source-maps --import ./test/helpers/jsx.ts --test \"test/*.test.ts\" \"test/*.test.tsx\"",
     "typecheck": "tsc",
     "lint": "eslint ."
   },

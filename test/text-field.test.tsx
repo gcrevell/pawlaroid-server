@@ -4,10 +4,14 @@ import { test } from 'node:test'
 import { render, screen } from '@testing-library/preact'
 import { TextField } from '../web/components/text-field.tsx'
 
-// happy-dom has no spellcheck property, which Preact sets in a browser; without it Preact drops the attribute.
+// Browsers have spellcheck and autocorrect properties that happy-dom lacks, and Preact sets the property where there is one.
 Object.defineProperty(HTMLInputElement.prototype, 'spellcheck', {
   get(this: HTMLInputElement) { return this.getAttribute('spellcheck') !== 'false' },
   set(this: HTMLInputElement, value: boolean) { this.setAttribute('spellcheck', String(value)) },
+})
+Object.defineProperty(HTMLInputElement.prototype, 'autocorrect', {
+  get(this: HTMLInputElement) { return this.getAttribute('autocorrect') !== 'off' },
+  set(this: HTMLInputElement, value: boolean) { this.setAttribute('autocorrect', value ? 'on' : 'off') },
 })
 
 test('a TextField’s label names its input', () => {

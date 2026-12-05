@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useId, useRef } from 'preact/hooks'
+import { useId, useLayoutEffect, useRef } from 'preact/hooks'
 import { Icon } from './icon.tsx'
 
 export interface SheetProps {
@@ -13,8 +13,9 @@ export interface SheetProps {
 export function Sheet({ open, title, onClose, footer, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const pressedBackdrop = useRef(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (dialog.current === null) return
     if (open && !dialog.current.open) dialog.current.showModal()
     if (!open && dialog.current.open) dialog.current.close()
@@ -25,7 +26,11 @@ export function Sheet({ open, title, onClose, footer, children }: SheetProps) {
       ref={dialog}
       class="modal popover"
       aria-labelledby={titleId}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+      onPointerDown={(event) => { pressedBackdrop.current = event.target === event.currentTarget }}
+      onClick={(event) => {
+        if (pressedBackdrop.current && event.target === event.currentTarget) onClose()
+        pressedBackdrop.current = false
+      }}
       onClose={() => { if (open) onClose() }}
     >
       <div class="popover-inner">

@@ -1,8 +1,10 @@
 import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
-import { mock, test } from 'node:test'
+import { afterEach, mock, test } from 'node:test'
 import { fireEvent, render, screen } from '@testing-library/preact'
 import { Sheet } from '../web/components/sheet.tsx'
+
+afterEach(() => mock.restoreAll())
 
 function renderSheet(open: boolean, props: { footer?: string } = {}) {
   const onClose = mock.fn()
@@ -23,7 +25,13 @@ test('a Sheet opens as a modal dialog when open turns true, and closes when it t
   assert.equal(dialog.open, true)
   rerender(false)
   assert.equal(dialog.open, false)
-  showModal.mock.restore()
+})
+
+test('a Sheet rendered open opens as a modal dialog straight away', () => {
+  const showModal = mock.method(HTMLDialogElement.prototype, 'showModal')
+  const { dialog } = renderSheet(true)
+  assert.equal(showModal.mock.callCount(), 1)
+  assert.equal(dialog.open, true)
 })
 
 test('a Sheet is labeled by its title, an h2', () => {
@@ -61,10 +69,20 @@ test('a Sheet calls onClose once when the dialog closes itself, as it does on Es
 
 test('a Sheet calls onClose once for a click on the backdrop, and not for a click inside it', () => {
   const { dialog, onClose, rerender } = renderSheet(true)
+  fireEvent.pointerDown(screen.getByText('Steps'))
   fireEvent.click(screen.getByText('Steps'))
   assert.equal(onClose.mock.callCount(), 0)
+  fireEvent.pointerDown(dialog)
   fireEvent.click(dialog)
   assert.equal(onClose.mock.callCount(), 1)
   rerender(false)
   assert.equal(onClose.mock.callCount(), 1)
+})
+
+test('a Sheet stays open when a press starts inside it and ends on the backdrop', () => {
+  const { dialog, onClose } = renderSheet(true)
+  fireEvent.pointerDown(screen.getByText('Steps'))
+  fireEvent.click(dialog)
+  assert.equal(onClose.mock.callCount(), 0)
+  assert.equal(dialog.open, true)
 })

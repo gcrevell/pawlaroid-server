@@ -253,7 +253,7 @@ test('the tile draws nothing for the start step but the empty live region', () =
 })
 
 for (const device of [null, { id: 6, name: 'Alex’s iPhone' }]) {
-  test(`the tile draws nothing for the signed-in step, with ${device === null ? 'no device' : 'a named device'}, but the live region saying Signed in`, () => {
+  test(`with no live code before it, the tile draws nothing for the signed-in step, with ${device === null ? 'no device' : 'a named device'}, but the live region saying Signed in`, () => {
     const { container } = render(tile({ step: 'signed-in', device }, null))
     assert.ok(container.querySelector('.qr-tile') === null)
     assert.equal(container.children.length, 1)
@@ -263,13 +263,68 @@ for (const device of [null, { id: 6, name: 'Alex’s iPhone' }]) {
   })
 }
 
-test('the live region says Signed in in the same element Live had, and the tile goes', () => {
+const signedIn: PairingState = { step: 'signed-in', device: null }
+
+test('the live region says Signed in in the same element Live had', () => {
   const { container, rerender } = render(tile(live, 100))
   const before = region(container)
-  rerender(tile({ step: 'signed-in', device: null }, null))
+  rerender(tile(signedIn, null))
   assert.ok(region(container) === before)
   assert.equal(before?.textContent, 'Signed in')
+})
+
+test('in Signed in the tile keeps the live QR, the same svg and the same dots, hidden from screen readers with no role or label, in a white tile that CSS hides', () => {
+  const { container, rerender } = render(tile(live, 100))
+  const liveTile = container.querySelector('.qr-tile')
+  const svg = container.querySelector('svg.qr-code')
+  const dots = svg?.innerHTML
+  rerender(tile(signedIn, null))
+  assert.ok(container.querySelector('.qr-tile') === liveTile)
+  assert.ok(container.querySelector('svg.qr-code') === svg)
+  assert.equal(svg?.innerHTML, dots)
+  assert.ok(svg?.classList.contains('qr-code--signed-in'))
+  assert.equal(svg?.getAttribute('aria-hidden'), 'true')
+  assert.equal(svg?.getAttribute('role'), null)
+  assert.equal(svg?.getAttribute('aria-label'), null)
+  assert.equal(screen.queryAllByRole('img').length, 0)
+  assert.ok(liveTile?.classList.contains('qr-tile--signed-in'))
+  assert.equal(liveTile?.classList.contains('qr-tile--sunken'), false)
+  assert.equal(liveTile?.hasAttribute('inert'), true)
+})
+
+test('in Signed in the tile holds a tick, hidden from screen readers', () => {
+  const { container, rerender } = render(tile(live, 100))
+  assert.ok(container.querySelector('.qr-tick') === null)
+  rerender(tile(signedIn, null))
+  const tick = container.querySelector('.qr-tile > svg.qr-tick')
+  assert.ok(tick !== null)
+  assert.equal(tick?.getAttribute('aria-hidden'), 'true')
+  assert.equal(tick?.querySelectorAll('path').length, 1)
+})
+
+test('after Signed in, going back to start draws no tile, and a new code is a live QR with its label and no tick', () => {
+  const { container, rerender } = render(tile(live, 100))
+  rerender(tile(signedIn, null))
+  rerender(tile({ step: 'start' }, null))
   assert.ok(container.querySelector('.qr-tile') === null)
+  assert.equal(container.children.length, 1)
+  rerender(tile(making, null))
+  assert.ok(container.querySelector('.qr-tile')?.classList.contains('qr-tile--sunken'))
+  assert.equal(container.querySelector('.qr-tile')?.classList.contains('qr-tile--signed-in'), false)
+  rerender(tile(live, 180))
+  assert.ok(screen.getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.ok(container.querySelector('.qr-code--signed-in') === null)
+  assert.ok(container.querySelector('.qr-tick') === null)
+})
+
+test('Signed in keeps the QR of the last live code, not an earlier one', () => {
+  const { container, rerender } = render(tile(live, 100))
+  const first = container.querySelector('svg.qr-code')?.innerHTML
+  for (const state of [expired, making, { step: 'live', code: { ...code, id: 'c2', code: 'AAAA-BBBB-CCCC' }, deadline: 0 }] as PairingState[]) rerender(tile(state, 100))
+  const latest = container.querySelector('svg.qr-code')?.innerHTML
+  rerender(tile(signedIn, null))
+  assert.ok(latest !== first)
+  assert.equal(container.querySelector('svg.qr-code--signed-in')?.innerHTML, latest)
 })
 
 test('the live region is in the page, empty, from the start step, and is the same element when the code is made and goes live', () => {

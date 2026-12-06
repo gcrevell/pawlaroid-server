@@ -30,7 +30,8 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
 
   useEffect(() => {
     // Chrome leaves focus on a button that has just turned off until its next frame, so Copy code counts as lost too.
-    const lost = document.activeElement === document.body || document.activeElement?.matches(':disabled')
+    // Signed in keeps the tile until CSS hides it, which drops focus without a word, so focus on it counts as lost then.
+    const lost = document.activeElement === document.body || document.activeElement?.matches(':disabled') || (signedIn && document.activeElement === tile.current)
     if (making || ((failed || expired) && lost)) tile.current?.focus()
     else if (signedIn && lost) done.current?.focus()
   }, [making, failed, expired, signedIn])

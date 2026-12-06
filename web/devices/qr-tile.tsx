@@ -38,14 +38,20 @@ function useAnnouncement(state: PairingState, secondsLeft: number | null): strin
 
 // The live region is always in the page, empty before a code is made, so screen readers read "Making a code" when it arrives.
 // The failed tile's words are in it too, hidden from screen readers so they aren't read twice, and Try again is not.
+// The Signed in tile keeps the last live QR, in the same place in the tile so it is the same <svg>, for CSS to animate out.
 export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNewCode }: QrTileProps) {
   const announcement = useAnnouncement(state, secondsLeft)
+  const liveLink = useRef<string | null>(null)
+  if (state.step === 'live') liveLink.current = pairLink(address, state.code.code)
+  const signedInLink = state.step === 'signed-in' ? liveLink.current : null
+  const signedIn = signedInLink !== null
+  const white = state.step === 'live' || signedIn
   return (
     <>
       <div class="visually-hidden" role="status" aria-live="polite">{announcement}</div>
-      {(state.step === 'making' || state.step === 'live' || state.step === 'failed' || state.step === 'expired') && (
-        <div ref={tileRef} class={state.step === 'live' ? 'qr-tile' : 'qr-tile qr-tile--sunken'} tabindex={-1}>
-          {state.step === 'live' && <QrCode text={pairLink(address, state.code.code)} label="QR code to pair the Pupload app" />}
+      {(white || state.step === 'making' || state.step === 'failed' || state.step === 'expired') && (
+        <div ref={tileRef} class={`qr-tile${white ? '' : ' qr-tile--sunken'}${signedIn ? ' qr-tile--signed-in' : ''}`} tabindex={-1} inert={signedIn}>
+          {signedIn ? <QrCode text={signedInLink} signedIn /> : state.step === 'live' && <QrCode text={pairLink(address, state.code.code)} label="QR code to pair the Pupload app" />}
           {state.step === 'making' && <div class="qr-making" aria-hidden="true"><Spinner label="Making a code…" size="large" /></div>}
           {state.step === 'failed' && (
             <div class="qr-status">
@@ -64,6 +70,7 @@ export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNew
               </div>
             </>
           )}
+          {signedIn && <Icon.Check class="qr-tick" />}
         </div>
       )}
     </>

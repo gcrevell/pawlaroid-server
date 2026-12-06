@@ -635,10 +635,15 @@ for (const way of Object.keys(signInWays)) {
     assert.equal(confirm.querySelector('.step-title')?.textContent, 'In the app, confirm “Back up to http://192.168.1.20:7875 as alex?”')
   })
 
-  test(`Signed in, after ${way}: the QR, the time left and Or pair manually are gone, Done is shown, and the region says Signed in`, async () => {
+  test(`Signed in, after ${way}: the QR stays, hidden from screen readers and for CSS to hide, with a tick; the time left and Or pair manually are gone, Done is shown, and the region says Signed in`, async () => {
     const { dialog } = await signIn(way)
-    assert.ok(dialog.querySelector('.qr-tile') === null)
-    assert.ok(dialog.querySelector('svg.qr-code') === null)
+    const svg = dialog.querySelector('.qr-tile > svg.qr-code')
+    assert.ok(svg?.classList.contains('qr-code--signed-in'))
+    assert.equal(svg?.getAttribute('aria-hidden'), 'true')
+    assert.equal(svg?.getAttribute('role'), null)
+    assert.equal(svg?.getAttribute('aria-label'), null)
+    assert.equal(within(dialog.querySelector<HTMLElement>('.qr-tile') ?? dialog).queryAllByRole('img').length, 0)
+    assert.ok(dialog.querySelector('.qr-tile--signed-in > svg.qr-tick[aria-hidden="true"]'))
     assert.ok(dialog.querySelector('.time-left') === null)
     assert.ok(dialog.querySelector('.manual-pairing') === null)
     assert.equal(within(dialog).queryAllByRole('button', { name: /^Copy/ }).length, 0)
@@ -665,6 +670,7 @@ for (const way of Object.keys(signInWays)) {
       assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[true]], `after ${name}`)
       assert.ok(within(dialog).getByRole('button', { name: 'Show QR code', hidden: true }), `after ${name}`)
       assert.equal(statusText(), '', `after ${name}`)
+      assert.ok(dialog.querySelector('.qr-tile') === null, `after ${name}`)
       assert.equal(dialog.querySelectorAll('.step--done').length, 1, `after ${name}`)
       await act(() => cleanup())
     }
@@ -703,6 +709,7 @@ test('when a code is used, focus on the tile, Copy code or Copy address, which g
     target?.focus()
     assert.ok(document.activeElement === target, `before, on ${name}`)
     await signInWays['a check saying used']()
+    assert.equal(dialog.contains(target ?? null), name === 'the tile', `${name} is still in the page only if it is the tile`)
     assert.ok(document.activeElement === within(dialog).getByRole('button', { name: 'Done' }), `after, from ${name}`)
     await act(() => cleanup())
   }

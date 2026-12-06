@@ -310,16 +310,21 @@ test('Copy code copies the code with its dashes, and Copy address the origin', a
 
 const manualStatus = (dialog: HTMLElement) => dialog.querySelector('.manual-pairing > [role="status"]')?.textContent
 
-async function failToCopy(name: string) {
+async function failToCopy(name: string, presses = 1) {
   Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
   Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true })
   try {
     const { dialog } = renderDialog()
     await goLive()
-    window.getSelection()?.removeAllRanges()
-    fireEvent.click(within(dialog).getByRole('button', { name }))
-    await act(() => Promise.resolve())
-    return { dialog, selected: window.getSelection()?.toString() }
+    const title = dialog.querySelector('.step-title')
+    if (title) window.getSelection()?.selectAllChildren(title)
+    const said: (string | undefined)[] = []
+    for (let press = 0; press < presses; press++) {
+      fireEvent.click(within(dialog).getByRole('button', { name }))
+      await act(() => Promise.resolve())
+      said.push(manualStatus(dialog))
+    }
+    return { dialog, said, selected: window.getSelection()?.toString() }
   } finally {
     Reflect.deleteProperty(navigator, 'clipboard')
     Reflect.deleteProperty(document, 'execCommand')
@@ -336,6 +341,12 @@ test('when Copy address fails both ways, the address is selected and a live regi
   const { dialog, selected } = await failToCopy('Copy address')
   assert.equal(selected, address)
   assert.equal(manualStatus(dialog), "Couldn't copy. The address is selected, so copy it by hand.")
+})
+
+test('a second failure within 5 seconds changes the live region’s text, so it is read again', async () => {
+  const { said } = await failToCopy('Copy code', 3)
+  const words = "Couldn't copy. The code is selected, so copy it by hand."
+  assert.deepEqual(said, [words, `${words}\u00a0`, words])
 })
 
 test('the words about copying by hand are said for 5 seconds, then cleared', async () => {

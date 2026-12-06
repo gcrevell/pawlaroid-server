@@ -28,7 +28,8 @@ export function ManualPairing({ address, code }: ManualPairingProps) {
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const say = (words: string) => {
-    setSaid(words)
+    // Screen readers only read a region again when its text changes, so a repeat gets a trailing no-break space.
+    setSaid((saying) => saying === words ? `${words}\u00a0` : words)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setSaid(''), saidForMs)
   }

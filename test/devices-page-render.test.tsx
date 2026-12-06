@@ -292,3 +292,137 @@ test('retry does nothing unless the load has failed', async () => {
   assert.equal(calls.length, 3)
   assert.equal(page?.state.status, 'ready')
 })
+
+const focusWindow = () => act(() => { window.dispatchEvent(new Event('focus')) })
+const newDevice = { ...device, id: 6, name: 'Alex’s iPad', model: 'iPad16,3', createdAt: '2026-11-28T17:50:00.000Z', lastSeenAt: '2026-11-28T17:52:00.000Z' }
+const reloadsOf = () => calls.slice(3)
+const pillText = () => document.querySelector('.devices-heading .pill')?.textContent
+
+test('when the window regains focus, the page asks for the devices again and nothing else', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  assert.deepEqual(reloadsOf().map((call) => call.path), ['/api/v1/devices'])
+  assert.ok(!reloadsOf()[0].signal.aborted)
+})
+
+test("a reload's answer replaces the list and the count, and last seen counts from when it came", async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-28T17:44:00.000Z') })
+  render(<DevicesPage />)
+  await answerAll()
+  assert.ok(screen.getByRole('cell', { name: '4 minutes ago' }))
+  mock.timers.tick(10 * 60 * 1000)
+  await focusWindow()
+  await callTo('/api/v1/devices', 1).reply({ devices: [newDevice, device] })
+  assert.equal(pillText(), '2 devices')
+  assert.deepEqual(screen.getAllByRole('rowheader').map((cell) => cell.textContent), ['Alex’s iPad', 'Alex’s iPhone'])
+  assert.deepEqual(screen.getAllByRole('cell', { name: /ago$/ }).map((cell) => cell.textContent), ['2 minutes ago', '14 minutes ago'])
+})
+
+test('a reload does not go back to Loading while it is out', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  assert.ok(screen.getByRole('table', { name: 'Your devices' }))
+  assert.equal(liveRegion()?.textContent, '')
+})
+
+test('a failed reload keeps the list and says nothing, and the next focus tries again', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  await callTo('/api/v1/devices', 1).reply(busy, 503)
+  assert.equal(screen.getByRole('rowheader').textContent, 'Alex’s iPhone')
+  assert.equal(pillText(), '1 device')
+  assert.ok(document.querySelector('.alert') === null)
+  await focusWindow()
+  await callTo('/api/v1/devices', 2).fail()
+  assert.ok(document.querySelector('.alert') === null)
+  await focusWindow()
+  await callTo('/api/v1/devices', 3).reply({ devices: [newDevice, device] })
+  assert.equal(pillText(), '2 devices')
+  assert.equal(reloadsOf().length, 3)
+})
+
+test('a 401 on a reload sends the browser to sign in, and the list stays', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  await callTo('/api/v1/devices', 1).reply({ error: 'Sign in first.' }, 401)
+  assert.deepEqual(assigned, ['/auth/login'])
+  assert.equal(screen.getByRole('rowheader').textContent, 'Alex’s iPhone')
+})
+
+test('focus does nothing while the page is loading', async () => {
+  render(<DevicesPage />)
+  await focusWindow()
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await focusWindow()
+  assert.equal(calls.length, 3)
+})
+
+test('focus does nothing once the load has failed', async () => {
+  await failToLoad()
+  await focusWindow()
+  assert.equal(calls.length, 3)
+})
+
+test('reloadDevices does nothing until the page is ready', async () => {
+  render(<Probe />)
+  await act(() => { page?.reloadDevices() })
+  assert.equal(calls.length, 3)
+  await callTo('/api/v1/devices').reply(busy, 503)
+  await act(() => { page?.reloadDevices() })
+  assert.equal(calls.length, 3)
+})
+
+test('once the page has loaded, reloadDevices asks again, and its answer replaces devices and loadedAt', async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-28T17:44:00.000Z') })
+  render(<Probe />)
+  await answerAll()
+  mock.timers.tick(60_000)
+  await act(() => { page?.reloadDevices() })
+  await callTo('/api/v1/devices', 1).reply({ devices: [newDevice] })
+  assert.ok(page?.state.status === 'ready')
+  assert.deepEqual(page.state.devices, [newDevice])
+  assert.equal(page.state.loadedAt.toISOString(), '2026-11-28T17:45:00.000Z')
+  assert.deepEqual(page.state.user, user)
+})
+
+test('a newer reload cancels the one before, and the older answer never overwrites the newer', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  await focusWindow()
+  assert.deepEqual(reloadsOf().map((call) => call.signal.aborted), [true, false])
+  await callTo('/api/v1/devices', 2).reply({ devices: [newDevice, device] })
+  await callTo('/api/v1/devices', 1).reply({ devices: [] })
+  assert.equal(pillText(), '2 devices')
+  assert.equal(screen.getAllByRole('rowheader').length, 2)
+})
+
+test('an older reload that answers before the newer one has, changes nothing', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  await focusWindow()
+  await callTo('/api/v1/devices', 1).reply({ devices: [] })
+  assert.equal(pillText(), '1 device')
+  assert.equal(screen.getByRole('rowheader').textContent, 'Alex’s iPhone')
+})
+
+test('unmounting cancels a reload that is out', async () => {
+  const { unmount } = render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  await act(() => unmount())
+  assert.ok(reloadsOf()[0].signal.aborted)
+})
+
+test('focus does nothing once the page has gone', async () => {
+  const { unmount } = render(<DevicesPage />)
+  await answerAll()
+  await act(() => unmount())
+  await focusWindow()
+  assert.equal(calls.length, 3)
+})

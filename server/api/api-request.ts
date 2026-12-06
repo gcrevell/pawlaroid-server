@@ -10,11 +10,12 @@ export interface ApiRequest {
   json: () => Promise<Record<string, unknown>>
   user: UserRow | undefined
   sessionId: number | undefined
+  deviceId: number | null | undefined
   via: Credential['via'] | undefined
 }
 
-export function signedIn(request: ApiRequest): { user: UserRow; sessionId: number; via: Credential['via'] } {
-  const { user, sessionId, via } = request
-  if (user === undefined || sessionId === undefined || via === undefined) throw new Error('This route needs auth set to user or admin to know who is signed in.')
-  return { user, sessionId, via }
+export function signedIn(request: ApiRequest): { user: UserRow; sessionId: number; deviceId: number | null; via: Credential['via'] } {
+  const { user, sessionId, deviceId, via } = request
+  if (user === undefined || sessionId === undefined || deviceId === undefined || via === undefined) throw new Error('This route needs auth set to user or admin to know who is signed in.')
+  return { user, sessionId, deviceId, via }
 }

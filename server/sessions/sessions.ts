@@ -20,20 +20,28 @@ export function deleteSession(db: DatabaseSync, sessionId: number): void {
 }
 
 export function touchSession(db: DatabaseSync, sessionId: number, now: number): void {
-  db.prepare('UPDATE sessions SET last_used_at = ? WHERE id = ?').run(now, sessionId)
+  db.exec('BEGIN')
+  try {
+    db.prepare('UPDATE sessions SET last_used_at = ? WHERE id = ?').run(now, sessionId)
+    db.prepare('UPDATE devices SET last_seen_at = ? WHERE id = (SELECT device_id FROM sessions WHERE id = ?)').run(now, sessionId)
+    db.exec('COMMIT')
+  } catch (err) {
+    if (db.isTransaction) db.exec('ROLLBACK')
+    throw err
+  }
 }
 
 export function deleteExpiredSessions(db: DatabaseSync, now: number): void {
   db.prepare('DELETE FROM sessions WHERE last_used_at < ?').run(now - sessionLifetime)
 }
 
-export function findSession(db: DatabaseSync, token: string): { sessionId: number; lastUsedAt: number; user: UserRow } | undefined {
+export function findSession(db: DatabaseSync, token: string): { sessionId: number; deviceId: number | null; lastUsedAt: number; user: UserRow } | undefined {
   const row = db.prepare(`
-    SELECT sessions.id AS session_id, sessions.last_used_at, users.id, users.username, users.is_admin, users.created_at
+    SELECT sessions.id AS session_id, sessions.device_id, sessions.last_used_at, users.id, users.username, users.is_admin, users.created_at
     FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ?
-  `).get(tokenHash(token)) as (UserRow & { session_id: number; last_used_at: number }) | undefined
+  `).get(tokenHash(token)) as (UserRow & { session_id: number; device_id: number | null; last_used_at: number }) | undefined
   if (row === undefined) return undefined
-  const { session_id: sessionId, last_used_at: lastUsedAt, ...user } = row
-  return { sessionId, lastUsedAt, user }
+  const { session_id: sessionId, device_id: deviceId, last_used_at: lastUsedAt, ...user } = row
+  return { sessionId, deviceId, lastUsedAt, user }
 }

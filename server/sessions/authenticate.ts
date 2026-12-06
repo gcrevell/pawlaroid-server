@@ -20,6 +20,7 @@ export function authenticate(route: Route, request: ApiRequest, context: AppCont
 
   request.user = session.user
   request.sessionId = session.sessionId
+  request.deviceId = session.deviceId
   request.via = via
   if (now() - session.lastUsedAt < touchInterval) return undefined
   touchSession(db, session.sessionId, now())

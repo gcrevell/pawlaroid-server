@@ -15,21 +15,17 @@ export interface QrTileProps {
 const warnAtSeconds = 60
 const lastWarnAtSeconds = 30
 
-function plural(count: number, unit: string) {
-  return `${count} ${unit}${count === 1 ? '' : 's'}`
-}
-
 // The text changes only when a state does, or at 1 minute and 30 seconds, so it is read out then and not every second.
 function useAnnouncement(state: PairingState, secondsLeft: number | null): string {
-  const lifetime = useRef<{ codeId: string, minutes: number } | null>(null)
+  const said = useRef<{ codeId: string, text: string } | null>(null)
   if (state.step === 'making') return 'Making a code'
   if (state.step !== 'live') return ''
-  if (secondsLeft !== null && lifetime.current?.codeId !== state.code.id) {
-    lifetime.current = { codeId: state.code.id, minutes: Math.max(1, Math.ceil(secondsLeft / 60)) }
-  }
-  if (secondsLeft !== null && secondsLeft <= lastWarnAtSeconds) return '30 seconds left'
-  if (secondsLeft !== null && secondsLeft <= warnAtSeconds) return '1 minute left'
-  return lifetime.current ? `Code ready, ${plural(lifetime.current.minutes, 'minute')} left` : 'Code ready'
+  if (said.current?.codeId !== state.code.id) said.current = { codeId: state.code.id, text: 'Code ready' }
+  if (secondsLeft === null) return said.current.text
+  if (secondsLeft <= lastWarnAtSeconds) said.current.text = '30 seconds left'
+  else if (secondsLeft <= warnAtSeconds) said.current.text = '1 minute left'
+  else if (said.current.text === 'Code ready') said.current.text = `Code ready, ${Math.ceil(secondsLeft / 60)} minutes left`
+  return said.current.text
 }
 
 // Draws nothing for the start, failed, expired and signed-in steps until #103 to #105 add them.

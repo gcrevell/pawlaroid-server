@@ -137,7 +137,7 @@
   border-radius: var(--radius-panel);
   background: #FFFFFF;
 }
-.qr-tile:focus { outline: none; }
+.qr-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .qr-tile--sunken { background: var(--surface-sunken); }
 .qr-making .labeled-spinner { flex-direction: column; gap: 12px; font-size: 14px; }
 

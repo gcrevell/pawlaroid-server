@@ -117,11 +117,16 @@ test('a new code takes its minutes from its own first seconds left', () => {
   assert.equal(region(container)?.textContent, 'Code ready, 2 minutes left')
 })
 
-test('a live tile with no seconds left yet says Code ready, with no minutes, and gains them once known', () => {
+test('a live tile with no seconds left says Code ready until they are known, then holds what it last said', () => {
   const { container, rerender } = render(tile(live, null))
   assert.equal(region(container)?.textContent, 'Code ready')
   rerender(tile(live, 180))
   assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+  rerender(tile(live, null))
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+  rerender(tile(live, 25))
+  rerender(tile(live, null))
+  assert.equal(region(container)?.textContent, '30 seconds left')
 })
 
 for (const state of [{ step: 'start' }, { step: 'failed', error: 'x' }, { step: 'expired', code }, { step: 'signed-in', device: null }] as PairingState[]) {

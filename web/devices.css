@@ -159,10 +159,38 @@
 .qr-status .button { margin-top: 8px; }
 .qr-code--crumbled { overflow: visible; }
 .qr-code--crumbled circle { fill: var(--border-muted); opacity: 0.5; transform-box: fill-box; transform-origin: center; transform: scale(0.7); }
-.qr-code--crumbled circle:nth-child(11n + 3), .qr-code--crumbled circle:nth-child(7n + 5) { display: none; }
+.qr-code--crumbled circle:nth-child(11n + 3), .qr-code--crumbled circle:nth-child(7n + 5) { opacity: 0; }
 .qr-code--crumbled circle:nth-child(3n) { transform: translate(0.35px, -0.3px) scale(0.7); }
 .qr-code--crumbled circle:nth-child(5n + 1) { transform: translate(-0.3px, 0.4px) scale(0.55); }
 .qr-code--crumbled circle:nth-child(13n + 8) { transform: translate(0.5px, 0.6px) scale(0.4); }
+.qr-code--crumbled .qr-finder { opacity: 0; }
+.qr-tile--signed-in { display: none; }
+.qr-tick { width: 72px; height: 72px; color: var(--state-success); stroke-width: 3; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .qr-code { overflow: visible; }
+  .qr-code circle { transform-box: fill-box; transform-origin: center; animation: qr-dot-in 0.35s ease-out both; animation-delay: calc(0.2s + var(--d) * 0.4s); }
+  .qr-finder { transform-box: fill-box; transform-origin: center; animation: qr-finder-in 0.35s ease-out both; }
+  .qr-finder:nth-of-type(2) { animation-delay: 60ms; }
+  .qr-finder:nth-of-type(3) { animation-delay: 120ms; }
+  .qr-code--crumbled circle { animation: qr-dot-crumble 0.7s ease-in both; animation-delay: calc(0.2s + var(--r) * 0.4s); }
+  .qr-code--crumbled .qr-finder { animation: qr-finder-out 0.3s ease-in both; }
+  .qr-code--crumbled ~ .qr-status { animation: qr-fade-in 0.3s ease-out 0.7s both; }
+  .qr-tile:has(> .qr-code--crumbled) { transition: background-color 0.6s ease 0.2s; }
+  .qr-tile--signed-in { display: grid; overflow: hidden; animation: qr-tile-out 0.4s ease-in 1.1s both; }
+  .qr-code--signed-in circle { transform-box: view-box; animation: qr-dot-fall 0.5s ease-in both; animation-delay: calc((1 - var(--d)) * 0.3s); }
+  .qr-code--signed-in .qr-finder { animation: qr-dot-fall 0.5s ease-in both; }
+  .qr-tick { animation: qr-tick-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) 0.62s both; }
+
+  @keyframes qr-dot-in { from { opacity: 0; transform: scale(0); } }
+  @keyframes qr-finder-in { from { opacity: 0; transform: scale(1.2); } }
+  @keyframes qr-dot-crumble { from { fill: #1A1824; opacity: 1; transform: none; } }
+  @keyframes qr-finder-out { from { opacity: 1; transform: none; } to { transform: scale(0.7); } }
+  @keyframes qr-fade-in { from { opacity: 0; } }
+  @keyframes qr-dot-fall { to { opacity: 0; transform: scale(0); } }
+  @keyframes qr-tick-in { from { opacity: 0; transform: scale(0.4); } }
+  @keyframes qr-tile-out { from { max-height: 270px; } to { max-height: 0; margin-top: 0; padding-block: 0; border-width: 0; opacity: 0; visibility: hidden; } }
+}
 
 .app-store-badge { display: block; width: auto; height: 44px; aspect-ratio: 119.66407 / 40; }
 .app-store-badge-link { display: inline-block; border-radius: 9px; }

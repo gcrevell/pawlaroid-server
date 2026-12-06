@@ -69,7 +69,7 @@ test('a QrCode draws each finder as a ring around a rounded center, in the three
   }
 })
 
-test('a crumbled QrCode has the same dots as the full one but no finders, no role and no label, is hidden from screen readers, and is the same on every render', () => {
+test('a crumbled QrCode has the same dots and corners as the full one, no role and no label, is hidden from screen readers, and is the same on every render', () => {
   const full = render(<QrCode text={address} label={label} />).container.querySelector('svg')
   const { container } = render(<QrCode text={address} crumbled />)
   const svg = container.querySelector('svg')
@@ -78,10 +78,30 @@ test('a crumbled QrCode has the same dots as the full one but no finders, no rol
   assert.equal(svg?.getAttribute('aria-hidden'), 'true')
   assert.equal(svg?.getAttribute('role'), null)
   assert.equal(svg?.getAttribute('aria-label'), null)
-  assert.equal(container.querySelectorAll('rect').length, 0)
-  assert.equal(svg?.querySelectorAll('circle').length, full?.querySelectorAll('circle').length)
-  assert.equal(svg?.innerHTML, [...(full?.querySelectorAll('circle') ?? [])].map((circle) => circle.outerHTML).join(''))
+  assert.equal(svg?.innerHTML, full?.innerHTML)
   assert.equal(render(<QrCode text={address} crumbled />).container.innerHTML, container.innerHTML)
+})
+
+test('each corner of a QrCode is a group of class qr-finder, so CSS can move the three apart', () => {
+  const { container } = render(<QrCode text={address} label={label} />)
+  const finders = [...container.querySelectorAll('g.qr-finder')]
+  assert.equal(finders.length, 3)
+  assert.ok(finders.every((finder) => finder.querySelectorAll('rect').length === 2))
+})
+
+test('each dot has --d, how far it is from the middle, and --r, a fixed stand-in for chance, both from 0 to 1, and they are the same on every render', () => {
+  const dots = () => [...render(<QrCode text={address} label={label} />).container.querySelectorAll('circle')]
+  const properties = (circle: Element) => /^--d:\s*(\d\.\d\d);\s*--r:\s*(\d\.\d\d);?$/.exec(circle.getAttribute('style') ?? '')?.slice(1).map(Number)
+  const first = dots()
+  assert.ok(first.every((circle) => properties(circle) !== undefined), 'every dot has both, to two places')
+  assert.equal(dots().map((circle) => circle.getAttribute('style')).join(), first.map((circle) => circle.getAttribute('style')).join())
+  const distances = first.map((circle) => properties(circle)?.[0] ?? NaN)
+  const chances = first.map((circle) => properties(circle)?.[1] ?? NaN)
+  assert.ok(Math.max(...distances) <= 1 && Math.min(...distances) < 0.2 && Math.max(...distances) > 0.7)
+  assert.ok(Math.max(...chances) <= 1 && Math.min(...chances) < 0.1 && Math.max(...chances) > 0.9)
+  assert.ok(new Set(chances).size > 50)
+  const nearMiddle = first.filter((circle) => (properties(circle)?.[0] ?? 1) < 0.2)
+  assert.ok(nearMiddle.every((circle) => Math.abs(Number(circle.getAttribute('cx')) - 18.5) < 8 && Math.abs(Number(circle.getAttribute('cy')) - 18.5) < 8))
 })
 
 test('a QrCode paints its dots and finders in #1A1824, and in nothing else', () => {

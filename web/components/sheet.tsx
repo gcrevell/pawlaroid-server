@@ -37,7 +37,7 @@ export function Sheet({ open, title, onClose, footer, children }: SheetProps) {
         <div class="popover-head">
           <h2 class="modal-title" id={titleId}>{title}</h2>
           <button type="button" class="icon-button" aria-label="Close" onClick={() => onClose()}>
-            <Icon name="close" />
+            <Icon.Close />
           </button>
         </div>
         <div class="popover-body">{children}</div>

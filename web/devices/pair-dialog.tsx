@@ -4,6 +4,7 @@ import { Button } from '../components/button.tsx'
 import { Icon } from '../components/icon.tsx'
 import { Sheet } from '../components/sheet.tsx'
 import { AppStoreBadge } from './app-store-badge.tsx'
+import { ManualPairing } from './manual-pairing.tsx'
 import { QrTile } from './qr-tile.tsx'
 import { TimeLeft } from './time-left.tsx'
 import { usePairing } from './use-pairing.ts'
@@ -44,6 +45,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
           {state.step === 'start' && <Button variant="primary" onClick={makeCode}><Icon.QrCode />Show QR code</Button>}
           <QrTile state={state} address={address} secondsLeft={secondsLeft} tileRef={tile} onTryAgain={makeCode} onNewCode={makeCode} />
           {(state.step === 'making' || state.step === 'live') && <div class="time-left"><TimeLeft secondsLeft={secondsLeft} expired={false} /></div>}
+          {(state.step === 'making' || state.step === 'live') && <ManualPairing address={address} code={state.step === 'live' ? state.code.code : null} />}
         </Step>
         <Step state="upcoming" mark="3" title={`In the app, confirm “Back up to ${address} as ${username}?”`} note="Nothing uploads until you do." />
       </ol>

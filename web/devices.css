@@ -140,6 +140,14 @@
 .qr-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .step-body > .qr-tile { margin: 12px auto 0; }
 .step-body > .time-left { display: flex; justify-content: center; margin-top: 12px; }
+.step-body > .manual-pairing { display: grid; gap: 12px; margin-top: 24px; }
+.manual-pairing .field-label { margin-bottom: -6px; }
+.manual-address { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-muted); font-size: 13px; }
+.manual-address code { min-width: 0; overflow-wrap: anywhere; color: var(--text-primary); font: 15px var(--font-mono); }
+.manual-address .icon-button { margin: -8px -8px -8px -4px; }
+.manual-code { display: flex; align-items: center; gap: 8px; }
+.manual-code > div { flex: 1; min-width: 0; }
+.manual-code .icon-button { width: 48px; height: 48px; }
 .popover-foot:has([data-held]) { visibility: hidden; }
 .qr-tile--sunken { background: var(--surface-sunken); }
 .qr-making .labeled-spinner { flex-direction: column; gap: 12px; font-size: 14px; }

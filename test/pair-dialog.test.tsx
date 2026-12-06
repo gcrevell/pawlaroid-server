@@ -269,3 +269,90 @@ test('PairDialog calls onClose(false) for ✕, for Escape and for a tap outside'
   fireEvent.click(dialog)
   assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[false], [false], [false]])
 })
+
+test('from Making a code on, Or pair manually shows the address and the code beside their copy buttons', async () => {
+  const { dialog } = renderDialog()
+  assert.ok(dialog.querySelector('.manual-pairing') === null)
+  await goLive()
+  const manual = dialog.querySelector<HTMLElement>('.manual-pairing')
+  assert.ok(manual)
+  assert.equal(manual.querySelector('.field-label')?.textContent, 'Or pair manually')
+  assert.equal(manual.querySelector('code')?.textContent, address)
+  assert.deepEqual([...manual.querySelectorAll('.code-box')].map((box) => box.textContent), ['7KQ2', 'M9XD', 'PL4R'])
+  assert.ok(!within(manual).getByRole('button', { name: 'Copy address' }).classList.contains('icon-button--bordered'))
+  const copyCode = within(manual).getByRole<HTMLButtonElement>('button', { name: 'Copy code' })
+  assert.ok(copyCode.classList.contains('icon-button--bordered'))
+  assert.equal(copyCode.disabled, false)
+})
+
+test('while the code is made, the boxes are empty and Copy code is off, and Copy address is on', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  assert.deepEqual([...dialog.querySelectorAll('.code-box')].map((box) => box.className), Array(3).fill('code-box code-box--waiting'))
+  assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy code' }).disabled, true)
+  assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy address' }).disabled, false)
+  await calls[0].reply(code, 201)
+  assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy code' }).disabled, false)
+})
+
+test('Copy code copies the code with its dashes, and Copy address the origin', async () => {
+  const copied: string[] = []
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => { copied.push(text); return Promise.resolve() } }, configurable: true })
+  const { dialog } = renderDialog()
+  await goLive()
+  for (const name of ['Copy code', 'Copy address']) {
+    fireEvent.click(within(dialog).getByRole('button', { name }))
+    await act(() => Promise.resolve())
+  }
+  Reflect.deleteProperty(navigator, 'clipboard')
+  assert.deepEqual(copied, ['7KQ2-M9XD-PL4R', address])
+})
+
+const manualStatus = (dialog: HTMLElement) => dialog.querySelector('.manual-pairing > [role="status"]')?.textContent
+
+async function failToCopy(name: string, presses = 1) {
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+  Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true })
+  try {
+    const { dialog } = renderDialog()
+    await goLive()
+    const title = dialog.querySelector('.step-title')
+    if (title) window.getSelection()?.selectAllChildren(title)
+    const said: (string | undefined)[] = []
+    for (let press = 0; press < presses; press++) {
+      fireEvent.click(within(dialog).getByRole('button', { name }))
+      await act(() => Promise.resolve())
+      said.push(manualStatus(dialog))
+    }
+    return { dialog, said, selected: window.getSelection()?.toString() }
+  } finally {
+    Reflect.deleteProperty(navigator, 'clipboard')
+    Reflect.deleteProperty(document, 'execCommand')
+  }
+}
+
+test('when Copy code fails both ways, the code as shown is selected and nothing else, and a live region says to copy it by hand', async () => {
+  const { dialog, selected } = await failToCopy('Copy code')
+  assert.equal(selected, '7KQ2M9XDPL4R')
+  assert.equal(manualStatus(dialog), "Couldn't copy. The code is selected, so copy it by hand.")
+})
+
+test('when Copy address fails both ways, the address is selected and a live region says to copy it by hand', async () => {
+  const { dialog, selected } = await failToCopy('Copy address')
+  assert.equal(selected, address)
+  assert.equal(manualStatus(dialog), "Couldn't copy. The address is selected, so copy it by hand.")
+})
+
+test('a second failure within 5 seconds changes the live region’s text, so it is read again', async () => {
+  const { said } = await failToCopy('Copy code', 3)
+  const words = "Couldn't copy. The code is selected, so copy it by hand."
+  assert.deepEqual(said, [words, `${words}\u00a0`, words])
+})
+
+test('the words about copying by hand are said for 5 seconds, then cleared', async () => {
+  const { dialog } = await failToCopy('Copy code')
+  await tick(4999)
+  assert.notEqual(manualStatus(dialog), '')
+  await tick(1)
+  assert.equal(manualStatus(dialog), '')
+})

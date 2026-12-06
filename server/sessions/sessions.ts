@@ -9,9 +9,9 @@ export function tokenHash(token: string): Buffer {
   return createHash('sha256').update(token).digest()
 }
 
-export function createSession(db: DatabaseSync, userId: number, now: number): string {
+export function createSession(db: DatabaseSync, userId: number, now: number, deviceId: number | null = null): string {
   const token = randomBytes(32).toString('base64url')
-  db.prepare('INSERT INTO sessions (user_id, token_hash, created_at, last_used_at) VALUES (?, ?, ?, ?)').run(userId, tokenHash(token), now, now)
+  db.prepare('INSERT INTO sessions (user_id, token_hash, created_at, last_used_at, device_id) VALUES (?, ?, ?, ?, ?)').run(userId, tokenHash(token), now, now, deviceId)
   return token
 }
 

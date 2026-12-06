@@ -1,12 +1,12 @@
 export interface SpinnerProps {
   label: string
-  large?: boolean
+  size?: 'small' | 'large'
 }
 
-export function Spinner({ label, large = false }: SpinnerProps) {
+export function Spinner({ label, size = 'small' }: SpinnerProps) {
   return (
     <span class="labeled-spinner">
-      <span class={large ? 'spinner spinner--lg' : 'spinner'} aria-hidden="true" />
+      <span class={size === 'large' ? 'spinner spinner--lg' : 'spinner'} aria-hidden="true" />
       {label}
     </span>
   )

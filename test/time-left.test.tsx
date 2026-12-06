@@ -5,7 +5,7 @@ import { render } from '@testing-library/preact'
 import { Icon } from '../web/components/icon.tsx'
 import { TimeLeft } from '../web/devices/time-left.tsx'
 
-for (const [secondsLeft, text] of [[167, '2:47 left'], [180, '3:00 left'], [5, '0:05 left'], [0, '0:00 left']] as const) {
+for (const [secondsLeft, text] of [[167, '2:47 left'], [180, '3:00 left'], [60, '1:00 left'], [59, '0:59 left'], [5, '0:05 left'], [0, '0:00 left']] as const) {
   test(`TimeLeft shows ${secondsLeft} seconds as ${text}`, () => {
     const { container } = render(<TimeLeft secondsLeft={secondsLeft} expired={false} />)
     assert.equal(container.textContent, text)
@@ -30,7 +30,7 @@ for (const secondsLeft of [100, 0, null]) {
   })
 }
 
-test('TimeLeft shows nothing but an empty element while secondsLeft is null', () => {
+test('TimeLeft shows nothing but an empty element, hidden from screen readers, while secondsLeft is null', () => {
   const { container } = render(<TimeLeft secondsLeft={null} expired={false} />)
   assert.equal(container.textContent, '')
   assert.ok(container.querySelector('.pill') === null)
@@ -38,6 +38,7 @@ test('TimeLeft shows nothing but an empty element while secondsLeft is null', ()
   const empty = container.querySelector('.time-left-empty')
   assert.equal(empty?.tagName, 'SPAN')
   assert.equal(empty?.childNodes.length, 0)
+  assert.equal(empty?.getAttribute('aria-hidden'), 'true')
   assert.equal(container.children.length, 1)
 })
 

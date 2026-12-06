@@ -6,28 +6,23 @@ export interface CopyButtonProps {
   label: string
   look: 'icon' | 'outlined'
   disabled?: boolean
+  onCopyFail: () => void
 }
 
 const copiedForMs = 2000
 
-function selectAll(textarea: HTMLTextAreaElement, options?: FocusOptions) {
-  textarea.focus(options)
-  textarea.setSelectionRange(0, textarea.value.length)
-}
-
 function copyFromTextarea(textarea: HTMLTextAreaElement) {
   const previous = document.activeElement
-  selectAll(textarea, { preventScroll: true })
+  textarea.focus({ preventScroll: true })
+  textarea.setSelectionRange(0, textarea.value.length)
   let done: boolean
   try {
     done = document.execCommand('copy')
   } catch {
     done = false
   }
-  if (done) {
-    textarea.blur()
-    if (previous instanceof HTMLElement && previous !== textarea) previous.focus({ preventScroll: true })
-  }
+  textarea.blur()
+  if (previous instanceof HTMLElement && previous !== textarea) previous.focus({ preventScroll: true })
   return done
 }
 
@@ -40,24 +35,20 @@ async function copyText(text: string, textarea: HTMLTextAreaElement) {
   }
 }
 
-export function CopyButton({ text, label, look, disabled }: CopyButtonProps) {
+export function CopyButton({ text, label, look, disabled, onCopyFail }: CopyButtonProps) {
   const [copied, setCopied] = useState(false)
-  const [byHand, setByHand] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(timer.current), [])
-  useEffect(() => {
-    if (byHand && textarea.current !== null) selectAll(textarea.current)
-  }, [byHand])
 
   async function copy() {
     if (textarea.current === null) return
     const done = await copyText(text, textarea.current)
     setCopied(done)
-    setByHand(!done)
     clearTimeout(timer.current)
     if (done) timer.current = setTimeout(() => setCopied(false), copiedForMs)
+    else onCopyFail()
   }
 
   const Glyph = copied ? Icon.Check : Icon.Copy
@@ -75,13 +66,12 @@ export function CopyButton({ text, label, look, disabled }: CopyButtonProps) {
       <span class="visually-hidden" role="status">{copied ? 'Copied' : ''}</span>
       <textarea
         ref={textarea}
-        class={byHand ? 'input copy-by-hand' : 'copy-fallback'}
+        class="copy-fallback"
         readOnly
         rows={1}
         value={text}
-        aria-label={label}
-        aria-hidden={byHand ? undefined : 'true'}
-        tabIndex={byHand ? undefined : -1}
+        aria-hidden="true"
+        tabIndex={-1}
       />
     </span>
   )

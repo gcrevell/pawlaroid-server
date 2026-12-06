@@ -1,8 +1,12 @@
 import type { ComponentChildren } from 'preact'
+import { useEffect, useRef } from 'preact/hooks'
 import { Button } from '../components/button.tsx'
 import { Icon } from '../components/icon.tsx'
 import { Sheet } from '../components/sheet.tsx'
 import { AppStoreBadge } from './app-store-badge.tsx'
+import { QrTile } from './qr-tile.tsx'
+import { TimeLeft } from './time-left.tsx'
+import { usePairing } from './use-pairing.ts'
 
 export interface PairDialogProps {
   open: boolean
@@ -12,14 +16,34 @@ export interface PairDialogProps {
 }
 
 export function PairDialog({ open, address, username, onClose }: PairDialogProps) {
+  const { state, secondsLeft, makeCode, reset } = usePairing()
+  const tile = useRef<HTMLDivElement>(null)
+  const started = state.step !== 'start'
+
+  useEffect(() => {
+    if (started) tile.current?.focus()
+  }, [started])
+
+  const close = (signedIn: boolean) => {
+    reset()
+    onClose(signedIn)
+  }
+
   return (
-    <Sheet open={open} title="Pair a device" onClose={() => onClose(false)}>
+    <Sheet
+      open={open}
+      title="Pair a device"
+      onClose={() => close(false)}
+      footer={started ? <Button variant="primary" data-held={state.step === 'making' ? '' : undefined} onClick={() => close(false)}>Done</Button> : undefined}
+    >
       <ol class="steps" role="list">
         <Step state="done" title="Install Pupload on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">
           <AppStoreBadge />
         </Step>
         <Step state="current" mark="2" title="Scan a pairing code">
-          <Button variant="primary"><Icon.QrCode />Show QR code</Button>
+          {state.step === 'start' && <Button variant="primary" onClick={makeCode}><Icon.QrCode />Show QR code</Button>}
+          <QrTile state={state} address={address} secondsLeft={secondsLeft} tileRef={tile} onTryAgain={makeCode} onNewCode={makeCode} />
+          {(state.step === 'making' || state.step === 'live') && <div class="time-left"><TimeLeft secondsLeft={secondsLeft} expired={false} /></div>}
         </Step>
         <Step state="upcoming" mark="3" title={`In the app, confirm “Back up to ${address} as ${username}?”`} note="Nothing uploads until you do." />
       </ol>

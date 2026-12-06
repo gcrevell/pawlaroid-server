@@ -1,7 +1,7 @@
 import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
 import { mock, test } from 'node:test'
-import { render, screen } from '@testing-library/preact'
+import { fireEvent, render, screen } from '@testing-library/preact'
 import type { PairingState } from '../web/devices/pairing-state.ts'
 import { QrCode } from '../web/devices/qr-code.tsx'
 import { QrTile } from '../web/devices/qr-tile.tsx'
@@ -42,7 +42,7 @@ test('the live QR encodes the pupload:// link built from the address and the cod
 })
 
 test('the tile can take focus from a script but not from the Tab key', () => {
-  for (const [state, secondsLeft] of [[making, null], [live, 180]] as const) {
+  for (const [state, secondsLeft] of [[making, null], [live, 180], [{ step: 'failed', error: 'x' }, null]] as const) {
     const { container } = render(tile(state, secondsLeft))
     assert.equal(container.querySelector('.qr-tile')?.getAttribute('tabindex'), '-1')
   }
@@ -130,7 +130,71 @@ test('a live tile with no seconds left says Code ready until they are known, the
   assert.equal(region(container)?.textContent, '30 seconds left')
 })
 
-for (const state of [{ step: 'start' }, { step: 'failed', error: 'x' }, { step: 'expired', code }, { step: 'signed-in', device: null }] as PairingState[]) {
+const unreached = "Couldn't reach Pupload. Check your connection and try again."
+const failed: PairingState = { step: 'failed', error: unreached }
+
+test('the failed tile is a sunken tile with a warning triangle, the title, the message and Try again, and no QR or spinner', () => {
+  const { container } = render(tile(failed, null))
+  const failedTile = container.querySelector('.qr-tile')
+  assert.ok(failedTile?.classList.contains('qr-tile--sunken'))
+  assert.ok(failedTile?.querySelector('svg.qr-failed-icon'))
+  assert.equal(failedTile?.querySelector('.qr-failed-title')?.textContent, "Couldn't make a code")
+  assert.equal(failedTile?.querySelector('.qr-failed-reason')?.textContent, unreached)
+  assert.ok(screen.getByRole('button', { name: 'Try again' }).querySelector('svg'))
+  assert.ok(container.querySelector('svg.qr-code') === null)
+  assert.ok(container.querySelector('.spinner') === null)
+})
+
+test('the failed tile shows whatever message it is given, as text', () => {
+  const { container } = render(tile({ step: 'failed', error: 'Pairing is <b>off</b>.' }, null))
+  assert.equal(container.querySelector('.qr-failed-reason')?.textContent, 'Pairing is <b>off</b>.')
+  assert.ok(container.querySelector('.qr-failed b') === null)
+})
+
+test('Try again calls onTryAgain once, and nothing else', () => {
+  const onTryAgain = mock.fn()
+  const onNewCode = mock.fn()
+  render(<QrTile state={failed} address={address} secondsLeft={null} onTryAgain={onTryAgain} onNewCode={onNewCode} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  assert.equal(onTryAgain.mock.callCount(), 1)
+  assert.equal(onNewCode.mock.callCount(), 0)
+})
+
+test('the live region says Couldn’t make a code, then the message, and no role="alert" is added', () => {
+  const { container } = render(tile(failed, null))
+  assert.equal(region(container)?.textContent, `Couldn't make a code. ${unreached}`)
+  assert.equal(container.querySelectorAll('[role="alert"], [aria-live]').length, 1)
+})
+
+test('the visible title and message are hidden from screen readers so they are not read twice, but Try again is not', () => {
+  const { container } = render(tile(failed, null))
+  assert.equal(container.querySelector('.qr-failed-title')?.getAttribute('aria-hidden'), 'true')
+  assert.equal(container.querySelector('.qr-failed-reason')?.getAttribute('aria-hidden'), 'true')
+  assert.ok(screen.getByRole('button', { name: 'Try again' }))
+  assert.equal(container.querySelector('.qr-failed')?.getAttribute('aria-hidden'), null)
+})
+
+test('the tile and the live region stay the same elements from Making a code to Failed and back to Making a code', () => {
+  const { container, rerender } = render(tile(making, null))
+  const before = container.querySelector('.qr-tile')
+  const status = region(container)
+  rerender(tile(failed, null))
+  assert.ok(container.querySelector('.qr-tile') === before)
+  assert.ok(region(container) === status)
+  rerender(tile(making, null))
+  assert.ok(container.querySelector('.qr-tile') === before)
+  assert.equal(region(container)?.textContent, 'Making a code')
+})
+
+test('a new message is said again, and the failed words clear when the code is made', () => {
+  const { container, rerender } = render(tile(failed, null))
+  rerender(tile({ step: 'failed', error: 'Pupload had a problem. Try again.' }, null))
+  assert.equal(region(container)?.textContent, "Couldn't make a code. Pupload had a problem. Try again.")
+  rerender(tile(live, 180))
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+})
+
+for (const state of [{ step: 'start' }, { step: 'expired', code }, { step: 'signed-in', device: null }] as PairingState[]) {
   test(`the tile draws nothing yet for the ${state.step} step but the empty live region`, () => {
     const { container } = render(tile(state, null))
     assert.ok(container.querySelector('.qr-tile') === null)

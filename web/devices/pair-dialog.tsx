@@ -20,10 +20,12 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
   const { state, secondsLeft, makeCode, reset } = usePairing()
   const tile = useRef<HTMLDivElement>(null)
   const started = state.step !== 'start'
+  const making = state.step === 'making'
+  const failed = state.step === 'failed'
 
   useEffect(() => {
-    if (started) tile.current?.focus()
-  }, [started])
+    if (making || (failed && document.activeElement === document.body)) tile.current?.focus()
+  }, [making, failed])
 
   const close = (signedIn: boolean) => {
     reset()
@@ -35,7 +37,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
       open={open}
       title="Pair a device"
       onClose={() => close(false)}
-      footer={started ? <Button variant="primary" data-held={state.step === 'making' ? '' : undefined} onClick={() => close(false)}>Done</Button> : undefined}
+      footer={started && state.step !== 'failed' ? <Button variant="primary" data-held={making ? '' : undefined} onClick={() => close(false)}>Done</Button> : undefined}
     >
       <ol class="steps" role="list">
         <Step state="done" title="Install Pupload on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">

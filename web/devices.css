@@ -151,6 +151,12 @@
 .popover-foot:has([data-held]) { visibility: hidden; }
 .qr-tile--sunken { background: var(--surface-sunken); }
 .qr-making .labeled-spinner { flex-direction: column; gap: 12px; font-size: 14px; }
+.qr-failed { display: grid; justify-items: center; gap: 12px; min-width: 0; text-align: center; }
+.qr-failed p { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.qr-failed-icon { width: 28px; height: 28px; color: var(--state-error); }
+.qr-failed-title { color: var(--text-primary); font-size: 18px; font-weight: 700; }
+.qr-failed-reason { color: var(--text-secondary); font-size: 14px; }
+.qr-failed .button { margin-top: 8px; }
 
 .app-store-badge { display: block; width: auto; height: 44px; aspect-ratio: 119.66407 / 40; }
 .app-store-badge-link { display: inline-block; border-radius: 9px; }

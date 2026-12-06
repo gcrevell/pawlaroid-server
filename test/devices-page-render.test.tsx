@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import type { Window as HappyWindow } from 'happy-dom'
 import { act, fireEvent, render, screen } from '@testing-library/preact'
+import { Icon } from '../web/components/icon.tsx'
 import { DevicesPage } from '../web/devices/devices-page.tsx'
 import { useDevicesPage } from '../web/devices/use-devices-page.ts'
 
@@ -177,7 +178,7 @@ test('once the page has loaded, the live region is still there and is empty', as
   assert.equal(liveRegion()?.getAttribute('aria-live'), 'polite')
   assert.equal(liveRegion()?.childNodes.length, 0)
   assert.equal(title().tagName, 'H1')
-  assert.ok(screen.queryByRole('button') === null)
+  assert.ok(screen.queryByRole('button', { name: 'Try again' }) === null)
 })
 
 test('once the page has loaded, the pairing address panel is under the title, outside the live region', async () => {
@@ -425,4 +426,103 @@ test('focus does nothing once the page has gone', async () => {
   await act(() => unmount())
   await focusWindow()
   assert.equal(calls.length, 3)
+})
+
+const pairButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Pair a device' })
+const pairDialog = () => document.querySelector('dialog') ?? assert.fail('The page has no dialog.')
+const openPairDialog = async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await press(pairButton())
+}
+const closeButton = () => screen.getByRole('button', { name: 'Close' })
+
+test('Pair a device is a primary button with a plus before its text, at the end of the title row', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  const button = pairButton()
+  assert.ok(document.querySelector('.devices-heading')?.lastElementChild === button)
+  assert.ok(button.classList.contains('button--primary'))
+  assert.equal(button.firstElementChild?.tagName, 'svg')
+  const plus = render(<Icon.Plus />).container.querySelector('svg')
+  assert.equal(button.firstElementChild?.innerHTML, plus?.innerHTML)
+  assert.equal(button.textContent, 'Pair a device')
+  assert.equal(button.disabled, false)
+})
+
+test('Pair a device is not there while loading or once the load has failed', async () => {
+  render(<DevicesPage />)
+  assert.ok(screen.queryByRole('button', { name: 'Pair a device' }) === null)
+  await callTo('/api/v1/devices').reply(busy, 503)
+  assert.ok(screen.queryByRole('button', { name: 'Pair a device' }) === null)
+  assert.ok(document.querySelector('dialog') === null)
+})
+
+for (const [address, problem] of [['http://localhost:7875', 'localhost'], ['http://pupload.example.com', 'plain-http']]) {
+  test(`Pair a device is turned off for a ${problem} address, and pressing it opens nothing`, async () => {
+    happyWindow.happyDOM.setURL(`${address}/devices`)
+    render(<DevicesPage />)
+    await answerAll()
+    assert.equal(pairButton().disabled, true)
+    await press(pairButton())
+    assert.equal(pairDialog().open, false)
+  })
+}
+
+test('the dialog is closed until Pair a device is pressed, and then shows the pairing address and the username', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  assert.equal(pairDialog().open, false)
+  await press(pairButton())
+  assert.equal(pairDialog().open, true)
+  assert.ok(screen.getByRole('dialog', { name: 'Pair a device' }) === pairDialog())
+  assert.equal(pairDialog().querySelectorAll('.step')[2].querySelector('.step-title')?.textContent, 'In the app, confirm “Back up to http://192.168.1.20:7875 as alex?”')
+})
+
+test('the dialog quotes the publicUrl when there is one', async () => {
+  render(<DevicesPage />)
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await callTo('/api/v1/info').reply({ ...info, publicUrl: 'https://pupload.example.com' })
+  await callTo('/api/v1/devices').reply(answers['/api/v1/devices'])
+  await press(pairButton())
+  assert.ok(pairDialog().textContent?.includes('Back up to https://pupload.example.com as alex?'))
+})
+
+test('✕, Escape and a tap outside each close the dialog, and Pair a device opens it again', async () => {
+  await openPairDialog()
+  await press(closeButton())
+  assert.equal(pairDialog().open, false)
+  await press(pairButton())
+  assert.equal(pairDialog().open, true)
+  await act(() => { pairDialog().close() })
+  assert.equal(pairDialog().open, false)
+  await press(pairButton())
+  assert.equal(pairDialog().open, true)
+  fireEvent.pointerDown(pairDialog())
+  await press(pairDialog())
+  assert.equal(pairDialog().open, false)
+})
+
+test('the window regaining focus while the dialog is open does not reload the devices', async () => {
+  await openPairDialog()
+  await focusWindow()
+  assert.equal(calls.length, 3)
+})
+
+test('the focus reload comes back once the dialog has closed', async () => {
+  await openPairDialog()
+  await press(closeButton())
+  await focusWindow()
+  assert.deepEqual(reloadsOf().map((call) => call.path), ['/api/v1/devices'])
+})
+
+test('no focus listener is on the window while the dialog is open', async () => {
+  const added = mock.method(window, 'addEventListener')
+  const removed = mock.method(window, 'removeEventListener')
+  const listeners = () => added.mock.calls.filter((call) => call.arguments[0] === 'focus').length - removed.mock.calls.filter((call) => call.arguments[0] === 'focus').length
+  render(<DevicesPage />)
+  await answerAll()
+  assert.equal(listeners(), 1)
+  await press(pairButton())
+  assert.equal(listeners(), 0)
 })

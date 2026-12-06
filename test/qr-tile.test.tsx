@@ -245,14 +245,32 @@ test('the tile stays the same element from Live to Expired and to Making a code,
   assert.equal(region(container)?.textContent, 'Making a code')
 })
 
-for (const state of [{ step: 'start' }, { step: 'signed-in', device: null }] as PairingState[]) {
-  test(`the tile draws nothing yet for the ${state.step} step but the empty live region`, () => {
-    const { container } = render(tile(state, null))
+test('the tile draws nothing for the start step but the empty live region', () => {
+  const { container } = render(tile({ step: 'start' }, null))
+  assert.ok(container.querySelector('.qr-tile') === null)
+  assert.equal(container.children.length, 1)
+  assert.equal(region(container)?.textContent, '')
+})
+
+for (const device of [null, { id: 6, name: 'Alex’s iPhone' }]) {
+  test(`the tile draws nothing for the signed-in step, with ${device === null ? 'no device' : 'a named device'}, but the live region saying Signed in`, () => {
+    const { container } = render(tile({ step: 'signed-in', device }, null))
     assert.ok(container.querySelector('.qr-tile') === null)
     assert.equal(container.children.length, 1)
-    assert.equal(region(container)?.textContent, '')
+    assert.equal(region(container)?.textContent, 'Signed in')
+    assert.equal(region(container)?.getAttribute('aria-live'), 'polite')
+    assert.equal(region(container)?.getAttribute('role'), 'status')
   })
 }
+
+test('the live region says Signed in in the same element Live had, and the tile goes', () => {
+  const { container, rerender } = render(tile(live, 100))
+  const before = region(container)
+  rerender(tile({ step: 'signed-in', device: null }, null))
+  assert.ok(region(container) === before)
+  assert.equal(before?.textContent, 'Signed in')
+  assert.ok(container.querySelector('.qr-tile') === null)
+})
 
 test('the live region is in the page, empty, from the start step, and is the same element when the code is made and goes live', () => {
   const { container, rerender } = render(tile({ step: 'start' }, null))

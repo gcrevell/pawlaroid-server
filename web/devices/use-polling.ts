@@ -21,7 +21,6 @@ export function usePolling(check: (signal: AbortSignal) => Promise<void>, everyM
       try {
         await latestCheck.current(controller.signal)
       } catch {}
-      if (stopped) return
       inFlight = undefined
       scheduleNext()
     }

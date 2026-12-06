@@ -17,7 +17,9 @@ function renderDialog(props: { address?: string, username?: string } = {}) {
 
 test('PairDialog is a dialog labeled Pair a device, with its three steps in a list', () => {
   const { dialog, steps } = renderDialog()
-  assert.ok(within(dialog).getByRole('list').tagName === 'OL')
+  const list = within(dialog).getByRole('list')
+  assert.ok(list.tagName === 'OL')
+  assert.equal(list.getAttribute('role'), 'list')
   assert.deepEqual(steps.map((step) => step.querySelector('.step-title')?.textContent), [
     'Install Pupload on the iPhone or iPad',
     'Scan a pairing code',
@@ -25,10 +27,18 @@ test('PairDialog is a dialog labeled Pair a device, with its three steps in a li
   ])
 })
 
+test('each step’s mark is hidden, since the list numbers the steps: a check, then 2 and 3', () => {
+  const { steps } = renderDialog()
+  const marks = steps.map((step) => step.querySelector('.step-mark'))
+  assert.deepEqual(marks.map((mark) => mark?.getAttribute('aria-hidden')), ['true', 'true', 'true'])
+  assert.deepEqual(marks.map((mark) => mark?.textContent), ['', '2', '3'])
+})
+
 test('step 1 is ticked: a check mark, a hidden Done, and the App Store badge as an image', () => {
   const [step] = renderDialog().steps
   assert.ok(step.classList.contains('step--done'))
   assert.ok(step.querySelector('.step-mark svg'))
+  assert.ok(within(step).getByText('Without it, the Camera app shows “No usable data found” and nothing to tap.'))
   assert.equal(step.querySelector('.visually-hidden')?.textContent, 'Done')
   assert.ok(step.lastElementChild?.lastElementChild === step.querySelector('.visually-hidden'))
   assert.ok(within(step).getByRole('img', { name: 'Download on the App Store' }))

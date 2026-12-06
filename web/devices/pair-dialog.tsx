@@ -14,7 +14,7 @@ export interface PairDialogProps {
 export function PairDialog({ open, address, username, onClose }: PairDialogProps) {
   return (
     <Sheet open={open} title="Pair a device" onClose={() => onClose(false)}>
-      <ol class="steps">
+      <ol class="steps" role="list">
         <Step state="done" title="Install Pupload on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">
           <AppStoreBadge />
         </Step>
@@ -43,7 +43,7 @@ function Step({ state, mark, title, note, children }: StepProps) {
         <p class="step-title">{title}</p>
         {note !== undefined && <p class="step-note">{note}</p>}
         {children}
-        {state === 'done' &&<span class="visually-hidden">Done</span>}
+        {state === 'done' && <span class="visually-hidden">Done</span>}
       </div>
     </li>
   )

@@ -55,6 +55,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mock.timers.reset()
   mock.restoreAll()
 })
 
@@ -193,6 +194,54 @@ test('the panel is not there while loading or once the load has failed', async (
   assert.ok(screen.queryByRole('region', { name: 'Pairing address' }) === null)
   await callTo('/api/v1/devices').reply(busy, 503)
   assert.ok(screen.queryByRole('region', { name: 'Pairing address' }) === null)
+})
+
+const archivedDevice = { ...device, id: 5, name: 'Old iPhone', archivedAt: '2026-11-20T10:00:00.000Z' }
+
+test('once the page has loaded, the device list is under the pairing address panel, outside the live region', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  const table = screen.getByRole('table', { name: 'Your devices' })
+  assert.equal(screen.getByRole('rowheader').textContent, 'Alex’s iPhone')
+  assert.ok(screen.getByRole('region', { name: 'Pairing address' }).compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING)
+  assert.ok(!liveRegion()?.contains(table))
+})
+
+test('last seen counts from when the page loaded, not from when it renders again', async () => {
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-28T17:44:00.000Z') })
+  const { rerender } = render(<DevicesPage />)
+  await answerAll()
+  assert.ok(screen.getByRole('cell', { name: '4 minutes ago' }))
+  mock.timers.tick(10 * 60 * 1000)
+  rerender(<DevicesPage />)
+  assert.ok(screen.getByRole('cell', { name: '4 minutes ago' }))
+})
+
+test('the title has a pill beside it with the number of devices, archived ones included, outside the heading', async () => {
+  render(<DevicesPage />)
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await callTo('/api/v1/info').reply(info)
+  await callTo('/api/v1/devices').reply({ devices: [device, archivedDevice] })
+  const pill = document.querySelector('.devices-heading .pill')
+  assert.equal(pill?.textContent, '2 devices')
+  assert.equal(pill?.querySelector('.visually-hidden')?.textContent, ' devices')
+  assert.ok(!title().contains(pill ?? null))
+  assert.equal(title().textContent, 'Devices')
+})
+
+test('one device is counted as "1 device"', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  assert.equal(document.querySelector('.devices-heading .pill')?.textContent, '1 device')
+})
+
+test('neither the list nor the count is there while loading or once the load has failed', async () => {
+  render(<DevicesPage />)
+  assert.ok(screen.queryByRole('table') === null)
+  assert.ok(document.querySelector('.pill') === null)
+  await callTo('/api/v1/devices').reply(busy, 503)
+  assert.ok(screen.queryByRole('table') === null)
+  assert.ok(document.querySelector('.pill') === null)
 })
 
 test('a page address that phones cannot use puts the warning in the panel’s place, outside the live region', async () => {

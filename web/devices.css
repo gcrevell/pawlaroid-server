@@ -6,10 +6,11 @@
   padding: 28px var(--gutter) 40px;
 }
 
+.devices-heading { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+
 .devices-page h1 {
   display: flex;
   align-items: center;
-  min-height: 44px;
   margin: 0;
   font-size: 28px;
   line-height: 1.2;
@@ -58,6 +59,37 @@
   .pairing-address { grid-template-areas: "label value pill note"; }
   .pairing-address-note { margin: 0; text-align: right; }
 }
+
+.device-list { width: 100%; margin-top: 16px; border-spacing: 0; font-size: 15px; text-align: left; }
+.device-list :is(th, td) { font-weight: inherit; }
+.device-list :is(thead, tbody) :is(th, td) {
+  padding: 12px 16px;
+  border: 0 solid var(--border-default);
+  border-bottom-width: 1px;
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+  text-align: left;
+}
+.device-list thead th { border-top-width: 1px; color: var(--text-muted); font-size: 13px; font-weight: 600; }
+.device-list :is(thead, tbody) :is(th, td):first-child { padding-left: 20px; border-left-width: 1px; }
+.device-list :is(thead, tbody) :is(th, td):last-child { padding-right: 20px; border-right-width: 1px; text-align: right; }
+.device-list thead th:first-child { border-top-left-radius: var(--radius-panel); }
+.device-list thead th:last-child { border-top-right-radius: var(--radius-panel); }
+.device-list tbody tr:last-child > :first-child { border-bottom-left-radius: var(--radius-panel); }
+.device-list tbody tr:last-child > :last-child { border-bottom-right-radius: var(--radius-panel); }
+@media (width < 600px) {
+  .device-list { font-size: 14px; }
+  .device-list :is(thead, tbody) :is(th, td) { padding-inline: 8px; }
+  .device-list :is(thead, tbody) :is(th, td):first-child { padding-left: 12px; }
+  .device-list :is(thead, tbody) :is(th, td):last-child { padding-right: 12px; }
+}
+.device-list tbody th { color: var(--text-primary); }
+.device-list tbody td:last-child { color: var(--text-muted); }
+.device-list .device-list-archived > * { color: var(--text-muted); }
+.device-list tfoot td { padding-top: 8px; color: var(--text-muted); font-size: 13px; }
+.device-name { display: flex; align-items: center; gap: 10px; }
+.device-name strong { font-weight: 600; }
+.device-icon { width: 20px; height: 20px; flex: none; color: var(--text-muted); }
 
 .qr-code { display: block; width: 100%; height: auto; }
 

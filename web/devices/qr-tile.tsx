@@ -26,6 +26,7 @@ function useAnnouncement(state: PairingState, secondsLeft: number | null): strin
   if (state.step === 'making') return 'Making a code'
   if (state.step === 'failed') return `${failedTitle}. ${state.error}`
   if (state.step === 'expired') return 'Code expired'
+  if (state.step === 'signed-in') return 'Signed in'
   if (state.step !== 'live') return ''
   if (said.current?.codeId !== state.code.id) said.current = { codeId: state.code.id, text: 'Code ready' }
   if (secondsLeft === null) return said.current.text
@@ -37,7 +38,6 @@ function useAnnouncement(state: PairingState, secondsLeft: number | null): strin
 
 // The live region is always in the page, empty before a code is made, so screen readers read "Making a code" when it arrives.
 // The failed tile's words are in it too, hidden from screen readers so they aren't read twice, and Try again is not.
-// Other than that, it draws nothing for the start and signed-in steps until #105 adds them.
 export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNewCode }: QrTileProps) {
   const announcement = useAnnouncement(state, secondsLeft)
   return (

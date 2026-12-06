@@ -526,3 +526,89 @@ test('no focus listener is on the window while the dialog is open', async () => 
   await press(pairButton())
   assert.equal(listeners(), 0)
 })
+
+const devicesLoads = () => calls.filter((call) => call.path === '/api/v1/devices')
+const tick = (ms: number) => act(() => { mock.timers.tick(ms) })
+
+async function makeCodeLive() {
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  await openPairDialog()
+  await press(screen.getByRole('button', { name: 'Show QR code' }))
+  await callTo('/api/v1/pairing-codes').reply({ id: 'code-1', code: '7KQ2-M9XD-PL4R', expiresAt: new Date(Date.now() + 180_000).toISOString() }, 201)
+}
+
+async function signInWithCode() {
+  await makeCodeLive()
+  await tick(2000)
+  await callTo('/api/v1/pairing-codes/code-1').reply({ status: 'used', device: { id: 6, name: 'Alex’s iPad' } })
+}
+
+const closers: Record<string, () => Promise<void>> = {
+  'Done': () => press(screen.getByRole('button', { name: 'Done' })),
+  '✕': () => press(closeButton()),
+  'Escape': () => act(() => { pairDialog().close() }),
+  'a tap outside': () => {
+    fireEvent.pointerDown(pairDialog())
+    return press(pairDialog())
+  },
+}
+
+for (const [name, close] of Object.entries(closers)) {
+  test(`closing with ${name} after a sign-in reloads the devices once: the new device is at the top and the count goes up by one`, async () => {
+    await signInWithCode()
+    assert.equal(devicesLoads().length, 1)
+    assert.equal(pillText(), '1 device')
+    await close()
+    assert.equal(pairDialog().open, false)
+    assert.equal(devicesLoads().length, 2)
+    await devicesLoads()[1].reply({ devices: [newDevice, device] })
+    assert.deepEqual(screen.getAllByRole('rowheader').map((cell) => cell.textContent), ['Alex’s iPad', 'Alex’s iPhone'])
+    assert.equal(pillText(), '2 devices')
+    assert.equal(devicesLoads().length, 2)
+  })
+
+  test(`closing with ${name} before a sign-in reloads nothing, even with a code live`, async () => {
+    await makeCodeLive()
+    await close()
+    assert.equal(devicesLoads().length, 1)
+    await tick(10_000)
+    assert.equal(devicesLoads().length, 1)
+    assert.equal(pillText(), '1 device')
+  })
+}
+
+test('the list behind does not change while the dialog shows Signed in', async () => {
+  await signInWithCode()
+  await focusWindow()
+  await tick(10_000)
+  assert.equal(devicesLoads().length, 1)
+  assert.equal(pillText(), '1 device')
+})
+
+test('after a sign-in is closed and the list has reloaded, Pair a device is the same button, still on the page', async () => {
+  await signInWithCode()
+  const button = pairButton()
+  await press(screen.getByRole('button', { name: 'Done' }))
+  await devicesLoads()[1].reply({ devices: [newDevice, device] })
+  assert.ok(pairButton() === button)
+  assert.ok(button.isConnected)
+})
+
+test('a reload after a sign-in that fails keeps the list as it was', async () => {
+  await signInWithCode()
+  await press(screen.getByRole('button', { name: 'Done' }))
+  await devicesLoads()[1].fail()
+  assert.equal(pillText(), '1 device')
+  assert.ok(document.querySelector('.alert') === null)
+})
+
+test('the next pairing, closed without a sign-in, reloads nothing after one that did', async () => {
+  await signInWithCode()
+  await press(screen.getByRole('button', { name: 'Done' }))
+  await devicesLoads()[1].reply({ devices: [newDevice, device] })
+  await press(pairButton())
+  await press(screen.getByRole('button', { name: 'Show QR code' }))
+  await callTo('/api/v1/pairing-codes', 1).reply({ id: 'code-2', code: 'AAAA-BBBB-CCCC', expiresAt: new Date(Date.now() + 180_000).toISOString() }, 201)
+  await press(closeButton())
+  assert.equal(devicesLoads().length, 2)
+})

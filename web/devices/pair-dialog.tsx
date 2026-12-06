@@ -19,10 +19,12 @@ export interface PairDialogProps {
 export function PairDialog({ open, address, username, onClose }: PairDialogProps) {
   const { state, secondsLeft, makeCode, reset } = usePairing()
   const tile = useRef<HTMLDivElement>(null)
+  const done = useRef<HTMLButtonElement>(null)
   const started = state.step !== 'start'
   const making = state.step === 'making'
   const failed = state.step === 'failed'
   const expired = state.step === 'expired'
+  const signedIn = state.step === 'signed-in'
   const showsCode = making || state.step === 'live' || expired
   const showsDone = started && !failed && !expired
 
@@ -30,9 +32,10 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
     // Chrome leaves focus on a button that has just turned off until its next frame, so Copy code counts as lost too.
     const lost = document.activeElement === document.body || document.activeElement?.matches(':disabled')
     if (making || ((failed || expired) && lost)) tile.current?.focus()
-  }, [making, failed, expired])
+    else if (signedIn && lost) done.current?.focus()
+  }, [making, failed, expired, signedIn])
 
-  const close = (signedIn: boolean) => {
+  const close = () => {
     reset()
     onClose(signedIn)
   }
@@ -41,14 +44,14 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
     <Sheet
       open={open}
       title="Pair a device"
-      onClose={() => close(false)}
-      footer={showsDone ? <Button variant="primary" data-held={making ? '' : undefined} onClick={() => close(false)}>Done</Button> : undefined}
+      onClose={close}
+      footer={showsDone ? <Button ref={done} variant="primary" data-held={making ? '' : undefined} onClick={close}>Done</Button> : undefined}
     >
       <ol class="steps" role="list">
         <Step state="done" title="Install Pupload on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">
           <AppStoreBadge />
         </Step>
-        <Step state="current" mark="2" title="Scan a pairing code">
+        <Step state={signedIn ? 'done' : 'current'} mark="2" title="Scan a pairing code">
           {state.step === 'start' && <Button variant="primary" onClick={makeCode}><Icon.QrCode />Show QR code</Button>}
           <QrTile state={state} address={address} secondsLeft={secondsLeft} tileRef={tile} onTryAgain={makeCode} onNewCode={makeCode} />
           {showsCode && (
@@ -58,7 +61,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
             </>
           )}
         </Step>
-        <Step state="upcoming" mark="3" title={`In the app, confirm “Back up to ${address} as ${username}?”`} note="Nothing uploads until you do." />
+        <Step state={signedIn ? 'current' : 'upcoming'} mark="3" title={`In the app, confirm “Back up to ${address} as ${username}?”`} note="Nothing uploads until you do." />
       </ol>
     </Sheet>
   )

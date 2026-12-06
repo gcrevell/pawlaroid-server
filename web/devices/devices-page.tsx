@@ -43,7 +43,7 @@ export function DevicesPage() {
       </div>
       {state.status === 'ready' && <PairingAddressPanel address={state.address} />}
       {state.status === 'ready' && <DeviceList devices={state.devices} now={state.loadedAt} />}
-      {state.status === 'ready' && <PairDialog open={pairing} address={state.address.origin} username={state.user.username} onClose={() => setPairing(false)} />}
+      {state.status === 'ready' && <PairDialog open={pairing} address={state.address.origin} username={state.user.username} onClose={(signedIn) => { setPairing(false); if (signedIn) reloadDevices() }} />}
       {state.status === 'failed' && <div class="devices-load-failed"><Button variant="secondary" onClick={tryAgain}>Try again</Button></div>}
     </main>
   )

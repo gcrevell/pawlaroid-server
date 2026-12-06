@@ -590,3 +590,141 @@ test('when the code runs out, focus on the tile, Copy address or ✕, which stay
     await act(() => cleanup())
   }
 })
+
+const iphone = { id: 6, name: 'Alex’s iPhone' }
+const signInWays: Record<string, () => Promise<void>> = {
+  'a check saying used': async () => {
+    await tick(2000)
+    await checks()[0].reply({ status: 'used', device: iphone })
+  },
+  'the check at 0 saying used': async () => {
+    now += 180_000
+    await tick(1000)
+    await checks()[0].reply({ status: 'used', device: iphone })
+  },
+}
+
+async function signIn(way: string) {
+  const view = renderDialog()
+  await goLive()
+  await signInWays[way]()
+  return view
+}
+
+const closers: Record<string, (dialog: HTMLDialogElement) => void> = {
+  '✕': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })),
+  'Done': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Done' })),
+  'Escape': (dialog) => dialog.close(),
+  'a tap outside': (dialog) => {
+    fireEvent.pointerDown(dialog)
+    fireEvent.click(dialog)
+  },
+}
+
+for (const way of Object.keys(signInWays)) {
+  test(`Signed in, after ${way}: step 2 is ticked and keeps its title, and step 3 is the current step`, async () => {
+    const { steps } = await signIn(way)
+    const [, scan, confirm] = steps
+    assert.ok(scan.classList.contains('step--done'))
+    assert.ok(scan.querySelector('.step-mark svg'))
+    assert.equal(scan.querySelector('.step-title')?.textContent, 'Scan a pairing code')
+    assert.equal(scan.querySelector('.step-body')?.lastElementChild?.textContent, 'Done')
+    assert.deepEqual(steps.map((step) => step.getAttribute('aria-current')), [null, null, 'step'])
+    assert.ok(confirm.classList.contains('step--current'))
+    assert.equal(confirm.querySelector('.step-mark')?.textContent, '3')
+    assert.equal(confirm.querySelector('.step-title')?.textContent, 'In the app, confirm “Back up to http://192.168.1.20:7875 as alex?”')
+  })
+
+  test(`Signed in, after ${way}: the QR, the time left and Or pair manually are gone, Done is shown, and the region says Signed in`, async () => {
+    const { dialog } = await signIn(way)
+    assert.ok(dialog.querySelector('.qr-tile') === null)
+    assert.ok(dialog.querySelector('svg.qr-code') === null)
+    assert.ok(dialog.querySelector('.time-left') === null)
+    assert.ok(dialog.querySelector('.manual-pairing') === null)
+    assert.equal(within(dialog).queryAllByRole('button', { name: /^Copy/ }).length, 0)
+    const done = within(dialog).getByRole('button', { name: 'Done' })
+    assert.ok(done.closest('.popover-foot') !== null)
+    assert.ok(!done.hasAttribute('data-held'))
+    assert.equal(statusText(), 'Signed in')
+  })
+
+  test(`Signed in, after ${way}: nothing more is checked, and the words are not said again`, async () => {
+    await signIn(way)
+    const sent = calls.length
+    await tick(10_000)
+    assert.equal(calls.length, sent)
+    assert.equal(statusText(), 'Signed in')
+  })
+
+  test(`Signed in, after ${way}: every way of closing says a device signed in, and goes back to Start`, async () => {
+    for (const [name, close] of Object.entries(closers)) {
+      calls = []
+      const { dialog, onClose } = await signIn(way)
+      close(dialog)
+      await act(() => {})
+      assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[true]], `after ${name}`)
+      assert.ok(within(dialog).getByRole('button', { name: 'Show QR code', hidden: true }), `after ${name}`)
+      assert.equal(statusText(), '', `after ${name}`)
+      assert.equal(dialog.querySelectorAll('.step--done').length, 1, `after ${name}`)
+      await act(() => cleanup())
+    }
+  })
+}
+
+test('while the code is Live, Done, ✕, Escape and a tap outside each say no device signed in', async () => {
+  for (const [name, close] of Object.entries(closers)) {
+    calls = []
+    const { dialog, onClose } = renderDialog()
+    await goLive()
+    close(dialog)
+    assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[false]], `after ${name}`)
+    await act(() => cleanup())
+  }
+})
+
+test('a code made after a sign-in has been closed is Live, and closing it says no device signed in', async () => {
+  const { dialog, onClose } = await signIn('a check saying used')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+  await act(() => {})
+  await showQrCode()
+  await calls.filter((call) => call.method === 'POST')[1].reply({ ...code, id: 'code-2' }, 201)
+  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.equal(statusText(), 'Code ready, 3 minutes left')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+  assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[true], [false]])
+})
+
+test('when a code is used, focus on the tile, Copy code or Copy address, which go, moves to Done', async () => {
+  for (const name of ['the tile', 'Copy code', 'Copy address']) {
+    calls = []
+    const { dialog } = renderDialog()
+    await goLive()
+    const target = name === 'the tile' ? dialog.querySelector<HTMLElement>('.qr-tile') : within(dialog).getByRole('button', { name })
+    target?.focus()
+    assert.ok(document.activeElement === target, `before, on ${name}`)
+    await signInWays['a check saying used']()
+    assert.ok(document.activeElement === within(dialog).getByRole('button', { name: 'Done' }), `after, from ${name}`)
+    await act(() => cleanup())
+  }
+})
+
+test('when a code is used, focus on ✕ or on Done, which stay, is left where it is', async () => {
+  for (const name of ['Close', 'Done']) {
+    calls = []
+    const { dialog } = renderDialog()
+    await goLive()
+    const target = within(dialog).getByRole('button', { name })
+    target.focus()
+    await signInWays['a check saying used']()
+    assert.ok(document.activeElement === target, `on ${name}`)
+    await act(() => cleanup())
+  }
+})
+
+test('when the check at 0 says used, focus on Copy code, which turns off, moves to Done', async () => {
+  const { dialog } = renderDialog()
+  await goLive()
+  within(dialog).getByRole('button', { name: 'Copy code' }).focus()
+  await signInWays['the check at 0 saying used']()
+  assert.ok(document.activeElement === within(dialog).getByRole('button', { name: 'Done' }))
+})

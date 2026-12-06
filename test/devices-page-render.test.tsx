@@ -179,6 +179,32 @@ test('once the page has loaded, the live region is still there and is empty', as
   assert.ok(screen.queryByRole('button') === null)
 })
 
+test('once the page has loaded, the pairing address panel is under the title, outside the live region', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  const panel = screen.getByRole('region', { name: 'Pairing address' })
+  assert.equal(panel.querySelector('code')?.textContent, 'http://192.168.1.20:7875')
+  assert.ok(title().compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)
+  assert.ok(!liveRegion()?.contains(panel))
+})
+
+test('the panel is not there while loading or once the load has failed', async () => {
+  render(<DevicesPage />)
+  assert.ok(screen.queryByRole('region', { name: 'Pairing address' }) === null)
+  await callTo('/api/v1/devices').reply(busy, 503)
+  assert.ok(screen.queryByRole('region', { name: 'Pairing address' }) === null)
+})
+
+test('a page address that phones cannot use puts the warning in the panel’s place, outside the live region', async () => {
+  happyWindow.happyDOM.setURL('http://localhost:7875/devices')
+  render(<DevicesPage />)
+  await answerAll()
+  const alert = document.querySelector('.alert--warning')
+  assert.equal(alert?.querySelector('.alert-title')?.textContent, 'Phones can’t reach localhost')
+  assert.ok(!liveRegion()?.contains(alert ?? null))
+  assert.ok(screen.queryByRole('region', { name: 'Pairing address' }) === null)
+})
+
 test('a 401 sends the browser to sign in, and the page stays on Loading', async () => {
   render(<DevicesPage />)
   await callTo('/api/v1/me').reply({ error: 'Sign in first.' }, 401)

@@ -31,7 +31,7 @@ export function useDevicesPage(): {
       .then((next) => {
         if (signal.aborted) return
         setState(next)
-        controller.abort() // stops the calls still out after one has failed
+        
       })
     return () => controller.abort()
   }, [attempt])

@@ -28,6 +28,12 @@ const happyWindow = window as unknown as HappyWindow
 
 let calls: Call[]
 let assigned: string[]
+let page: ReturnType<typeof useDevicesPage> | undefined
+
+function Probe() {
+  page = useDevicesPage()
+  return null
+}
 
 beforeEach(() => {
   calls = []
@@ -78,8 +84,8 @@ test('while loading, the page is its title and a Spinner saying "Loading your de
   assert.equal(region?.getAttribute('aria-live'), 'polite')
   assert.equal(region?.textContent, 'Loading your devices')
   assert.ok(region?.querySelector('.labeled-spinner .spinner--lg'))
-  assert.equal(document.querySelector('.alert'), null)
-  assert.equal(screen.queryByRole('button'), null)
+  assert.ok(document.querySelector('.alert') === null)
+  assert.ok(screen.queryByRole('button') === null)
 })
 
 test('the page asks for who is signed in, the server info and the devices all at once', () => {
@@ -104,7 +110,7 @@ for (const path of paths) {
     assert.ok(alert)
     assert.equal(alert.querySelector('.alert-title')?.textContent, "Couldn't load your devices")
     assert.equal(alert.textContent, "Couldn't load your devicesThe server is busy.")
-    assert.equal(liveRegion()?.querySelector('.spinner'), null)
+    assert.ok(liveRegion()?.querySelector('.spinner') === null)
   })
 }
 
@@ -131,7 +137,7 @@ test('Try again makes all three calls again, goes back to Loading and moves focu
   await press(tryAgain())
   assert.deepEqual(calls.map((call) => call.path).sort(), [...paths, ...paths].sort())
   assert.equal(liveRegion()?.textContent, 'Loading your devices')
-  assert.equal(screen.queryByRole('button', { name: 'Try again' }), null)
+  assert.ok(screen.queryByRole('button', { name: 'Try again' }) === null)
   assert.ok(document.activeElement === title())
   assert.ok(calls.slice(3).every((call) => !call.signal.aborted))
 })
@@ -155,19 +161,20 @@ test('answers from a first load that arrive after Try again change nothing', asy
   await callTo('/api/v1/info').reply(info)
   await callTo('/api/v1/devices').reply(busy, 503)
   assert.equal(liveRegion()?.textContent, 'Loading your devices')
-  assert.equal(screen.queryByRole('button', { name: 'Try again' }), null)
+  assert.ok(screen.queryByRole('button', { name: 'Try again' }) === null)
   await callTo('/api/v1/devices', 1).reply(busy, 503)
   assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, 'The server is busy.')
 })
 
-test('answers from a first load that has since been retried cannot turn a failed second load into a loaded one', async () => {
-  render(<DevicesPage />)
+test('answers from a load that a newer Try again has replaced, still out, change nothing', async () => {
+  render(<Probe />)
   await callTo('/api/v1/devices').reply(busy, 503)
-  await press(tryAgain())
-  await callTo('/api/v1/devices', 1).reply({ error: 'Still busy.' }, 503)
-  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
-  await callTo('/api/v1/info').reply(info)
-  assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, 'Still busy.')
+  const retry = page?.retry ?? assert.fail('useDevicesPage did not render.')
+  await act(() => { retry() })
+  await act(() => { retry() })
+  assert.deepEqual(calls.map((call) => call.signal.aborted), [true, true, true, true, true, true, false, false, false])
+  await answerAll(1)
+  assert.deepEqual(page?.state, { status: 'loading' })
 })
 
 test('unmounting cancels the calls, and answers that arrive afterward change nothing', async () => {
@@ -184,7 +191,7 @@ test('once the page has loaded, the live region is still there and is empty', as
   assert.equal(liveRegion()?.getAttribute('aria-live'), 'polite')
   assert.equal(liveRegion()?.childNodes.length, 0)
   assert.equal(title().tagName, 'H1')
-  assert.equal(screen.queryByRole('button'), null)
+  assert.ok(screen.queryByRole('button') === null)
 })
 
 test('a 401 sends the browser to sign in, and the page stays on Loading', async () => {
@@ -197,11 +204,6 @@ test('a 401 sends the browser to sign in, and the page stays on Loading', async 
 })
 
 test('useDevicesPage is ready with the user, the pairing address, the devices and when they loaded', async () => {
-  let page: ReturnType<typeof useDevicesPage> | undefined
-  function Probe() {
-    page = useDevicesPage()
-    return null
-  }
   const before = Date.now()
   render(<Probe />)
   assert.deepEqual(page?.state, { status: 'loading' })
@@ -216,11 +218,6 @@ test('useDevicesPage is ready with the user, the pairing address, the devices an
 })
 
 test('without a publicUrl, the pairing address is the address the page was opened at', async () => {
-  let page: ReturnType<typeof useDevicesPage> | undefined
-  function Probe() {
-    page = useDevicesPage()
-    return null
-  }
   render(<Probe />)
   await answerAll()
   assert.ok(page?.state.status === 'ready')
@@ -228,11 +225,6 @@ test('without a publicUrl, the pairing address is the address the page was opene
 })
 
 test('retry does nothing unless the load has failed', async () => {
-  let page: ReturnType<typeof useDevicesPage> | undefined
-  function Probe() {
-    page = useDevicesPage()
-    return null
-  }
   render(<Probe />)
   await act(() => { page?.retry() })
   await answerAll()

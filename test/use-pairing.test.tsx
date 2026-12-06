@@ -228,6 +228,19 @@ test('a check in flight is aborted when the code expires, and its late answer ch
   assert.deepEqual(pairing.state, { step: 'live', code: second, deadline: now + threeMinutes })
 })
 
+test('reset or unmounting aborts the check made at 0', async () => {
+  for (const leave of ['reset', 'unmount'] as const) {
+    const view = render(<Pairing />)
+    await goLive()
+    await reachZero()
+    const atZero = checks().at(-1)!
+    await (leave === 'reset' ? press('reset') : act(() => view.unmount()))
+    assert.ok(atZero.signal.aborted)
+    if (leave === 'reset') await act(() => view.unmount())
+    calls = []
+  }
+})
+
 test('a second makeCode before the first answers aborts the first request, and its late answer changes nothing', async () => {
   render(<Pairing />)
   const makeCode = () => pairing.makeCode()

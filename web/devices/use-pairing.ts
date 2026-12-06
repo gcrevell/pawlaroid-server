@@ -60,5 +60,5 @@ export function usePairing(): {
     dispatch({ type: 'close' })
   }, [])
 
-  return { state, secondsLeft: live ? secondsLeft : null, makeCode, reset }
+  return { state, secondsLeft, makeCode, reset }
 }

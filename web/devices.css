@@ -122,6 +122,32 @@
   .device-list tfoot td { display: block; padding: 10px 0 0; }
 }
 
+.no-devices {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 40px 20px 44px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: var(--surface-panel);
+  text-align: center;
+}
+.no-devices-tile {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent-primary) 15%, transparent);
+  color: var(--accent-primary);
+}
+.no-devices-tile svg { width: 26px; height: 26px; }
+.no-devices h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.no-devices p { max-width: 380px; margin: 0; color: var(--text-secondary); text-wrap: pretty; }
+.no-devices .button { margin-top: 12px; }
+
 .qr-code { display: block; width: 100%; height: auto; }
 
 .qr-tile {

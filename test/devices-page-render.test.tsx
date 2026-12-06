@@ -430,9 +430,11 @@ test('focus does nothing once the page has gone', async () => {
 
 const pairButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Pair a device' })
 const pairDialog = () => document.querySelector('dialog') ?? assert.fail('The page has no dialog.')
-const openPairDialog = async () => {
+const openPairDialog = async (devices = [device]) => {
   render(<DevicesPage />)
-  await answerAll()
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await callTo('/api/v1/info').reply(info)
+  await callTo('/api/v1/devices').reply({ devices })
   await press(pairButton())
 }
 const closeButton = () => screen.getByRole('button', { name: 'Close' })
@@ -530,15 +532,15 @@ test('no focus listener is on the window while the dialog is open', async () => 
 const devicesLoads = () => calls.filter((call) => call.path === '/api/v1/devices')
 const tick = (ms: number) => act(() => { mock.timers.tick(ms) })
 
-async function makeCodeLive() {
+async function makeCodeLive(devices = [device]) {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
-  await openPairDialog()
+  await openPairDialog(devices)
   await press(screen.getByRole('button', { name: 'Show QR code' }))
   await callTo('/api/v1/pairing-codes').reply({ id: 'code-1', code: '7KQ2-M9XD-PL4R', expiresAt: new Date(Date.now() + 180_000).toISOString() }, 201)
 }
 
-async function signInWithCode() {
-  await makeCodeLive()
+async function signInWithCode(devices = [device]) {
+  await makeCodeLive(devices)
   await tick(2000)
   await callTo('/api/v1/pairing-codes/code-1').reply({ status: 'used', device: { id: 6, name: 'Alex’s iPad' } })
 }
@@ -611,4 +613,125 @@ test('the next pairing, closed without a sign-in, reloads nothing after one that
   await callTo('/api/v1/pairing-codes', 1).reply({ id: 'code-2', code: 'AAAA-BBBB-CCCC', expiresAt: new Date(Date.now() + 180_000).toISOString() }, 201)
   await press(closeButton())
   assert.equal(devicesLoads().length, 2)
+})
+
+const titleRowButton = () => document.querySelector('.devices-heading .button')
+const promptButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Pair a device' })
+
+async function loadWithoutDevices() {
+  render(<DevicesPage />)
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await callTo('/api/v1/info').reply(info)
+  await callTo('/api/v1/devices').reply({ devices: [] })
+}
+
+test('an account with no devices has the prompt in place of the table, naming the user, under the pairing address panel', async () => {
+  await loadWithoutDevices()
+  assert.ok(screen.queryByRole('table') === null)
+  const prompt = screen.getByRole('region', { name: 'No devices yet' })
+  assert.ok(prompt.textContent?.includes('to this server as alex.'))
+  assert.ok(screen.getByRole('region', { name: 'Pairing address' }).compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING)
+  assert.ok(!liveRegion()?.contains(prompt))
+})
+
+test('while the prompt shows, the title row has no button, and its count says 0 devices', async () => {
+  await loadWithoutDevices()
+  assert.ok(titleRowButton() === null)
+  assert.equal(screen.getAllByRole('button', { name: 'Pair a device' }).length, 1)
+  assert.equal(pillText(), '0 devices')
+})
+
+test('the prompt is not there while the account has a device, and the title row has its button back', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  assert.ok(screen.queryByRole('region', { name: 'No devices yet' }) === null)
+  assert.ok(titleRowButton() === pairButton())
+})
+
+test('the prompt’s Pair a device opens the dialog, which quotes the address and the username', async () => {
+  await loadWithoutDevices()
+  assert.equal(pairDialog().open, false)
+  await press(promptButton())
+  assert.equal(pairDialog().open, true)
+  assert.ok(pairDialog().textContent?.includes('Back up to http://192.168.1.20:7875 as alex?'))
+})
+
+test('the prompt’s Pair a device is turned off for an address problem, under the warning, and pressing it opens nothing', async () => {
+  happyWindow.happyDOM.setURL('http://localhost:7875/devices')
+  await loadWithoutDevices()
+  assert.equal(promptButton().disabled, true)
+  assert.ok(document.querySelector('.alert--warning')?.compareDocumentPosition(promptButton()) === Node.DOCUMENT_POSITION_FOLLOWING)
+  await press(promptButton())
+  assert.equal(pairDialog().open, false)
+})
+
+async function pairFromPrompt() {
+  await signInWithCode([])
+  await press(screen.getByRole('button', { name: 'Done' }))
+  assert.equal(devicesLoads().length, 2)
+}
+
+test('when pairing from the prompt fills the list and focus was on the prompt’s button, focus moves to the title row’s Pair a device', async () => {
+  await pairFromPrompt()
+  const buttonOnPrompt = promptButton()
+  buttonOnPrompt.focus()
+  await devicesLoads()[1].reply({ devices: [newDevice] })
+  assert.ok(!buttonOnPrompt.isConnected)
+  assert.ok(screen.queryByRole('region', { name: 'No devices yet' }) === null)
+  assert.ok(document.activeElement === titleRowButton())
+  assert.ok(titleRowButton() === pairButton())
+})
+
+test('when the window regaining focus finds a device while focus is on the prompt’s button, focus moves to the title row’s Pair a device', async () => {
+  await loadWithoutDevices()
+  promptButton().focus()
+  await focusWindow()
+  await devicesLoads()[1].reply({ devices: [newDevice] })
+  assert.ok(document.activeElement === titleRowButton())
+})
+
+test('when the list replaces the prompt, focus that is somewhere else stays where it is', async () => {
+  await pairFromPrompt()
+  title().focus()
+  await devicesLoads()[1].reply({ devices: [newDevice] })
+  assert.ok(document.activeElement === title())
+})
+
+test('a reload that still finds no devices leaves the prompt and its focus alone', async () => {
+  await loadWithoutDevices()
+  promptButton().focus()
+  await focusWindow()
+  await devicesLoads()[1].reply({ devices: [] })
+  assert.ok(document.activeElement === promptButton())
+})
+
+test('a reload that only adds a device to a list moves no focus', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  await focusWindow()
+  await devicesLoads()[1].reply({ devices: [newDevice, device] })
+  assert.ok(document.activeElement === document.body)
+})
+
+const firstLoads: Record<string, () => Promise<void>> = {
+  'with a device': async () => {
+    render(<DevicesPage />)
+    await answerAll()
+  },
+  'with no devices': loadWithoutDevices,
+}
+
+for (const [name, load] of Object.entries(firstLoads)) {
+  test(`the first load ${name} moves no focus`, async () => {
+    await load()
+    assert.ok(document.activeElement === document.body)
+  })
+}
+
+test('after a failed load, Try again leaves focus on the title once the page has loaded', async () => {
+  await failToLoad()
+  await press(tryAgain())
+  await answerAll(1)
+  assert.ok(titleRowButton() !== null)
+  assert.ok(document.activeElement === title())
 })

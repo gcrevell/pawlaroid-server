@@ -1,8 +1,9 @@
-import type { Device, Info, User } from './types.ts'
+import type { Device, Info, PairingCode, PairingCodeStatus, User } from './types.ts'
 
 export class ApiError extends Error {}
 
 const problem = 'Pupload had a problem. Try again.'
+const pairingCodeLifetime = 3 * 60 * 1000
 
 export async function getMe(signal?: AbortSignal): Promise<User> {
   return (await get<{ user: User }>('/api/v1/me', signal)).user
@@ -16,10 +17,26 @@ export async function getDevices(signal?: AbortSignal): Promise<Device[]> {
   return (await get<{ devices: Device[] }>('/api/v1/devices', signal)).devices
 }
 
+export async function createPairingCode(signal?: AbortSignal): Promise<{ code: PairingCode; deadline: number }> {
+  const { body: code, response } = await send<PairingCode>('/api/v1/pairing-codes', { method: 'POST', signal })
+  const serverNow = Date.parse(response.headers.get('Date') ?? '')
+  const fromHeader = Date.parse(code.expiresAt) - serverNow
+  const timeLeft = fromHeader > 0 ? Math.min(fromHeader, pairingCodeLifetime) : pairingCodeLifetime
+  return { code, deadline: Date.now() + timeLeft }
+}
+
+export function getPairingCode(id: string, signal?: AbortSignal): Promise<PairingCodeStatus> {
+  return get<PairingCodeStatus>(`/api/v1/pairing-codes/${encodeURIComponent(id)}`, signal)
+}
+
 async function get<T>(path: string, signal: AbortSignal | undefined): Promise<T> {
+  return (await send<T>(path, { signal })).body
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<{ body: T; response: Response }> {
   let response: Response
   try {
-    response = await fetch(path, { signal })
+    response = await fetch(path, init)
   } catch (err) {
     throw isAbort(err) ? err : new ApiError("Couldn't reach Pupload. Check your connection and try again.")
   }
@@ -33,7 +50,7 @@ async function get<T>(path: string, signal: AbortSignal | undefined): Promise<T>
   })
   if (!response.ok) throw new ApiError(errorOf(body))
   if (typeof body !== 'object' || body === null) throw new ApiError(problem)
-  return body as T
+  return { body: body as T, response }
 }
 
 function isAbort(err: unknown): boolean {

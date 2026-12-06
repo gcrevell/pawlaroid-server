@@ -7,6 +7,7 @@
 }
 
 .devices-heading { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.devices-heading .button { margin-inline-start: auto; }
 
 .devices-page h1 {
   display: flex;
@@ -171,4 +172,4 @@
 .step-title { font-weight: 600; }
 .step-note { margin-top: 2px; color: var(--text-secondary); font-size: 14px; text-wrap: pretty; }
 .step-body > :is(.app-store-badge, .button) { margin-top: 12px; }
-.step-body .button svg { width: 18px; height: 18px; }
+.button > svg { width: 18px; height: 18px; }

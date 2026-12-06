@@ -25,6 +25,17 @@ test('the columns are Name, Model, Added and Last seen, and each device’s name
   assert.deepEqual(screen.getAllByRole('rowheader').map((header) => header.textContent), ['Alex’s iPhone', 'Alex’s iPadArchived'])
 })
 
+test('the table sets its own roles, since Safari drops them when CSS changes the display', () => {
+  const { container } = render(<DeviceList devices={[iphone, ipad]} now={now} />)
+  const roles = (selector: string) => [...container.querySelectorAll(selector)].map((element) => element.getAttribute('role'))
+  assert.deepEqual(roles('table'), ['table'])
+  assert.deepEqual(roles('thead, tbody, tfoot'), ['rowgroup', 'rowgroup', 'rowgroup'])
+  assert.deepEqual(roles('tr'), ['row', 'row', 'row', 'row'])
+  assert.deepEqual(roles('thead th'), ['columnheader', 'columnheader', 'columnheader', 'columnheader'])
+  assert.deepEqual(roles('tbody th'), ['rowheader', 'rowheader'])
+  assert.deepEqual(roles('tbody td, tfoot td'), ['cell', 'cell', 'cell', 'cell', 'cell', 'cell', 'cell'])
+})
+
 test('the rows keep the order the devices came in', () => {
   render(<DeviceList devices={[ipad, iphone]} now={now} />)
   assert.deepEqual(screen.getAllByRole('rowheader').map((header) => header.textContent), ['Alex’s iPadArchived', 'Alex’s iPhone'])

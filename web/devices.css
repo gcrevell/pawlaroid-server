@@ -77,12 +77,6 @@
 .device-list thead th:last-child { border-top-right-radius: var(--radius-panel); }
 .device-list tbody tr:last-child > :first-child { border-bottom-left-radius: var(--radius-panel); }
 .device-list tbody tr:last-child > :last-child { border-bottom-right-radius: var(--radius-panel); }
-@media (width < 600px) {
-  .device-list { font-size: 14px; }
-  .device-list :is(thead, tbody) :is(th, td) { padding-inline: 8px; }
-  .device-list :is(thead, tbody) :is(th, td):first-child { padding-left: 12px; }
-  .device-list :is(thead, tbody) :is(th, td):last-child { padding-right: 12px; }
-}
 .device-list tbody th { color: var(--text-primary); }
 .device-list tbody td:last-child { color: var(--text-muted); }
 .device-list .device-list-archived > * { color: var(--text-muted); }
@@ -90,6 +84,42 @@
 .device-name { display: flex; align-items: center; gap: 10px; }
 .device-name strong { font-weight: 600; }
 .device-icon { width: 20px; height: 20px; flex: none; color: var(--text-muted); }
+
+@media (width < 600px) {
+  .device-list { display: block; }
+  .device-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .device-list :is(tbody, tfoot, tr) { display: block; }
+  .device-list tbody {
+    overflow: hidden;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-panel);
+    background: var(--surface-panel);
+  }
+  .device-list tbody tr { padding: 14px 16px 14px 46px; }
+  .device-list tbody tr + tr { border-top: 1px solid var(--border-default); }
+  .device-list tbody tr > :is(th, td),
+  .device-list tbody tr > :is(th, td):is(:first-child, :last-child) {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .device-list tbody th,
+  .device-list tbody td:nth-child(2) { display: block; }
+  .device-list tbody th { margin-left: -30px; }
+  .device-list tbody td:nth-child(2) { margin-block: 2px; font-size: 14px; }
+  .device-list tbody td:nth-child(n + 3) { display: inline; color: var(--text-muted); font-size: 13px; }
+  .device-list tbody td:nth-child(3)::before { content: 'Added '; content: 'Added ' / ''; }
+  .device-list tbody td:nth-child(4)::before { content: ' · Last seen '; content: ' · Last seen ' / ''; }
+  .device-list tfoot td { display: block; padding: 10px 0 0; }
+}
 
 .qr-code { display: block; width: 100%; height: auto; }
 

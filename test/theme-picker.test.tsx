@@ -35,7 +35,7 @@ function open(trigger: HTMLElement) {
 
 test('the ThemePicker trigger is named for the current theme, and says whether the options are open', () => {
   const { trigger } = renderPicker()
-  assert.equal(trigger.getAttribute('aria-label'), 'Theme: Auto')
+  assert.ok(screen.getByRole('button', { name: 'Theme: Auto' }) === trigger)
   assert.equal(trigger.getAttribute('aria-expanded'), 'false')
   fireEvent.click(trigger)
   assert.equal(trigger.getAttribute('aria-expanded'), 'true')
@@ -48,7 +48,7 @@ for (const [theme, name] of [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dar
     const options = renderPicker(theme === 'auto' ? undefined : theme)
     const pressed = [options.auto, options.light, options.dark].filter((option) => option.getAttribute('aria-pressed') === 'true')
     assert.deepEqual(pressed.map((option) => option.value), [theme])
-    assert.equal(options.trigger.getAttribute('aria-label'), `Theme: ${name}`)
+    assert.ok(screen.getByRole('button', { name: `Theme: ${name}` }) === options.trigger)
   })
 }
 
@@ -67,7 +67,7 @@ for (const [theme, name] of [['light', 'Light'], ['dark', 'Dark']] as const) {
     assert.equal(root.dataset.theme, theme)
     assert.equal(localStorage.getItem('pupload-theme'), theme)
     assert.equal(options[theme].getAttribute('aria-pressed'), 'true')
-    assert.equal(options.trigger.getAttribute('aria-label'), `Theme: ${name}`)
+    assert.ok(screen.getByRole('button', { name: `Theme: ${name}` }) === options.trigger)
     await act(() => { mock.timers.tick(199) })
     assert.equal(options.trigger.getAttribute('aria-expanded'), 'true')
     await act(() => { mock.timers.tick(1) })

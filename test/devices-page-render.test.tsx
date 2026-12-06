@@ -712,3 +712,26 @@ test('a reload that only adds a device to a list moves no focus', async () => {
   await devicesLoads()[1].reply({ devices: [newDevice, device] })
   assert.ok(document.activeElement === document.body)
 })
+
+const firstLoads: Record<string, () => Promise<void>> = {
+  'with a device': async () => {
+    render(<DevicesPage />)
+    await answerAll()
+  },
+  'with no devices': loadWithoutDevices,
+}
+
+for (const [name, load] of Object.entries(firstLoads)) {
+  test(`the first load ${name} moves no focus`, async () => {
+    await load()
+    assert.ok(document.activeElement === document.body)
+  })
+}
+
+test('after a failed load, Try again leaves focus on the title once the page has loaded', async () => {
+  await failToLoad()
+  await press(tryAgain())
+  await answerAll(1)
+  assert.ok(titleRowButton() !== null)
+  assert.ok(document.activeElement === title())
+})

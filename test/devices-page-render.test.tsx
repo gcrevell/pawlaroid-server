@@ -207,10 +207,13 @@ test('once the page has loaded, the device list is under the pairing address pan
   assert.ok(!liveRegion()?.contains(table))
 })
 
-test('last seen counts from when the page loaded', async () => {
+test('last seen counts from when the page loaded, not from when it renders again', async () => {
   mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-28T17:44:00.000Z') })
-  render(<DevicesPage />)
+  const { rerender } = render(<DevicesPage />)
   await answerAll()
+  assert.ok(screen.getByRole('cell', { name: '4 minutes ago' }))
+  mock.timers.tick(10 * 60 * 1000)
+  rerender(<DevicesPage />)
   assert.ok(screen.getByRole('cell', { name: '4 minutes ago' }))
 })
 

@@ -61,11 +61,13 @@ test('the live region says Making a code while making, with the spinner hidden f
   assert.equal(container.querySelector('.qr-making')?.getAttribute('aria-hidden'), 'true')
 })
 
-test('the same live region element changes from Making a code to Code ready, 3 minutes left', () => {
+test('the same live region element, just before the tile, changes from Making a code to Code ready, 3 minutes left', () => {
   const { container, rerender } = render(tile(making, null))
   const before = region(container)
+  assert.ok(before?.nextElementSibling === container.querySelector('.qr-tile'))
   rerender(tile(live, 180))
   assert.ok(region(container) === before)
+  assert.ok(before?.nextElementSibling === container.querySelector('.qr-tile'))
   assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
 })
 

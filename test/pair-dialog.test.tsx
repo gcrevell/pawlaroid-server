@@ -220,18 +220,29 @@ test('while Live it checks every 2 seconds, and stops while the tab is hidden an
   assert.equal(checks().length, 2)
 })
 
-test('closing goes back to Start for the next time, and Done does the same', async () => {
-  for (const close of ['Close', 'Done']) {
+test('every way of closing goes back to Start for the next time, and sends nothing more', async () => {
+  const closers: Record<string, (dialog: HTMLDialogElement) => void> = {
+    '✕': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })),
+    'Done': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Done' })),
+    'Escape': (dialog) => dialog.close(),
+    'a tap outside': (dialog) => {
+      fireEvent.pointerDown(dialog)
+      fireEvent.click(dialog)
+    },
+  }
+  for (const [name, close] of Object.entries(closers)) {
     calls = []
     const view = render(<PairDialog open address={address} username="alex" onClose={() => {}} />)
     const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Pair a device' })
     await goLive()
-    fireEvent.click(within(dialog).getByRole('button', { name: close }))
+    close(dialog)
     await act(() => {})
-    assert.ok(within(dialog).getByRole('button', { name: 'Show QR code' }), `after ${close}`)
-    assert.ok(dialog.querySelector('.qr-tile') === null)
-    assert.ok(dialog.querySelector('.popover-foot') === null)
-    assert.equal(statusText(), '')
+    await tick(10_000)
+    assert.ok(within(dialog).getByRole('button', { name: 'Show QR code', hidden: true }), `after ${name}`)
+    assert.ok(dialog.querySelector('.qr-tile') === null, `after ${name}`)
+    assert.ok(dialog.querySelector('.popover-foot') === null, `after ${name}`)
+    assert.equal(statusText(), '', `after ${name}`)
+    assert.deepEqual(calls.map((call) => call.method), ['POST'], `after ${name}`)
     view.unmount()
   }
 })
@@ -242,8 +253,10 @@ test('closing while the code is being made ends the request, so the code arrivin
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   await act(() => {})
   await calls[0].reply(code, 201)
+  await tick(10_000)
   assert.ok(within(dialog).getByRole('button', { name: 'Show QR code' }))
   assert.ok(dialog.querySelector('.qr-tile') === null)
+  assert.deepEqual(calls.map((call) => call.method), ['POST'])
 })
 
 test('PairDialog calls onClose(false) for ✕, for Escape and for a tap outside', () => {

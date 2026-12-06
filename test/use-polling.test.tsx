@@ -122,6 +122,17 @@ test('usePolling makes no checks while active is false, and starts when it turns
   assert.equal(calls.length, 1)
 })
 
+test('usePolling starts its wait again when everyMs changes', async () => {
+  const { calls, check } = pendingChecks()
+  const poller = renderPoller({ check })
+  await tick(1500)
+  poller.rerender({ everyMs: 1000 })
+  await tick(999)
+  assert.equal(calls.length, 0)
+  await tick(1)
+  assert.equal(calls.length, 1)
+})
+
 test('usePolling carries on every everyMs after a check that fails', async () => {
   const { calls, check } = pendingChecks()
   renderPoller({ check })
@@ -174,6 +185,16 @@ test('usePolling starts no second check when the tab is shown while one is in fl
   assert.equal(calls.length, 2)
 })
 
+test('usePolling keeps the check it is waiting to make when told the tab is visible', async () => {
+  const { calls, check } = pendingChecks()
+  renderPoller({ check })
+  await tick(1500)
+  await setVisibility('visible')
+  assert.equal(calls.length, 0)
+  await tick(500)
+  assert.equal(calls.length, 1)
+})
+
 test('usePolling schedules nothing when a check settles while the tab is hidden', async () => {
   const { calls, check } = pendingChecks()
   renderPoller({ check })
@@ -184,15 +205,6 @@ test('usePolling schedules nothing when a check settles while the tab is hidden'
   assert.equal(calls.length, 1)
   await setVisibility('visible')
   assert.equal(calls.length, 2)
-})
-
-test('usePolling aborts the signal of the check in flight when it unmounts', async () => {
-  const { calls, check } = pendingChecks()
-  const poller = renderPoller({ check })
-  await tick(2000)
-  assert.equal(calls[0].signal.aborted, false)
-  await poller.unmount()
-  assert.equal(calls[0].signal.aborted, true)
 })
 
 test('usePolling gives each check a signal of its own', async () => {
@@ -217,11 +229,13 @@ test('usePolling aborts the check in flight when active turns false, and runs no
   assert.equal(calls.length, 1)
 })
 
-test('usePolling runs nothing after it unmounts, once the check in flight settles', async () => {
+test('usePolling aborts the check in flight when it unmounts, and runs nothing after it settles', async () => {
   const { calls, check } = pendingChecks()
   const poller = renderPoller({ check })
   await tick(2000)
+  assert.equal(calls[0].signal.aborted, false)
   await poller.unmount()
+  assert.equal(calls[0].signal.aborted, true)
   await settle(calls[0])
   await tick(600_000)
   assert.equal(calls.length, 1)

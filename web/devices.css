@@ -123,6 +123,10 @@
 
 .qr-code { display: block; width: 100%; height: auto; }
 
+.app-store-badge { display: block; width: auto; height: 44px; aspect-ratio: 119.66407 / 40; }
+.app-store-badge-link { display: inline-block; border-radius: 9px; }
+.app-store-badge-link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
 .code-boxes { display: flex; gap: 8px; }
 .code-box {
   display: grid;

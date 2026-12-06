@@ -147,3 +147,28 @@
 /* The zero-width space puts it on the pill's text baseline, so a block container is as tall with it as with a pill. */
 .time-left-empty { display: inline-flex; padding: 1px 0; font-size: 13px; line-height: 20px; }
 .time-left-empty::before { content: '\200b'; }
+
+.steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.step { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; padding-bottom: 20px; }
+.step:last-child { padding-bottom: 0; }
+.step:not(:last-child)::before { content: ''; position: absolute; top: 34px; bottom: 6px; left: 13.5px; width: 1px; background: var(--border-default); }
+.step-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-muted);
+  border-radius: 50%;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.step-mark svg { width: 16px; height: 16px; stroke-width: 3; }
+.step--current .step-mark { border-color: transparent; background: color-mix(in srgb, var(--accent-primary) 10%, transparent); color: var(--accent-primary); }
+.step--done .step-mark { border-color: transparent; background: color-mix(in srgb, var(--state-success) 15%, transparent); color: var(--state-success); }
+.step-body { min-width: 0; padding-top: 3px; }
+.step-title, .step-note { margin: 0; }
+.step-title { font-weight: 600; }
+.step-note { margin-top: 2px; color: var(--text-secondary); font-size: 14px; text-wrap: pretty; }
+.step-body > :is(.app-store-badge, .button) { margin-top: 12px; }
+.step-body .button svg { width: 18px; height: 18px; }

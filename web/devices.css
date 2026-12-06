@@ -138,6 +138,9 @@
   background: #FFFFFF;
 }
 .qr-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.step-body > .qr-tile { margin: 12px auto 0; }
+.step-body > .time-left { display: flex; justify-content: center; margin-top: 12px; }
+.popover-foot:has([data-held]) { visibility: hidden; }
 .qr-tile--sunken { background: var(--surface-sunken); }
 .qr-making .labeled-spinner { flex-direction: column; gap: 12px; font-size: 14px; }
 

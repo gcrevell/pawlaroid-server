@@ -48,10 +48,9 @@ test('the tile can take focus from a script but not from the Tab key', () => {
   }
 })
 
-test('the live region is a polite status element, hidden from sight, inside the tile', () => {
+test('the live region is a polite status element, hidden from sight', () => {
   const { container } = render(tile(making, null))
   const status = region(container)
-  assert.ok(status?.closest('.qr-tile') !== null)
   assert.equal(status?.getAttribute('aria-live'), 'polite')
   assert.ok(status?.classList.contains('visually-hidden'))
 })
@@ -62,11 +61,13 @@ test('the live region says Making a code while making, with the spinner hidden f
   assert.equal(container.querySelector('.qr-making')?.getAttribute('aria-hidden'), 'true')
 })
 
-test('the same live region element changes from Making a code to Code ready, 3 minutes left', () => {
+test('the same live region element, just before the tile, changes from Making a code to Code ready, 3 minutes left', () => {
   const { container, rerender } = render(tile(making, null))
   const before = region(container)
+  assert.ok(before?.nextElementSibling === container.querySelector('.qr-tile'))
   rerender(tile(live, 180))
   assert.ok(region(container) === before)
+  assert.ok(before?.nextElementSibling === container.querySelector('.qr-tile'))
   assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
 })
 
@@ -130,8 +131,22 @@ test('a live tile with no seconds left says Code ready until they are known, the
 })
 
 for (const state of [{ step: 'start' }, { step: 'failed', error: 'x' }, { step: 'expired', code }, { step: 'signed-in', device: null }] as PairingState[]) {
-  test(`the tile draws nothing yet for the ${state.step} step`, () => {
+  test(`the tile draws nothing yet for the ${state.step} step but the empty live region`, () => {
     const { container } = render(tile(state, null))
-    assert.equal(container.innerHTML, '')
+    assert.ok(container.querySelector('.qr-tile') === null)
+    assert.equal(container.children.length, 1)
+    assert.equal(region(container)?.textContent, '')
   })
 }
+
+test('the live region is in the page, empty, from the start step, and is the same element when the code is made and goes live', () => {
+  const { container, rerender } = render(tile({ step: 'start' }, null))
+  const before = region(container)
+  assert.ok(before !== null)
+  assert.equal(before.getAttribute('aria-live'), 'polite')
+  rerender(tile(making, null))
+  assert.ok(region(container) === before)
+  assert.equal(before.textContent, 'Making a code')
+  rerender(tile(live, 180))
+  assert.ok(region(container) === before)
+})

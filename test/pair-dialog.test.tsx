@@ -1,10 +1,61 @@
 import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
-import { mock, test } from 'node:test'
-import { fireEvent, render, screen, within } from '@testing-library/preact'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+import { act, fireEvent, render, screen, within } from '@testing-library/preact'
 import { PairDialog } from '../web/devices/pair-dialog.tsx'
 
 const address = 'http://192.168.1.20:7875'
+const code = { id: 'code-1', code: '7KQ2-M9XD-PL4R', expiresAt: '2026-12-05T12:03:00.000Z' }
+
+interface Call {
+  path: string
+  method: string
+  reply: (body: unknown, status?: number) => Promise<void>
+}
+
+let now: number
+let calls: Call[]
+let visibility: string
+
+beforeEach(() => {
+  now = 1_000_000
+  calls = []
+  visibility = 'visible'
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility })
+  mock.method(Date, 'now', () => now)
+  mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  mock.method(globalThis, 'fetch', (path: string, init: RequestInit) => new Promise<Response>((resolve) => {
+    calls.push({
+      path,
+      method: init.method ?? 'GET',
+      reply: (body, status = 200) => act(async () => {
+        resolve(Response.json(body, { status }))
+        await new Promise((done) => setImmediate(done))
+      }),
+    })
+  }))
+})
+
+afterEach(() => {
+  mock.timers.reset()
+  mock.restoreAll()
+  Reflect.deleteProperty(document, 'visibilityState')
+})
+
+const checks = () => calls.filter((call) => call.method === 'GET')
+const tick = (ms: number) => act(() => { mock.timers.tick(ms) })
+
+async function showQrCode() {
+  fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }))
+  await act(() => {})
+}
+
+async function goLive() {
+  await showQrCode()
+  await calls[0].reply(code, 201)
+}
+
+const statusText = () => document.querySelector('[role="status"]')?.textContent
 
 function renderDialog(props: { address?: string, username?: string } = {}) {
   const onClose = mock.fn<(signedIn: boolean) => void>()
@@ -51,7 +102,7 @@ test('step 2 is the current step and holds the Show QR code button', () => {
   assert.equal(step.getAttribute('aria-current'), 'step')
   assert.ok(step.classList.contains('step--current'))
   assert.ok(within(step).getByRole('button', { name: 'Show QR code' }))
-  assert.ok(step.querySelector('.visually-hidden') === null)
+  assert.equal(step.querySelector('.visually-hidden')?.getAttribute('role'), 'status')
 })
 
 test('step 3 quotes the whole origin and the username, and is neither current nor ticked', () => {
@@ -71,13 +122,141 @@ test('step 3 follows address and username, and keeps an https origin whole', () 
 test('exactly one step is current, and only step 1 is ticked', () => {
   const { steps } = renderDialog()
   assert.deepEqual(steps.map((step) => step.getAttribute('aria-current')), [null, 'step', null])
-  assert.deepEqual(steps.map((step) => step.querySelector('.visually-hidden') !== null), [true, false, false])
+  assert.deepEqual(steps.map((step) => step.querySelector('.visually-hidden')?.textContent === 'Done'), [true, false, false])
 })
 
-test('PairDialog has no footer yet, so no Done button', () => {
+test('before Show QR code is pressed there is no tile, no time left, no Done and no request, but the live region is already in the page, empty', () => {
   const { dialog } = renderDialog()
+  assert.ok(dialog.querySelector('.qr-tile') === null)
+  assert.ok(dialog.querySelector('.time-left') === null)
   assert.ok(dialog.querySelector('.popover-foot') === null)
   assert.equal(within(dialog).queryAllByRole('button', { name: 'Done' }).length, 0)
+  assert.equal(calls.length, 0)
+  assert.equal(statusText(), '')
+})
+
+test('Show QR code goes to Making a code: one POST, the button gone, the tile spinning, and the time left empty', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  assert.deepEqual(calls.map((call) => [call.method, call.path]), [['POST', '/api/v1/pairing-codes']])
+  assert.equal(within(dialog).queryAllByRole('button', { name: 'Show QR code' }).length, 0)
+  assert.ok(dialog.querySelector('.qr-tile--sunken .spinner'))
+  assert.equal(statusText(), 'Making a code')
+  assert.equal(dialog.querySelector('.time-left')?.textContent, '')
+  assert.ok(dialog.querySelector('.time-left .time-left-empty'))
+})
+
+test('the code arriving goes to Live: the QR of the pairing link, 3:00 left, and Code ready, 3 minutes left', async () => {
+  const { dialog } = renderDialog()
+  await goLive()
+  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.ok(dialog.querySelector('.qr-tile--sunken') === null)
+  assert.equal(dialog.querySelector('.time-left')?.textContent, '3:00 left')
+  assert.equal(statusText(), 'Code ready, 3 minutes left')
+  assert.equal(dialog.querySelectorAll('.qr-tile').length, 1)
+  assert.equal(dialog.querySelector('.step--current')?.querySelector('.step-title')?.textContent, 'Scan a pairing code')
+})
+
+test('the time left counts down while Live, and takes the warning tone at 30 seconds and under', async () => {
+  const { dialog } = renderDialog()
+  await goLive()
+  now += 150_000
+  await tick(1000)
+  assert.equal(dialog.querySelector('.time-left')?.textContent, '0:30 left')
+  assert.ok(dialog.querySelector('.time-left .pill--warning'))
+})
+
+test('the time left is in the accent tone above 30 seconds', async () => {
+  const { dialog } = renderDialog()
+  await goLive()
+  now += 149_000
+  await tick(1000)
+  assert.equal(dialog.querySelector('.time-left')?.textContent, '0:31 left')
+  assert.ok(dialog.querySelector('.time-left .pill--accent'))
+  assert.ok(dialog.querySelector('.time-left .pill--warning') === null)
+})
+
+test('Done appears with Show QR code, held out of sight but in the footer while the code is made, then shown when Live', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  const done = within(dialog).getByRole('button', { name: 'Done', hidden: true })
+  assert.ok(done.closest('.popover-foot') !== null)
+  assert.ok(done.hasAttribute('data-held'))
+  assert.ok(done.classList.contains('button--primary'))
+  await calls[0].reply(code, 201)
+  assert.ok(within(dialog).getByRole('button', { name: 'Done' }) === done)
+  assert.ok(!done.hasAttribute('data-held'))
+})
+
+test('Done calls onClose(false)', async () => {
+  const { dialog, onClose } = renderDialog()
+  await goLive()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+  assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[false]])
+})
+
+test('focus moves to the tile when Show QR code goes away, and stays on it when the QR comes in', async () => {
+  const { dialog } = renderDialog()
+  within(dialog).getByRole('button', { name: 'Show QR code' }).focus()
+  await showQrCode()
+  const tile = dialog.querySelector('.qr-tile')
+  assert.ok(document.activeElement === tile)
+  await calls[0].reply(code, 201)
+  assert.ok(document.activeElement === dialog.querySelector('.qr-tile'))
+})
+
+test('while Live it checks every 2 seconds, and stops while the tab is hidden and checks again when it is back', async () => {
+  renderDialog()
+  await goLive()
+  await tick(2000)
+  assert.equal(checks().length, 1)
+  await checks()[0].reply({ status: 'pending', device: null })
+  visibility = 'hidden'
+  document.dispatchEvent(new Event('visibilitychange'))
+  await tick(10_000)
+  assert.equal(checks().length, 1)
+  visibility = 'visible'
+  await act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  assert.equal(checks().length, 2)
+})
+
+test('every way of closing goes back to Start for the next time, and sends nothing more', async () => {
+  const closers: Record<string, (dialog: HTMLDialogElement) => void> = {
+    '✕': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })),
+    'Done': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Done' })),
+    'Escape': (dialog) => dialog.close(),
+    'a tap outside': (dialog) => {
+      fireEvent.pointerDown(dialog)
+      fireEvent.click(dialog)
+    },
+  }
+  for (const [name, close] of Object.entries(closers)) {
+    calls = []
+    const view = render(<PairDialog open address={address} username="alex" onClose={() => {}} />)
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { name: 'Pair a device' })
+    await goLive()
+    close(dialog)
+    await act(() => {})
+    await tick(10_000)
+    assert.ok(within(dialog).getByRole('button', { name: 'Show QR code', hidden: true }), `after ${name}`)
+    assert.ok(dialog.querySelector('.qr-tile') === null, `after ${name}`)
+    assert.ok(dialog.querySelector('.popover-foot') === null, `after ${name}`)
+    assert.equal(statusText(), '', `after ${name}`)
+    assert.deepEqual(calls.map((call) => call.method), ['POST'], `after ${name}`)
+    view.unmount()
+  }
+})
+
+test('closing while the code is being made ends the request, so the code arriving later does not show', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await act(() => {})
+  await calls[0].reply(code, 201)
+  await tick(10_000)
+  assert.ok(within(dialog).getByRole('button', { name: 'Show QR code' }))
+  assert.ok(dialog.querySelector('.qr-tile') === null)
+  assert.deepEqual(calls.map((call) => call.method), ['POST'])
 })
 
 test('PairDialog calls onClose(false) for ✕, for Escape and for a tap outside', () => {

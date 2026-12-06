@@ -1,3 +1,4 @@
+import type { Ref } from 'preact'
 import { useRef } from 'preact/hooks'
 import { Spinner } from '../components/spinner.tsx'
 import { pairLink } from './pair-link.ts'
@@ -8,6 +9,7 @@ export interface QrTileProps {
   state: PairingState
   address: string // the pairing address's origin
   secondsLeft: number | null
+  tileRef?: Ref<HTMLDivElement>
   onTryAgain: () => void
   onNewCode: () => void
 }
@@ -28,16 +30,20 @@ function useAnnouncement(state: PairingState, secondsLeft: number | null): strin
   return said.current.text
 }
 
-// Draws nothing for the start, failed, expired and signed-in steps until #103 to #105 add them.
-export function QrTile({ state, address, secondsLeft }: QrTileProps) {
+// The live region is always in the page, empty before a code is made, so screen readers read "Making a code" when it arrives.
+// Other than that, it draws nothing for the start, failed, expired and signed-in steps until #103 to #105 add them.
+export function QrTile({ state, address, secondsLeft, tileRef }: QrTileProps) {
   const announcement = useAnnouncement(state, secondsLeft)
-  if (state.step !== 'making' && state.step !== 'live') return null
   return (
-    <div class={state.step === 'live' ? 'qr-tile' : 'qr-tile qr-tile--sunken'} tabindex={-1}>
+    <>
       <div class="visually-hidden" role="status" aria-live="polite">{announcement}</div>
-      {state.step === 'live'
-        ? <QrCode text={pairLink(address, state.code.code)} label="QR code to pair the Pupload app" />
-        : <div class="qr-making" aria-hidden="true"><Spinner label="Making a code…" size="large" /></div>}
-    </div>
+      {(state.step === 'making' || state.step === 'live') && (
+        <div ref={tileRef} class={state.step === 'live' ? 'qr-tile' : 'qr-tile qr-tile--sunken'} tabindex={-1}>
+          {state.step === 'live'
+            ? <QrCode text={pairLink(address, state.code.code)} label="QR code to pair the Pupload app" />
+            : <div class="qr-making" aria-hidden="true"><Spinner label="Making a code…" size="large" /></div>}
+        </div>
+      )}
+    </>
   )
 }

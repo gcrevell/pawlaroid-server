@@ -1,0 +1,137 @@
+import './helpers/dom.ts'
+import { strict as assert } from 'node:assert'
+import { mock, test } from 'node:test'
+import { render, screen } from '@testing-library/preact'
+import type { PairingState } from '../web/devices/pairing-state.ts'
+import { QrCode } from '../web/devices/qr-code.tsx'
+import { QrTile } from '../web/devices/qr-tile.tsx'
+
+const address = 'http://192.168.1.20:7875'
+const code = { id: 'c1', code: '7KQ2-M9XD-PL4R', expiresAt: '2026-12-05T12:03:00.000Z' }
+const live: PairingState = { step: 'live', code, deadline: 0 }
+const making: PairingState = { step: 'making' }
+
+function tile(state: PairingState, secondsLeft: number | null) {
+  return <QrTile state={state} address={address} secondsLeft={secondsLeft} onTryAgain={mock.fn()} onNewCode={mock.fn()} />
+}
+
+function region(container: Element) {
+  return container.querySelector('[role="status"]')
+}
+
+test('the making tile holds a spinner with its label, on a sunken tile, and no QR', () => {
+  const { container } = render(tile(making, null))
+  assert.ok(container.querySelector('.qr-tile')?.classList.contains('qr-tile--sunken'))
+  assert.ok(container.querySelector('.spinner--lg') !== null)
+  assert.equal(container.querySelector('.labeled-spinner')?.textContent, 'Making a code…')
+  assert.ok(container.querySelector('svg.qr-code') === null)
+})
+
+test('the live tile draws the QR named "QR code to pair the Pupload app", on a white tile with no spinner', () => {
+  const { container } = render(tile(live, 180))
+  assert.equal(screen.getByRole('img', { name: 'QR code to pair the Pupload app' }).tagName.toLowerCase(), 'svg')
+  assert.equal(container.querySelector('.qr-tile')?.classList.contains('qr-tile--sunken'), false)
+  assert.ok(container.querySelector('.spinner') === null)
+})
+
+test('the live QR encodes the pupload:// link built from the address and the code', () => {
+  const { container } = render(tile(live, 180))
+  const link = 'pupload://pair?server=http%3A%2F%2F192.168.1.20%3A7875&code=7KQ2-M9XD-PL4R'
+  const expected = render(<QrCode text={link} label="QR code to pair the Pupload app" />)
+  assert.equal(container.querySelector('svg')?.outerHTML, expected.container.querySelector('svg')?.outerHTML)
+})
+
+test('the tile can take focus from a script but not from the Tab key', () => {
+  for (const [state, secondsLeft] of [[making, null], [live, 180]] as const) {
+    const { container } = render(tile(state, secondsLeft))
+    assert.equal(container.querySelector('.qr-tile')?.getAttribute('tabindex'), '-1')
+  }
+})
+
+test('the live region is a polite status element, hidden from sight, inside the tile', () => {
+  const { container } = render(tile(making, null))
+  const status = region(container)
+  assert.ok(status?.closest('.qr-tile') !== null)
+  assert.equal(status?.getAttribute('aria-live'), 'polite')
+  assert.ok(status?.classList.contains('visually-hidden'))
+})
+
+test('the live region says Making a code while making, with the spinner hidden from screen readers', () => {
+  const { container } = render(tile(making, null))
+  assert.equal(region(container)?.textContent, 'Making a code')
+  assert.equal(container.querySelector('.qr-making')?.getAttribute('aria-hidden'), 'true')
+})
+
+test('the same live region element changes from Making a code to Code ready, 3 minutes left', () => {
+  const { container, rerender } = render(tile(making, null))
+  const before = region(container)
+  rerender(tile(live, 180))
+  assert.ok(region(container) === before)
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+})
+
+test('the live text stays the same from 179 seconds left down to 61, so it is not read out again at 2 minutes', () => {
+  const { container, rerender } = render(tile(making, null))
+  rerender(tile(live, 180))
+  for (const secondsLeft of [179, 150, 121, 120, 119, 90, 62, 61]) {
+    rerender(tile(live, secondsLeft))
+    assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left', `at ${secondsLeft} seconds left`)
+  }
+})
+
+test('the live text keeps the minutes from when the code went live, not from the seconds left on a later render', () => {
+  const { container, rerender } = render(tile(making, null))
+  rerender(tile(live, 179))
+  rerender(tile(live, 100))
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+})
+
+test('the live region says 1 minute left at 60 seconds and 30 seconds left at 30, and not before', () => {
+  const { container, rerender } = render(tile(live, 180))
+  rerender(tile(live, 61))
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+  rerender(tile(live, 60))
+  assert.equal(region(container)?.textContent, '1 minute left')
+  rerender(tile(live, 31))
+  assert.equal(region(container)?.textContent, '1 minute left')
+  rerender(tile(live, 30))
+  assert.equal(region(container)?.textContent, '30 seconds left')
+  rerender(tile(live, 1))
+  assert.equal(region(container)?.textContent, '30 seconds left')
+})
+
+test('the live region changes text only at the moments it should, across a whole code', () => {
+  const { container, rerender } = render(tile(making, null))
+  const heard: string[] = []
+  for (let secondsLeft = 180; secondsLeft >= 0; secondsLeft--) {
+    rerender(tile(live, secondsLeft))
+    const text = region(container)?.textContent ?? ''
+    if (heard.at(-1) !== text) heard.push(text)
+  }
+  assert.deepEqual(heard, ['Code ready, 3 minutes left', '1 minute left', '30 seconds left'])
+})
+
+test('a new code takes its minutes from its own first seconds left', () => {
+  const { container, rerender } = render(tile(live, 180))
+  rerender(tile({ step: 'live', code: { ...code, id: 'c2' }, deadline: 0 }, 120))
+  assert.equal(region(container)?.textContent, 'Code ready, 2 minutes left')
+})
+
+test('a live tile with no seconds left says Code ready until they are known, then holds what it last said', () => {
+  const { container, rerender } = render(tile(live, null))
+  assert.equal(region(container)?.textContent, 'Code ready')
+  rerender(tile(live, 180))
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+  rerender(tile(live, null))
+  assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
+  rerender(tile(live, 25))
+  rerender(tile(live, null))
+  assert.equal(region(container)?.textContent, '30 seconds left')
+})
+
+for (const state of [{ step: 'start' }, { step: 'failed', error: 'x' }, { step: 'expired', code }, { step: 'signed-in', device: null }] as PairingState[]) {
+  test(`the tile draws nothing yet for the ${state.step} step`, () => {
+    const { container } = render(tile(state, null))
+    assert.equal(container.innerHTML, '')
+  })
+}

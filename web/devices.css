@@ -124,6 +124,23 @@
 
 .qr-code { display: block; width: 100%; height: auto; }
 
+.qr-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(249px, 40dvh, 270px);
+  min-width: 249px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  padding: 23px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-panel);
+  background: #FFFFFF;
+}
+.qr-tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.qr-tile--sunken { background: var(--surface-sunken); }
+.qr-making .labeled-spinner { flex-direction: column; gap: 12px; font-size: 14px; }
+
 .app-store-badge { display: block; width: auto; height: 44px; aspect-ratio: 119.66407 / 40; }
 .app-store-badge-link { display: inline-block; border-radius: 9px; }
 .app-store-badge-link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

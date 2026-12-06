@@ -5,7 +5,8 @@ import { applyTheme, currentTheme, type Theme } from './theme.ts'
 
 const themes: Theme[] = ['auto', 'light', 'dark']
 const titles: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' }
-const steps: Record<string, number | undefined> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
+const icons: Record<Theme, typeof Icon.Auto> = { auto: Icon.Auto, light: Icon.Sun, dark: Icon.Moon }
+const steps:Record<string, number | undefined> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }
 
 export function ThemePicker() {
   const [theme, setTheme] = useState(currentTheme)
@@ -60,16 +61,23 @@ export function ThemePicker() {
     <div class="theme-picker" data-open={open || undefined} onKeyDown={moveFocus} onFocusOut={closeOnFocusOutside} ref={picker}>
       <button class="theme-picker-trigger" type="button" aria-expanded={open} aria-controls="theme-options" aria-label={`Theme: ${titles[theme]}`} onClick={() => show(!open)} ref={trigger}>
         <span class="theme-picker-icons">
-          {[...themes, 'close' as const].map((name) => <Icon key={name} name={name} data-icon={name} />)}
+          {themes.map((value) => {
+            const ThemeIcon = icons[value]
+            return <ThemeIcon key={value} data-icon={value} />
+          })}
+          <Icon.Close data-icon="close" />
         </span>
       </button>
       <div class="theme-picker-options" id="theme-options" role="group" aria-label="Theme" inert={!open} ref={panel}>
-        {themes.map((value) => (
-          <button key={value} class="theme-picker-option" type="button" value={value} aria-pressed={value === theme} title={titles[value]} onClick={() => pick(value)}>
-            <Icon name={value} />
-            <span class="visually-hidden">{titles[value]}</span>
-          </button>
-        ))}
+        {themes.map((value) => {
+          const ThemeIcon = icons[value]
+          return (
+            <button key={value} class="theme-picker-option" type="button" value={value} aria-pressed={value === theme} title={titles[value]} onClick={() => pick(value)}>
+              <ThemeIcon />
+              <span class="visually-hidden">{titles[value]}</span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )

@@ -2,13 +2,13 @@ import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { render } from '@testing-library/preact'
-import { Icon, type IconName } from '../web/components/icon.tsx'
+import { Icon } from '../web/components/icon.tsx'
 
-const names: IconName[] = ['auto', 'light', 'dark', 'close']
+const icons = Object.entries(Icon)
 
-for (const name of names) {
-  test(`an Icon named ${name} draws a 24-by-24 SVG hidden from screen readers`, () => {
-    const { container } = render(<Icon name={name} />)
+for (const [name, Glyph] of icons) {
+  test(`Icon.${name} draws a 24-by-24 SVG hidden from screen readers`, () => {
+    const { container } = render(<Glyph />)
     const svg = container.querySelector('svg')
     assert.ok(svg)
     assert.equal(svg.getAttribute('viewBox'), '0 0 24 24')
@@ -17,13 +17,13 @@ for (const name of names) {
   })
 }
 
-test('each Icon name draws a shape of its own', () => {
-  const drawings = names.map((name) => render(<Icon name={name} />).container.innerHTML)
-  assert.equal(new Set(drawings).size, names.length)
+test('each icon draws a shape of its own', () => {
+  const drawings = icons.map(([, Glyph]) => render(<Glyph />).container.innerHTML)
+  assert.equal(new Set(drawings).size, icons.length)
 })
 
-test('an Icon passes its other props on', () => {
-  const { container } = render(<Icon name="close" class="big" data-icon="close" />)
+test('an icon passes its other props on', () => {
+  const { container } = render(<Icon.Close class="big" data-icon="close" />)
   const svg = container.querySelector('svg')
   assert.equal(svg?.getAttribute('class'), 'big')
   assert.equal(svg?.getAttribute('data-icon'), 'close')

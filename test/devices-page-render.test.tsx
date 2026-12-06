@@ -1,0 +1,219 @@
+import './helpers/dom.ts'
+import { strict as assert } from 'node:assert'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+import type { Window as HappyWindow } from 'happy-dom'
+import { act, fireEvent, render, screen } from '@testing-library/preact'
+import { DevicesPage } from '../web/devices/devices-page.tsx'
+import { useDevicesPage } from '../web/devices/use-devices-page.ts'
+
+interface Call {
+  path: string
+  signal: AbortSignal
+  reply: (body: unknown, status?: number) => Promise<void>
+  fail: () => Promise<void>
+}
+
+const user = { id: 1, username: 'alex', isAdmin: true, createdAt: '2026-11-02T09:20:00.000Z' }
+const info = { version: 'dev', setupNeeded: false, publicUrl: null }
+const device = { id: 4, name: 'Alex’s iPhone', model: 'iPhone17,1', createdAt: '2026-11-02T09:20:00.000Z', lastSeenAt: '2026-11-28T17:40:00.000Z', archivedAt: null, current: false }
+const answers: Record<string, unknown> = {
+  '/api/v1/me': { user },
+  '/api/v1/info': info,
+  '/api/v1/devices': { devices: [device] },
+}
+const paths = Object.keys(answers)
+const busy = { error: 'The server is busy.' }
+
+const happyWindow = window as unknown as HappyWindow
+
+let calls: Call[]
+let assigned: string[]
+let page: ReturnType<typeof useDevicesPage> | undefined
+
+function Probe() {
+  page = useDevicesPage()
+  return null
+}
+
+beforeEach(() => {
+  calls = []
+  assigned = []
+  happyWindow.happyDOM.setURL('http://192.168.1.20:7875/devices')
+  mock.method(location, 'assign', (url: string) => { assigned.push(url) })
+  mock.method(globalThis, 'fetch', (path: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+    const settle = (finish: () => void) => act(async () => {
+      finish()
+      await new Promise((done) => setImmediate(done))
+    })
+    calls.push({
+      path,
+      signal: init.signal as AbortSignal,
+      reply: (body, status = 200) => settle(() => resolve(Response.json(body, { status }))),
+      fail: () => settle(() => reject(new TypeError('Failed to fetch'))),
+    })
+  }))
+})
+
+afterEach(() => {
+  mock.restoreAll()
+})
+
+const title = () => screen.getByRole('heading', { name: 'Devices' })
+const liveRegion = () => document.querySelector('[aria-live]')
+const tryAgain = () => screen.getByRole('button', { name: 'Try again' })
+const callTo = (path: string, load = 0) => calls.filter((call) => call.path === path)[load]
+const press = async (button: HTMLElement) => {
+  fireEvent.click(button)
+  await act(() => Promise.resolve())
+}
+
+async function answerAll(load = 0) {
+  for (const path of paths) await callTo(path, load).reply(answers[path])
+}
+
+async function failToLoad(failing = '/api/v1/devices') {
+  render(<DevicesPage />)
+  await callTo(failing).reply(busy, 503)
+}
+
+test('while loading, the page is its title and a Spinner saying "Loading your devices" in a polite live region', () => {
+  render(<DevicesPage />)
+  assert.equal(title().tagName, 'H1')
+  assert.equal(title().getAttribute('tabindex'), '-1')
+  const region = liveRegion()
+  assert.equal(region?.getAttribute('aria-live'), 'polite')
+  assert.equal(region?.textContent, 'Loading your devices')
+  assert.ok(region?.querySelector('.labeled-spinner .spinner--lg'))
+  assert.ok(document.querySelector('.alert') === null)
+  assert.ok(screen.queryByRole('button') === null)
+})
+
+test('the page asks for who is signed in, the server info and the devices all at once', () => {
+  render(<DevicesPage />)
+  assert.deepEqual(calls.map((call) => call.path).sort(), [...paths].sort())
+  assert.ok(calls.every((call) => !call.signal.aborted))
+})
+
+test('the page stays on Loading until all three calls have answered', async () => {
+  render(<DevicesPage />)
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await callTo('/api/v1/devices').reply(answers['/api/v1/devices'])
+  assert.equal(liveRegion()?.textContent, 'Loading your devices')
+  await callTo('/api/v1/info').reply(info)
+  assert.equal(liveRegion()?.textContent, '')
+})
+
+for (const path of paths) {
+  test(`a failed ${path} call fails the page, with the client's message in the live region`, async () => {
+    await failToLoad(path)
+    const alert = liveRegion()?.querySelector('.alert')
+    assert.ok(alert)
+    assert.equal(alert.querySelector('.alert-title')?.textContent, "Couldn't load your devices")
+    assert.equal(alert.textContent, "Couldn't load your devicesThe server is busy.")
+    assert.ok(liveRegion()?.querySelector('.spinner') === null)
+  })
+}
+
+test('a failed load reads its failure out once: the Alert has no role, and Try again is outside the live region', async () => {
+  await failToLoad()
+  assert.equal(document.querySelectorAll('[role="alert"], [role="status"], [aria-live]').length, 1)
+  assert.equal(document.querySelector('.alert')?.hasAttribute('role'), false)
+  assert.ok(!liveRegion()?.contains(tryAgain()))
+})
+
+test("a call that can't reach the server fails the page with the client's message", async () => {
+  render(<DevicesPage />)
+  await callTo('/api/v1/info').fail()
+  assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, "Couldn't reach Pupload. Check your connection and try again.")
+})
+
+test('the other calls are canceled once one has failed', async () => {
+  await failToLoad()
+  assert.deepEqual(calls.map((call) => call.signal.aborted), [true, true, true])
+})
+
+test('Try again makes all three calls again, goes back to Loading and moves focus to the title', async () => {
+  await failToLoad()
+  await press(tryAgain())
+  assert.deepEqual(calls.map((call) => call.path).sort(), [...paths, ...paths].sort())
+  assert.equal(liveRegion()?.textContent, 'Loading your devices')
+  assert.ok(screen.queryByRole('button', { name: 'Try again' }) === null)
+  assert.ok(document.activeElement === title())
+  assert.ok(calls.slice(3).every((call) => !call.signal.aborted))
+})
+
+test('a second failure shows the failure again, and Try again works again', async () => {
+  await failToLoad()
+  await press(tryAgain())
+  await callTo('/api/v1/me', 1).reply({ error: 'Still busy.' }, 503)
+  assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, 'Still busy.')
+  await press(tryAgain())
+  assert.equal(calls.length, 9)
+  await answerAll(2)
+  assert.equal(liveRegion()?.textContent, '')
+})
+
+test('answers from a load that a newer Try again has replaced, still out, change nothing', async () => {
+  render(<Probe />)
+  await callTo('/api/v1/devices').reply(busy, 503)
+  const retry = page?.retry ?? assert.fail('useDevicesPage did not render.')
+  await act(() => { retry() })
+  await act(() => { retry() })
+  assert.deepEqual(calls.map((call) => call.signal.aborted), [true, true, true, true, true, true, false, false, false])
+  await answerAll(1)
+  assert.deepEqual(page?.state, { status: 'loading' })
+})
+
+test('unmounting cancels the calls', async () => {
+  const { unmount } = render(<DevicesPage />)
+  await act(() => unmount())
+  assert.ok(calls.every((call) => call.signal.aborted))
+})
+
+test('once the page has loaded, the live region is still there and is empty', async () => {
+  render(<DevicesPage />)
+  await answerAll()
+  assert.equal(liveRegion()?.getAttribute('aria-live'), 'polite')
+  assert.equal(liveRegion()?.childNodes.length, 0)
+  assert.equal(title().tagName, 'H1')
+  assert.ok(screen.queryByRole('button') === null)
+})
+
+test('a 401 sends the browser to sign in, and the page stays on Loading', async () => {
+  render(<DevicesPage />)
+  await callTo('/api/v1/me').reply({ error: 'Sign in first.' }, 401)
+  await callTo('/api/v1/info').reply(info)
+  await callTo('/api/v1/devices').reply(answers['/api/v1/devices'])
+  assert.deepEqual(assigned, ['/auth/login'])
+  assert.equal(liveRegion()?.textContent, 'Loading your devices')
+})
+
+test('useDevicesPage is ready with the user, the pairing address, the devices and when they loaded', async () => {
+  const before = Date.now()
+  render(<Probe />)
+  assert.deepEqual(page?.state, { status: 'loading' })
+  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
+  await callTo('/api/v1/info').reply({ ...info, publicUrl: 'https://pupload.example.com' })
+  await callTo('/api/v1/devices').reply(answers['/api/v1/devices'])
+  assert.ok(page?.state.status === 'ready')
+  assert.deepEqual(page.state.user, user)
+  assert.deepEqual(page.state.address, { origin: 'https://pupload.example.com', from: 'publicUrl', problem: null })
+  assert.deepEqual(page.state.devices, [device])
+  assert.ok(page.state.loadedAt.getTime() >= before)
+})
+
+test('without a publicUrl, the pairing address is the address the page was opened at', async () => {
+  render(<Probe />)
+  await answerAll()
+  assert.ok(page?.state.status === 'ready')
+  assert.deepEqual(page.state.address, { origin: 'http://192.168.1.20:7875', from: 'page', problem: null })
+})
+
+test('retry does nothing unless the load has failed', async () => {
+  render(<Probe />)
+  await act(() => { page?.retry() })
+  await answerAll()
+  await act(() => { page?.retry() })
+  assert.equal(calls.length, 3)
+  assert.equal(page?.state.status, 'ready')
+})

@@ -30,6 +30,19 @@ test('an Alert with the error variant has role="alert", while hidden and once sh
   assert.equal(container.querySelector('.alert')?.getAttribute('role'), 'alert')
 })
 
+test('an Alert with the error variant has no role when announce is false, and keeps the rest', () => {
+  const { container } = render(<Alert variant="error" announce={false} title="Couldn't load" message="Try again." />)
+  const alert = container.querySelector('.alert')
+  assert.equal(alert?.hasAttribute('role'), false)
+  assert.equal(alert?.className, 'alert alert--error')
+  assert.equal(alert?.textContent, "Couldn't loadTry again.")
+})
+
+test('an Alert with announce true has role="alert" with the error variant, as it does by default', () => {
+  const { container } = render(<Alert variant="error" announce message="That didn't work." />)
+  assert.equal(container.querySelector('.alert')?.getAttribute('role'), 'alert')
+})
+
 for (const [variant] of glyphs.filter(([variant]) => variant !== 'error')) {
   test(`an Alert with the ${variant} variant has no role`, () => {
     const { container } = render(<Alert variant={variant} message="Saved." />)

@@ -21,3 +21,5 @@
 @media (width >= 1024px) {
   .devices-page { --gutter: 32px; }
 }
+
+.qr-code { display: block; width: 100%; height: auto; }

@@ -38,7 +38,6 @@ function useAnnouncement(state: PairingState, secondsLeft: number | null): strin
 
 // The live region is always in the page, empty before a code is made, so screen readers read "Making a code" when it arrives.
 // The failed tile's words are in it too, hidden from screen readers so they aren't read twice, and Try again is not.
-// It draws nothing for the start and signed-in steps, which have no tile.
 export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNewCode }: QrTileProps) {
   const announcement = useAnnouncement(state, secondsLeft)
   return (

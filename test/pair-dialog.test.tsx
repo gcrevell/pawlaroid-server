@@ -611,6 +611,16 @@ async function signIn(way: string) {
   return view
 }
 
+const closers: Record<string, (dialog: HTMLDialogElement) => void> = {
+  '✕': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })),
+  'Done': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Done' })),
+  'Escape': (dialog) => dialog.close(),
+  'a tap outside': (dialog) => {
+    fireEvent.pointerDown(dialog)
+    fireEvent.click(dialog)
+  },
+}
+
 for (const way of Object.keys(signInWays)) {
   test(`Signed in, after ${way}: step 2 is ticked and keeps its title, and step 3 is the current step`, async () => {
     const { steps } = await signIn(way)
@@ -647,15 +657,6 @@ for (const way of Object.keys(signInWays)) {
   })
 
   test(`Signed in, after ${way}: every way of closing says a device signed in, and goes back to Start`, async () => {
-    const closers: Record<string, (dialog: HTMLDialogElement) => void> = {
-      '✕': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })),
-      'Done': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Done' })),
-      'Escape': (dialog) => dialog.close(),
-      'a tap outside': (dialog) => {
-        fireEvent.pointerDown(dialog)
-        fireEvent.click(dialog)
-      },
-    }
     for (const [name, close] of Object.entries(closers)) {
       calls = []
       const { dialog, onClose } = await signIn(way)
@@ -671,15 +672,6 @@ for (const way of Object.keys(signInWays)) {
 }
 
 test('while the code is Live, Done, ✕, Escape and a tap outside each say no device signed in', async () => {
-  const closers: Record<string, (dialog: HTMLDialogElement) => void> = {
-    '✕': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Close' })),
-    'Done': (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Done' })),
-    'Escape': (dialog) => dialog.close(),
-    'a tap outside': (dialog) => {
-      fireEvent.pointerDown(dialog)
-      fireEvent.click(dialog)
-    },
-  }
   for (const [name, close] of Object.entries(closers)) {
     calls = []
     const { dialog, onClose } = renderDialog()

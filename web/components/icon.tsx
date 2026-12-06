@@ -8,7 +8,8 @@ import { Close } from './icons/close.tsx'
 import { Copy } from './icons/copy.tsx'
 import { Moon } from './icons/moon.tsx'
 import { Sun } from './icons/sun.tsx'
+import { TimeLeft } from './icons/time-left.tsx'
 
 export type { IconProps } from './icons/svg.tsx'
 
-export const Icon = { AlertError, AlertInfo, AlertSuccess, AlertWarning, Auto, Check, Close, Copy, Moon, Sun }
+export const Icon = { AlertError, AlertInfo, AlertSuccess, AlertWarning, Auto, Check, Close, Copy, Moon, Sun, TimeLeft }

@@ -40,3 +40,7 @@
 }
 .code-box--waiting { color: var(--text-muted); }
 .code-box--expired { color: var(--text-muted); text-decoration: line-through; }
+
+/* The zero-width space puts it on the pill's text baseline, so a block container is as tall with it as with a pill. */
+.time-left-empty { display: inline-flex; padding: 1px 0; font-size: 13px; line-height: 20px; }
+.time-left-empty::before { content: '\200b'; }

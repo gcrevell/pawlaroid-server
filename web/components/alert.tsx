@@ -14,12 +14,13 @@ export interface AlertProps {
   message: VNode | string | null
   variant: AlertVariant
   title?: string
+  announce?: boolean
 }
 
-export function Alert({ message, variant, title }: AlertProps) {
+export function Alert({ message, variant, title, announce = true }: AlertProps) {
   const Glyph = icons[variant]
   return (
-    <div class={`alert alert--${variant}`} role={variant === 'error' ? 'alert' : undefined} hidden={message === null}>
+    <div class={`alert alert--${variant}`} role={variant === 'error' && announce ? 'alert' : undefined} hidden={message === null}>
       <Glyph class="alert-icon" />
       <div class="alert-body">
         {title !== undefined && <strong class="alert-title">{title}</strong>}

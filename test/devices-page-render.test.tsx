@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import type { Window as HappyWindow } from 'happy-dom'
 import { act, fireEvent, render, screen } from '@testing-library/preact'
+import { Icon } from '../web/components/icon.tsx'
 import { DevicesPage } from '../web/devices/devices-page.tsx'
 import { useDevicesPage } from '../web/devices/use-devices-page.ts'
 
@@ -177,6 +178,7 @@ test('once the page has loaded, the live region is still there and is empty', as
   assert.equal(liveRegion()?.getAttribute('aria-live'), 'polite')
   assert.equal(liveRegion()?.childNodes.length, 0)
   assert.equal(title().tagName, 'H1')
+  assert.ok(screen.queryByRole('button', { name: 'Try again' }) === null)
 })
 
 test('once the page has loaded, the pairing address panel is under the title, outside the live region', async () => {
@@ -442,6 +444,8 @@ test('Pair a device is a primary button with a plus before its text, at the end 
   assert.ok(document.querySelector('.devices-heading')?.lastElementChild === button)
   assert.ok(button.classList.contains('button--primary'))
   assert.equal(button.firstElementChild?.tagName, 'svg')
+  const plus = render(<Icon.Plus />).container.querySelector('svg')
+  assert.equal(button.firstElementChild?.innerHTML, plus?.innerHTML)
   assert.equal(button.textContent, 'Pair a device')
   assert.equal(button.disabled, false)
 })

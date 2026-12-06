@@ -18,7 +18,7 @@ export interface QrTileProps {
 
 const warnAtSeconds = 60
 const lastWarnAtSeconds = 30
-const failedTitle = 'Couldn’t make a code'
+const failedTitle = "Couldn't make a code"
 
 // The text changes only when a state does, or at 1 minute and 30 seconds, so it is read out then and not every second.
 function useAnnouncement(state: PairingState, secondsLeft: number | null): string {

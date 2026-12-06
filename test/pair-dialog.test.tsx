@@ -380,10 +380,10 @@ test('when the server can’t be reached, Failed says Couldn’t make a code, th
   await calls[0].fail()
   assert.ok(dialog.querySelector('.qr-tile') === tile)
   assert.ok(tile?.classList.contains('qr-tile--sunken'))
-  assert.equal(tile?.querySelector('.qr-failed-title')?.textContent, 'Couldn’t make a code')
+  assert.equal(tile?.querySelector('.qr-failed-title')?.textContent, "Couldn't make a code")
   assert.equal(tile?.querySelector('.qr-failed-reason')?.textContent, unreached)
   assert.ok(within(dialog).getByRole('button', { name: 'Try again' }))
-  assert.equal(statusText(), `Couldn’t make a code. ${unreached}`)
+  assert.equal(statusText(), `Couldn't make a code. ${unreached}`)
   assert.ok(dialog.querySelector('.spinner') === null)
 })
 
@@ -392,7 +392,7 @@ test('a 500 with an error shows the server’s words, and without one shows Pupl
     calls = []
     const { dialog } = await failToMakeCode({ status: 500, body })
     assert.equal(dialog.querySelector('.qr-failed-reason')?.textContent, words)
-    assert.equal(statusText(), `Couldn’t make a code. ${words}`)
+    assert.equal(statusText(), `Couldn't make a code. ${words}`)
     cleanup()
   }
 })
@@ -433,12 +433,39 @@ test('Try again makes a new code: one more POST, Making a code with focus on the
   assert.equal(statusText(), 'Code ready, 3 minutes left')
 })
 
+test('a failure with focus in Or pair manually, which goes, moves focus to the tile', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  within(dialog).getByRole('button', { name: 'Copy address' }).focus()
+  await calls[0].fail()
+  assert.ok(dialog.querySelector('.manual-pairing') === null)
+  assert.ok(document.activeElement === dialog.querySelector('.qr-tile'))
+})
+
+test('a failure with focus on Close, which stays, leaves it there', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  const close = within(dialog).getByRole('button', { name: 'Close' })
+  close.focus()
+  await calls[0].fail()
+  assert.ok(document.activeElement === close)
+})
+
+test('the code arriving leaves focus where it was, such as on Copy address', async () => {
+  const { dialog } = renderDialog()
+  await showQrCode()
+  const copyAddress = within(dialog).getByRole('button', { name: 'Copy address' })
+  copyAddress.focus()
+  await calls[0].reply(code, 201)
+  assert.ok(document.activeElement === copyAddress)
+})
+
 test('Try again can fail again, and say the new reason', async () => {
   const { dialog } = await failToMakeCode('unreachable')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
   await act(() => {})
   await calls[1].reply({ error: 'Pairing is paused.' }, 429)
   assert.equal(dialog.querySelector('.qr-failed-reason')?.textContent, 'Pairing is paused.')
-  assert.equal(statusText(), 'Couldn’t make a code. Pairing is paused.')
+  assert.equal(statusText(), "Couldn't make a code. Pairing is paused.")
   assert.ok(dialog.querySelector('.popover-foot') === null)
 })

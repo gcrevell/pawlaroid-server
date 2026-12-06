@@ -21,10 +21,11 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
   const tile = useRef<HTMLDivElement>(null)
   const started = state.step !== 'start'
   const making = state.step === 'making'
+  const failed = state.step === 'failed'
 
   useEffect(() => {
-    if (making) tile.current?.focus()
-  }, [making])
+    if (making || (failed && document.activeElement === document.body)) tile.current?.focus()
+  }, [making, failed])
 
   const close = (signedIn: boolean) => {
     reset()

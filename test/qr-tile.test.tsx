@@ -138,7 +138,7 @@ test('the failed tile is a sunken tile with a warning triangle, the title, the m
   const failedTile = container.querySelector('.qr-tile')
   assert.ok(failedTile?.classList.contains('qr-tile--sunken'))
   assert.ok(failedTile?.querySelector('svg.qr-failed-icon'))
-  assert.equal(failedTile?.querySelector('.qr-failed-title')?.textContent, 'Couldn’t make a code')
+  assert.equal(failedTile?.querySelector('.qr-failed-title')?.textContent, "Couldn't make a code")
   assert.equal(failedTile?.querySelector('.qr-failed-reason')?.textContent, unreached)
   assert.ok(screen.getByRole('button', { name: 'Try again' }).querySelector('svg'))
   assert.ok(container.querySelector('svg.qr-code') === null)
@@ -162,7 +162,7 @@ test('Try again calls onTryAgain once, and nothing else', () => {
 
 test('the live region says Couldn’t make a code, then the message, and no role="alert" is added', () => {
   const { container } = render(tile(failed, null))
-  assert.equal(region(container)?.textContent, `Couldn’t make a code. ${unreached}`)
+  assert.equal(region(container)?.textContent, `Couldn't make a code. ${unreached}`)
   assert.equal(container.querySelectorAll('[role="alert"], [aria-live]').length, 1)
 })
 
@@ -189,7 +189,7 @@ test('the tile and the live region stay the same elements from Making a code to 
 test('a new message is said again, and the failed words clear when the code is made', () => {
   const { container, rerender } = render(tile(failed, null))
   rerender(tile({ step: 'failed', error: 'Pupload had a problem. Try again.' }, null))
-  assert.equal(region(container)?.textContent, 'Couldn’t make a code. Pupload had a problem. Try again.')
+  assert.equal(region(container)?.textContent, "Couldn't make a code. Pupload had a problem. Try again.")
   rerender(tile(live, 180))
   assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
 })

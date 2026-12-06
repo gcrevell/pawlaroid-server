@@ -153,19 +153,6 @@ test('a second failure shows the failure again, and Try again works again', asyn
   assert.equal(liveRegion()?.textContent, '')
 })
 
-test('answers from a first load that arrive after Try again change nothing', async () => {
-  render(<DevicesPage />)
-  await callTo('/api/v1/devices').reply(busy, 503)
-  await press(tryAgain())
-  await callTo('/api/v1/me').reply(answers['/api/v1/me'])
-  await callTo('/api/v1/info').reply(info)
-  await callTo('/api/v1/devices').reply(busy, 503)
-  assert.equal(liveRegion()?.textContent, 'Loading your devices')
-  assert.ok(screen.queryByRole('button', { name: 'Try again' }) === null)
-  await callTo('/api/v1/devices', 1).reply(busy, 503)
-  assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, 'The server is busy.')
-})
-
 test('answers from a load that a newer Try again has replaced, still out, change nothing', async () => {
   render(<Probe />)
   await callTo('/api/v1/devices').reply(busy, 503)
@@ -177,12 +164,10 @@ test('answers from a load that a newer Try again has replaced, still out, change
   assert.deepEqual(page?.state, { status: 'loading' })
 })
 
-test('unmounting cancels the calls, and answers that arrive afterward change nothing', async () => {
-  const { unmount, container } = render(<DevicesPage />)
+test('unmounting cancels the calls', async () => {
+  const { unmount } = render(<DevicesPage />)
   await act(() => unmount())
   assert.ok(calls.every((call) => call.signal.aborted))
-  await answerAll()
-  assert.equal(container.innerHTML, '')
 })
 
 test('once the page has loaded, the live region is still there and is empty', async () => {

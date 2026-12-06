@@ -17,10 +17,10 @@ export function DevicesPage() {
     <main class="devices-page">
       <h1 ref={title} tabIndex={-1}>Devices</h1>
       <div class="devices-status" aria-live="polite">
-        {state.status === 'loading' && <div class="loading"><Spinner label="Loading your devices" size="large" /></div>}
+        {state.status === 'loading' && <div class="devices-loading"><Spinner label="Loading your devices" size="large" /></div>}
         {state.status === 'failed' && <Alert variant="error" announce={false} title="Couldn't load your devices" message={state.error} />}
       </div>
-      {state.status === 'failed' && <div class="load-failed"><Button variant="secondary" onClick={tryAgain}>Try again</Button></div>}
+      {state.status === 'failed' && <div class="devices-load-failed"><Button variant="secondary" onClick={tryAgain}>Try again</Button></div>}
     </main>
   )
 }

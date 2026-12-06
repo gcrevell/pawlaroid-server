@@ -19,6 +19,9 @@
   --accent-primary-hover: #AE50FE;
 
   --state-error: light-dark(#C62839, #FF525A);
+  --state-warning: light-dark(#8F4F00, #FCB100);
+  --state-info: light-dark(#2A5FC4, #86B1FF);
+  --state-success: light-dark(#1B7A36, #00DD8B);
 
   --radius-control: 8px;
   --radius-panel: 14px;
@@ -133,6 +136,18 @@ body {
   background: color-mix(in srgb, var(--state-error) 15%, transparent);
   color: var(--state-error);
 }
+.alert--warning { background: color-mix(in srgb, var(--state-warning) 15%, transparent); color: var(--state-warning); }
+.alert--info { background: color-mix(in srgb, var(--state-info) 15%, transparent); color: var(--state-info); }
+.alert--success { background: color-mix(in srgb, var(--state-success) 15%, transparent); color: var(--state-success); }
+.alert:not([hidden]):has(> .alert-icon) { display: flex; align-items: flex-start; gap: 10px; padding: 12px; }
+.alert-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 1px;
+}
+.alert > .alert-body { display: grid; gap: 2px; min-width: 0; }
+.alert-body > .alert-title { font-weight: 700; }
 
 .visually-hidden {
   position: absolute;

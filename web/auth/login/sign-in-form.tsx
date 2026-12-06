@@ -23,7 +23,7 @@ export function SignInForm() {
     <form class="stack sign-in-form" method="post" onSubmit={submit}>
       <TextField label="Username" name="username" autocomplete="username" disableAutocapitalize disableAutocorrect disableSpellcheck required disabled={busy} />
       <TextField label="Password" name="password" type="password" autocomplete="current-password" required disabled={busy} aria-invalid={error !== null} ref={password} />
-      <Alert message={error} />
+      <Alert variant="error" message={error} />
       <Button variant="primary" block type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
     </form>
   )

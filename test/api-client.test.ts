@@ -184,9 +184,15 @@ test('with no Date header, or one that does not parse, the deadline counts 3 min
   }
 })
 
-test('a Date header that gives an impossible time left counts 3 minutes from when the answer arrived', async () => {
-  for (const date of ['Sat, 27 Nov 2026 18:00:00 GMT', 'Sun, 28 Nov 2026 18:03:00 GMT', 'Sun, 28 Nov 2026 18:05:00 GMT']) {
-    answer(() => Response.json(pairingCode, { status: 201, headers: { Date: date } }))
+test('a Date header that gives more than 3 minutes left, or none, counts 3 minutes from when the answer arrived', async () => {
+  const cases: [typeof pairingCode, string][] = [
+    [pairingCode, 'Sat, 27 Nov 2026 18:00:00 GMT'],
+    [{ ...pairingCode, expiresAt: '2026-11-28T18:03:00.400Z' }, answeredAt],
+    [pairingCode, 'Sun, 28 Nov 2026 18:03:00 GMT'],
+    [pairingCode, 'Sun, 28 Nov 2026 18:05:00 GMT'],
+  ]
+  for (const [code, date] of cases) {
+    answer(() => Response.json(code, { status: 201, headers: { Date: date } }))
     pageClock(60 * 1000)
     assert.equal((await createPairingCode()).deadline, Date.now() + threeMinutes)
     mock.restoreAll()

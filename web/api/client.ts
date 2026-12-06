@@ -21,7 +21,7 @@ export async function createPairingCode(signal?: AbortSignal): Promise<{ code: P
   const { body: code, response } = await send<PairingCode>('/api/v1/pairing-codes', { method: 'POST', signal })
   const serverNow = Date.parse(response.headers.get('Date') ?? '')
   const fromHeader = Date.parse(code.expiresAt) - serverNow
-  const timeLeft = fromHeader > 0 && fromHeader <= pairingCodeLifetime + 1000 ? fromHeader : pairingCodeLifetime
+  const timeLeft = fromHeader > 0 ? Math.min(fromHeader, pairingCodeLifetime) : pairingCodeLifetime
   return { code, deadline: Date.now() + timeLeft }
 }
 

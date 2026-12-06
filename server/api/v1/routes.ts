@@ -1,4 +1,5 @@
 import type { Route } from '../route.ts'
+import { listDevices } from './devices.ts'
 import { info } from './info.ts'
 import { me } from './me.ts'
 import { createPairingCode, pairingCodeStatus } from './pairing-codes.ts'
@@ -11,6 +12,7 @@ export const v1Routes: Route[] = [
   { method: 'POST', path: '/api/v1/sessions', auth: 'public', handle: signIn },
   { method: 'DELETE', path: '/api/v1/sessions/current', handle: signOut },
   { method: 'GET', path: '/api/v1/me', handle: me },
+  { method: 'GET', path: '/api/v1/devices', handle: listDevices },
   { method: 'POST', path: '/api/v1/pairing-codes', handle: createPairingCode },
   { method: 'GET', path: '/api/v1/pairing-codes/{id}', handle: pairingCodeStatus },
 ]

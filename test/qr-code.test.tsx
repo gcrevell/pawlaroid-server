@@ -69,6 +69,26 @@ test('a QrCode draws each finder as a ring around a rounded center, in the three
   }
 })
 
+test('a crumbled QrCode has the same dots as the full one but no finders, no role and no label, and is hidden from screen readers', () => {
+  const full = render(<QrCode text={address} label={label} />).container.querySelector('svg')
+  const { container } = render(<QrCode text={address} crumbled />)
+  const svg = container.querySelector('svg')
+  assert.ok(svg?.classList.contains('qr-code--crumbled'))
+  assert.ok(svg?.classList.contains('qr-code'))
+  assert.equal(svg?.getAttribute('aria-hidden'), 'true')
+  assert.equal(svg?.getAttribute('role'), null)
+  assert.equal(svg?.getAttribute('aria-label'), null)
+  assert.equal(container.querySelectorAll('rect').length, 0)
+  assert.equal(svg?.querySelectorAll('circle').length, full?.querySelectorAll('circle').length)
+  assert.equal(svg?.innerHTML, [...(full?.querySelectorAll('circle') ?? [])].map((circle) => circle.outerHTML).join(''))
+})
+
+test('a crumbled QrCode is the same on every render', () => {
+  const first = render(<QrCode text={address} crumbled />).container.innerHTML
+  const second = render(<QrCode text={address} crumbled />).container.innerHTML
+  assert.equal(first, second)
+})
+
 test('a QrCode paints its dots and finders in #1A1824, and in nothing else', () => {
   const { container } = render(<QrCode text={address} label={label} />)
   const painted = [...container.querySelectorAll('[fill], [stroke]')]

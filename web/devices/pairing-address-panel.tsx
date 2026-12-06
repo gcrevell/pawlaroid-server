@@ -12,7 +12,7 @@ type Problem = NonNullable<PairingAddress['problem']>
 
 const titles: Record<Problem, string> = {
   localhost: 'Phones can’t reach localhost',
-  'plain-http': 'The app needs https for a domain name',
+  'plain-http': 'The app needs https for this address',
 }
 
 const messages: Record<PairingAddress['from'], Record<Problem, (origin: string) => VNode>> = {
@@ -25,7 +25,7 @@ const messages: Record<PairingAddress['from'], Record<Problem, (origin: string) 
     ),
     'plain-http': (origin) => (
       <>
-        You opened Pupload at <code>{origin}</code>, and the app won’t connect to a domain name over plain http. Open Pupload at the Pi’s IP address instead,
+        You opened Pupload at <code>{origin}</code>, and the app only uses plain http on a local network. Open Pupload at the Pi’s local IP address instead,
         like <code>http://192.168.1.20:7875</code>, or set <code>publicUrl</code> in <code>settings.json</code> to an https address.
       </>
     ),
@@ -39,8 +39,8 @@ const messages: Record<PairingAddress['from'], Record<Problem, (origin: string) 
     ),
     'plain-http': (origin) => (
       <>
-        Your <code>publicUrl</code> is <code>{origin}</code>, and the app won’t connect to a domain name over plain http. Change <code>publicUrl</code> in <code>settings.json</code> to
-        an https address, like <code>https://pupload.example.com</code>.
+        Your <code>publicUrl</code> is <code>{origin}</code>, and the app only uses plain http on a local network. Change <code>publicUrl</code> in <code>settings.json</code> to
+        an https address, like <code>https://pupload.example.com</code>, or to the Pi’s local IP address, like <code>http://192.168.1.20:7875</code>.
       </>
     ),
   },
@@ -48,7 +48,7 @@ const messages: Record<PairingAddress['from'], Record<Problem, (origin: string) 
 
 export function PairingAddressPanel({ address: { origin, from, problem } }: PairingAddressPanelProps) {
   if (problem !== null) {
-    return <Alert variant="warning" announce={false} title={titles[problem]} message={messages[from][problem](origin)} />
+    return <Alert variant="warning" title={titles[problem]} message={messages[from][problem](origin)} />
   }
   return (
     <section class="pairing-address" aria-labelledby="pairing-address-label">

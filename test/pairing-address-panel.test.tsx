@@ -6,7 +6,7 @@ import { PairingAddressPanel } from '../web/devices/pairing-address-panel.tsx'
 import type { PairingAddress } from '../web/devices/address.ts'
 
 const pairingNote = 'From this page’s address. A phone needs to be on the same network to reach it.'
-const codes = (element: Element | null) => [...element?.querySelectorAll('code') ?? []].map((code) => code.textContent)
+const codes = (element: Element | null | undefined) => [...element?.querySelectorAll('code') ?? []].map((code) => code.textContent)
 const warning = (address: PairingAddress) => {
   const { container } = render(<PairingAddressPanel address={address} />)
   return container.querySelector('.alert')
@@ -15,6 +15,7 @@ const warning = (address: PairingAddress) => {
 test('the panel shows the origin in monospace, with a success pill saying the app accepts it', () => {
   render(<PairingAddressPanel address={{ origin: 'http://192.168.1.20:7875', from: 'page', problem: null }} />)
   const panel = screen.getByRole('region', { name: 'Pairing address' })
+  assert.ok(panel.contains(screen.getByRole('heading', { level: 2, name: 'Pairing address' })))
   assert.equal(panel.querySelector('code')?.textContent, 'http://192.168.1.20:7875')
   assert.equal(panel.querySelector('.pill')?.className, 'pill pill--success')
   assert.equal(panel.querySelector('.pill')?.textContent, 'The app accepts it')
@@ -36,26 +37,29 @@ test('a page address on localhost is a warning in place of the panel, telling th
   const alert = warning({ origin: 'http://localhost:7875', from: 'page', problem: 'localhost' })
   assert.equal(alert?.className, 'alert alert--warning')
   assert.equal(alert?.querySelector('.alert-title')?.textContent, 'Phones can’t reach localhost')
-  assert.deepEqual(codes(alert ?? null), ['http://localhost:7875', 'http://192.168.1.20:7875', 'publicUrl', 'settings.json'])
-  assert.ok(alert?.textContent?.includes('Open Pupload at the Pi’s address instead'))
+  assert.equal(alert?.querySelector('.alert-title + *')?.textContent, 'You opened Pupload at http://localhost:7875, and to a phone, localhost is the phone itself. Open Pupload at the Pi’s address instead, like http://192.168.1.20:7875, or set publicUrl in settings.json.')
+  assert.deepEqual(codes(alert), ['http://localhost:7875', 'http://192.168.1.20:7875', 'publicUrl', 'settings.json'])
   assert.ok(screen.queryByText('Pairing address') === null)
   assert.ok(screen.queryByText('The app accepts it') === null)
 })
 
-test('a page address on plain http is a warning saying the app will refuse it', () => {
-  const alert = warning({ origin: 'http://pi.lan:7875', from: 'page', problem: 'plain-http' })
-  assert.equal(alert?.querySelector('.alert-title')?.textContent, 'The app needs https for a domain name')
-  assert.deepEqual(codes(alert ?? null), ['http://pi.lan:7875', 'http://192.168.1.20:7875', 'publicUrl', 'settings.json'])
-  assert.ok(alert?.textContent?.includes('the app won’t connect to a domain name over plain http'))
-  assert.ok(alert?.textContent?.includes('Open Pupload at the Pi’s IP address instead'))
+test('a page address on plain http off the local network, like a Tailscale IP, is a warning saying the app needs https for it', () => {
+  const alert = warning({ origin: 'http://100.101.102.103:7875', from: 'page', problem: 'plain-http' })
+  assert.equal(alert?.querySelector('.alert-title')?.textContent, 'The app needs https for this address')
+  assert.equal(alert?.querySelector('.alert-title + *')?.textContent, 'You opened Pupload at http://100.101.102.103:7875, and the app only uses plain http on a local network. Open Pupload at the Pi’s local IP address instead, like http://192.168.1.20:7875, or set publicUrl in settings.json to an https address.')
+  assert.deepEqual(codes(alert), ['http://100.101.102.103:7875', 'http://192.168.1.20:7875', 'publicUrl', 'settings.json'])
 })
 
-for (const problem of ['localhost', 'plain-http'] as const) {
-  test(`a publicUrl with the ${problem} problem says to fix publicUrl in settings.json, not to open Pupload elsewhere`, () => {
-    const alert = warning({ origin: 'http://pi.lan', from: 'publicUrl', problem })
-    assert.ok(alert?.textContent?.includes('Change publicUrl in settings.json to'))
-    assert.ok(!alert?.textContent?.includes('Open Pupload'))
-    assert.ok(!alert?.textContent?.includes('You opened'))
-    assert.deepEqual(codes(alert ?? null).slice(0, 3), ['publicUrl', 'http://pi.lan', 'publicUrl'])
-  })
-}
+test('a publicUrl on localhost says to change publicUrl in settings.json to an address a phone can reach', () => {
+  const alert = warning({ origin: 'http://localhost:7875', from: 'publicUrl', problem: 'localhost' })
+  assert.equal(alert?.querySelector('.alert-title')?.textContent, 'Phones can’t reach localhost')
+  assert.equal(alert?.querySelector('.alert-title + *')?.textContent, 'Your publicUrl is http://localhost:7875, and to a phone, localhost is the phone itself. Change publicUrl in settings.json to an address a phone can reach, like http://192.168.1.20:7875 or https://pupload.example.com.')
+  assert.deepEqual(codes(alert), ['publicUrl', 'http://localhost:7875', 'publicUrl', 'settings.json', 'http://192.168.1.20:7875', 'https://pupload.example.com'])
+})
+
+test('a publicUrl on plain http off the local network says to change it to https or to the Pi’s local IP address', () => {
+  const alert = warning({ origin: 'http://pi.lan', from: 'publicUrl', problem: 'plain-http' })
+  assert.equal(alert?.querySelector('.alert-title')?.textContent, 'The app needs https for this address')
+  assert.equal(alert?.querySelector('.alert-title + *')?.textContent, 'Your publicUrl is http://pi.lan, and the app only uses plain http on a local network. Change publicUrl in settings.json to an https address, like https://pupload.example.com, or to the Pi’s local IP address, like http://192.168.1.20:7875.')
+  assert.deepEqual(codes(alert), ['publicUrl', 'http://pi.lan', 'publicUrl', 'settings.json', 'https://pupload.example.com', 'http://192.168.1.20:7875'])
+})

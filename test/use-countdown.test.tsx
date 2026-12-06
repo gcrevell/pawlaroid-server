@@ -111,6 +111,20 @@ test('useCountdown returns null once the deadline is taken away, and stops its t
   assert.equal(renders, rendersBefore)
 })
 
+test('useCountdown starts its timer when a deadline arrives, and renders again once a second', async () => {
+  const countdown = renderCountdown(null)
+  countdown.rerender(now + 3000)
+  assert.equal(countdown.text(), '3')
+  const rendersBefore = renders
+  now += 999
+  await act(() => { mock.timers.tick(999) })
+  assert.equal(renders, rendersBefore)
+  now += 1
+  await act(() => { mock.timers.tick(1) })
+  assert.equal(renders, rendersBefore + 1)
+  assert.equal(countdown.text(), '2')
+})
+
 test('useCountdown shows a new deadline\'s seconds as soon as it arrives, before any tick', () => {
   const countdown = renderCountdown(now + 180_000)
   assert.equal(countdown.text(), '180')

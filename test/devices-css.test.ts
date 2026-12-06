@@ -15,6 +15,7 @@ test('devices.css has a no-preference block, and every animation, transition and
   assert.deepEqual(outside.match(/@keyframes|\banimation[\w-]*\s*:|\btransition[\w-]*\s*:/g), null)
 })
 
-test('outside the block, the crumbled QR hides its corners, so they are hidden with reduced motion on too', () => {
+test('outside the block, the crumbled QR hides its corners and the signed-in tile is hidden, so both hold with reduced motion on too', () => {
   assert.match(outside, /\.qr-code--crumbled \.qr-finder \{ opacity: 0; \}/)
+  assert.match(outside, /\.qr-tile--signed-in \{ display: none; \}/)
 })

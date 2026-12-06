@@ -50,7 +50,7 @@ export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNew
     <>
       <div class="visually-hidden" role="status" aria-live="polite">{announcement}</div>
       {(white || state.step === 'making' || state.step === 'failed' || state.step === 'expired') && (
-        <div ref={tileRef} class={`qr-tile${white ? '' : ' qr-tile--sunken'}${signedIn ? ' qr-tile--signed-in' : ''}`} tabindex={-1}>
+        <div ref={tileRef} class={`qr-tile${white ? '' : ' qr-tile--sunken'}${signedIn ? ' qr-tile--signed-in' : ''}`} tabindex={-1} inert={signedIn}>
           {signedIn ? <QrCode text={signedInLink} signedIn /> : state.step === 'live' && <QrCode text={pairLink(address, state.code.code)} label="QR code to pair the Pupload app" />}
           {state.step === 'making' && <div class="qr-making" aria-hidden="true"><Spinner label="Making a code…" size="large" /></div>}
           {state.step === 'failed' && (

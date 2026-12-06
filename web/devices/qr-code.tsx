@@ -1,10 +1,8 @@
 import qrcode from 'qrcode-generator'
 import { useMemo } from 'preact/hooks'
 
-export interface QrCodeProps {
-  text: string
-  label: string
-}
+// A crumbled QR is decoration: it has no corner squares, so it can't be scanned, and is hidden from screen readers.
+export type QrCodeProps = { text: string, label: string } | { text: string, crumbled: true }
 
 const ink = '#1A1824'
 const finderSize = 7
@@ -25,12 +23,17 @@ function darkModules(text: string) {
   return { size, finders, dots }
 }
 
-export function QrCode({ text, label }: QrCodeProps) {
-  const { size, finders, dots } = useMemo(() => darkModules(text), [text])
+export function QrCode(props: QrCodeProps) {
+  const { size, finders, dots } = useMemo(() => darkModules(props.text), [props.text])
+  const crumbled = 'crumbled' in props
   return (
-    <svg class="qr-code" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
+    <svg
+      class={crumbled ? 'qr-code qr-code--crumbled' : 'qr-code'}
+      viewBox={`0 0 ${size} ${size}`}
+      {...(crumbled ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': props.label })}
+    >
       {dots.map(({ row, col }) => <circle key={`${row},${col}`} cx={col + 0.5} cy={row + 0.5} r="0.44" fill={ink} />)}
-      {finders.map(([top, left]) => (
+      {!crumbled && finders.map(([top, left]) => (
         <g key={`${top},${left}`}>
           <rect x={left + 0.5} y={top + 0.5} width="6" height="6" rx="1.2" fill="none" stroke={ink} stroke-width="1" />
           <rect x={left + 2} y={top + 2} width="3" height="3" rx="0.75" fill={ink} />

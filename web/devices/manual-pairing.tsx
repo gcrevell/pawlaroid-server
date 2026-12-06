@@ -5,6 +5,7 @@ import { CodeBoxes } from './code-boxes.tsx'
 export interface ManualPairingProps {
   address: string // the pairing address's origin
   code: string | null // null while the code is being made
+  expired: boolean
 }
 
 const saidForMs = 5000
@@ -19,7 +20,7 @@ function select(...nodes: Node[]) {
   selection?.addRange(range)
 }
 
-export function ManualPairing({ address, code }: ManualPairingProps) {
+export function ManualPairing({ address, code, expired }: ManualPairingProps) {
   const addressText = useRef<HTMLElement>(null)
   const codeBoxes = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -54,8 +55,8 @@ export function ManualPairing({ address, code }: ManualPairingProps) {
         <CopyButton text={address} label="Copy address" look="icon" onCopyFail={addressFailed} />
       </div>
       <div class="manual-code">
-        <div ref={codeBoxes}><CodeBoxes code={code} expired={false} /></div>
-        <CopyButton text={code ?? ''} label="Copy code" look="outlined" disabled={code === null} onCopyFail={codeFailed} />
+        <div ref={codeBoxes}><CodeBoxes code={code} expired={expired} /></div>
+        <CopyButton text={code ?? ''} label="Copy code" look="outlined" disabled={code === null || expired} onCopyFail={codeFailed} />
       </div>
       <span class="visually-hidden" role="status">{said}</span>
     </div>

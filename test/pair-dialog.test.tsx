@@ -364,6 +364,7 @@ test('the words about copying by hand are said for 5 seconds, then cleared', asy
 
 const unreached = "Couldn't reach Pupload. Check your connection and try again."
 const problem = 'Pupload had a problem. Try again.'
+const reason = '.qr-status p:not(.qr-status-title)'
 
 async function failToMakeCode(how: 'unreachable' | { status: number, body: unknown }) {
   const view = renderDialog()
@@ -380,8 +381,8 @@ test('when the server can’t be reached, Failed says Couldn’t make a code, th
   await calls[0].fail()
   assert.ok(dialog.querySelector('.qr-tile') === tile)
   assert.ok(tile?.classList.contains('qr-tile--sunken'))
-  assert.equal(tile?.querySelector('.qr-failed-title')?.textContent, "Couldn't make a code")
-  assert.equal(tile?.querySelector('.qr-failed-reason')?.textContent, unreached)
+  assert.equal(tile?.querySelector('.qr-status-title')?.textContent, "Couldn't make a code")
+  assert.equal(tile?.querySelector(reason)?.textContent, unreached)
   assert.ok(within(dialog).getByRole('button', { name: 'Try again' }))
   assert.equal(statusText(), `Couldn't make a code. ${unreached}`)
   assert.ok(dialog.querySelector('.spinner') === null)
@@ -391,9 +392,9 @@ test('a 500 with an error shows the server’s words, and without one shows Pupl
   for (const [body, words] of [[{ error: 'Pairing is paused. Try in 15 minutes.' }, 'Pairing is paused. Try in 15 minutes.'], [{}, problem], [{ error: '' }, problem]] as const) {
     calls = []
     const { dialog } = await failToMakeCode({ status: 500, body })
-    assert.equal(dialog.querySelector('.qr-failed-reason')?.textContent, words)
+    assert.equal(dialog.querySelector(reason)?.textContent, words)
     assert.equal(statusText(), `Couldn't make a code. ${words}`)
-    cleanup()
+    await act(() => cleanup())
   }
 })
 
@@ -465,7 +466,127 @@ test('Try again can fail again, and say the new reason', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Try again' }))
   await act(() => {})
   await calls[1].reply({ error: 'Pairing is paused.' }, 429)
-  assert.equal(dialog.querySelector('.qr-failed-reason')?.textContent, 'Pairing is paused.')
+  assert.equal(dialog.querySelector(reason)?.textContent, 'Pairing is paused.')
   assert.equal(statusText(), "Couldn't make a code. Pairing is paused.")
   assert.ok(dialog.querySelector('.popover-foot') === null)
+})
+
+const ways: Record<string, () => Promise<void>> = {
+  'the countdown reaching 0': async () => {
+    now += 180_000
+    await tick(1000)
+    await checks()[0].reply({ status: 'pending', device: null })
+  },
+  'a check saying expired': async () => {
+    await tick(2000)
+    await checks()[0].reply({ status: 'expired', device: null })
+  },
+}
+
+async function runOut(way: string) {
+  const view = renderDialog()
+  await goLive()
+  await ways[way]()
+  return view
+}
+
+for (const way of Object.keys(ways)) {
+  test(`Expired, after ${way}: the pill, the struck-through code, Copy code off and Copy address on`, async () => {
+    const { dialog } = await runOut(way)
+    assert.equal(dialog.querySelector('.time-left')?.textContent, 'Expired')
+    assert.ok(dialog.querySelector('.time-left .pill--warning'))
+    assert.ok([...dialog.querySelectorAll('.code-box')].every((box) => box.classList.contains('code-box--expired')))
+    assert.equal(dialog.querySelector('.code-boxes > .visually-hidden')?.textContent, 'Expired code: 7 K Q 2, M 9 X D, P L 4 R')
+    assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy code' }).disabled, true)
+    assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy address' }).disabled, false)
+    assert.equal(dialog.querySelector('code')?.textContent, address)
+  })
+
+  test(`Expired, after ${way}: the crumbled QR is hidden from screen readers, with Codes last 3 minutes. and New code, and the region says Code expired`, async () => {
+    const { dialog } = await runOut(way)
+    const tile = dialog.querySelector('.qr-tile')
+    assert.ok(tile?.classList.contains('qr-tile--sunken'))
+    assert.equal(tile?.querySelector('svg.qr-code--crumbled')?.getAttribute('aria-hidden'), 'true')
+    assert.equal(within(dialog).queryAllByRole('img', { name: 'QR code to pair the Pupload app' }).length, 0)
+    assert.ok(within(dialog).getByText('Codes last 3 minutes.'))
+    assert.ok(within(dialog).getByRole('button', { name: 'New code' }).querySelector('svg'))
+    assert.equal(statusText(), 'Code expired')
+  })
+
+  test(`Expired, after ${way}: no Done, and nothing more is checked`, async () => {
+    const { dialog } = await runOut(way)
+    assert.ok(dialog.querySelector('.popover-foot') === null)
+    const sent = calls.length
+    await tick(10_000)
+    assert.equal(calls.length, sent)
+  })
+
+  test(`New code, after ${way}, makes a new code: one more POST, Making a code with focus on the same tile, then Live`, async () => {
+    const { dialog } = await runOut(way)
+    const tile = dialog.querySelector('.qr-tile')
+    within(dialog).getByRole('button', { name: 'New code' }).focus()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'New code' }))
+    await act(() => {})
+    const posts = calls.filter((call) => call.method === 'POST')
+    assert.equal(posts.length, 2)
+    assert.equal(within(dialog).queryAllByRole('button', { name: 'New code' }).length, 0)
+    assert.ok(dialog.querySelector('.qr-tile') === tile)
+    assert.ok(document.activeElement === tile)
+    assert.equal(statusText(), 'Making a code')
+    assert.deepEqual([...dialog.querySelectorAll('.code-box')].map((box) => box.className), Array(3).fill('code-box code-box--waiting'))
+    await posts[1].reply({ ...code, id: 'code-2', code: 'AAAA-BBBB-CCCC' }, 201)
+    assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+    assert.equal(dialog.querySelector('.time-left')?.textContent, '3:00 left')
+    assert.deepEqual([...dialog.querySelectorAll('.code-box')].map((box) => box.textContent), ['AAAA', 'BBBB', 'CCCC'])
+    assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy code' }).disabled, false)
+    assert.equal(statusText(), 'Code ready, 3 minutes left')
+  })
+}
+
+test('the live region says Code expired once, and not again on later renders', async () => {
+  renderDialog()
+  await goLive()
+  now += 150_000
+  await tick(1000)
+  const region = document.querySelector('[role="status"]')
+  assert.equal(region?.textContent, '30 seconds left')
+  const said = [region?.textContent]
+  const listen = () => { if (said.at(-1) !== region?.textContent) said.push(region?.textContent) }
+  now += 30_000
+  await tick(1000)
+  listen()
+  for (const check of checks()) await check.reply({ status: 'pending', device: null })
+  listen()
+  for (let second = 0; second < 10; second++) {
+    await tick(1000)
+    listen()
+  }
+  assert.deepEqual(said, ['30 seconds left', 'Code expired'])
+})
+
+test('when the code runs out, focus on Copy code or Done, which turn off or go away, moves to the tile', async () => {
+  for (const name of ['Copy code', 'Done']) {
+    calls = []
+    const { dialog } = renderDialog()
+    await goLive()
+    const target = within(dialog).getByRole('button', { name })
+    target.focus()
+    assert.ok(document.activeElement === target, `before, on ${name}`)
+    await ways['the countdown reaching 0']()
+    assert.ok(document.activeElement === dialog.querySelector('.qr-tile'), `after, from ${name}`)
+    await act(() => cleanup())
+  }
+})
+
+test('when the code runs out, focus on the tile, Copy address or ✕, which stay, is left where it is', async () => {
+  for (const name of ['Copy address', 'Close', 'the tile']) {
+    calls = []
+    const { dialog } = renderDialog()
+    await goLive()
+    const target = name === 'the tile' ? dialog.querySelector<HTMLElement>('.qr-tile') : within(dialog).getByRole('button', { name })
+    target?.focus()
+    await ways['the countdown reaching 0']()
+    assert.ok(document.activeElement === target, `on ${name}`)
+    await act(() => cleanup())
+  }
 })

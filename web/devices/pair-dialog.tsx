@@ -22,10 +22,15 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
   const started = state.step !== 'start'
   const making = state.step === 'making'
   const failed = state.step === 'failed'
+  const expired = state.step === 'expired'
+  const showsCode = making || state.step === 'live' || expired
+  const showsDone = started && !failed && !expired
 
   useEffect(() => {
-    if (making || (failed && document.activeElement === document.body)) tile.current?.focus()
-  }, [making, failed])
+    // Chrome leaves focus on a button that has just turned off until its next frame, so Copy code counts as lost too.
+    const lost = document.activeElement === document.body || document.activeElement?.matches(':disabled')
+    if (making || ((failed || expired) && lost)) tile.current?.focus()
+  }, [making, failed, expired])
 
   const close = (signedIn: boolean) => {
     reset()
@@ -37,7 +42,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
       open={open}
       title="Pair a device"
       onClose={() => close(false)}
-      footer={started && state.step !== 'failed' ? <Button variant="primary" data-held={making ? '' : undefined} onClick={() => close(false)}>Done</Button> : undefined}
+      footer={showsDone ? <Button variant="primary" data-held={making ? '' : undefined} onClick={() => close(false)}>Done</Button> : undefined}
     >
       <ol class="steps" role="list">
         <Step state="done" title="Install Pupload on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">
@@ -46,8 +51,12 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
         <Step state="current" mark="2" title="Scan a pairing code">
           {state.step === 'start' && <Button variant="primary" onClick={makeCode}><Icon.QrCode />Show QR code</Button>}
           <QrTile state={state} address={address} secondsLeft={secondsLeft} tileRef={tile} onTryAgain={makeCode} onNewCode={makeCode} />
-          {(state.step === 'making' || state.step === 'live') && <div class="time-left"><TimeLeft secondsLeft={secondsLeft} expired={false} /></div>}
-          {(state.step === 'making' || state.step === 'live') && <ManualPairing address={address} code={state.step === 'live' ? state.code.code : null} />}
+          {showsCode && (
+            <>
+              <div class="time-left"><TimeLeft secondsLeft={secondsLeft} expired={expired} /></div>
+              <ManualPairing address={address} code={'code' in state ? state.code.code : null} expired={expired} />
+            </>
+          )}
         </Step>
         <Step state="upcoming" mark="3" title={`In the app, confirm “Back up to ${address} as ${username}?”`} note="Nothing uploads until you do." />
       </ol>

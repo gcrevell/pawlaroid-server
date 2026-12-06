@@ -42,7 +42,7 @@ test('the live QR encodes the pupload:// link built from the address and the cod
 })
 
 test('the tile can take focus from a script but not from the Tab key', () => {
-  for (const [state, secondsLeft] of [[making, null], [live, 180], [{ step: 'failed', error: 'x' }, null]] as const) {
+  for (const [state, secondsLeft] of [[making, null], [live, 180], [{ step: 'failed', error: 'x' }, null], [{ step: 'expired', code }, null]] as const) {
     const { container } = render(tile(state, secondsLeft))
     assert.equal(container.querySelector('.qr-tile')?.getAttribute('tabindex'), '-1')
   }
@@ -131,15 +131,16 @@ test('a live tile with no seconds left says Code ready until they are known, the
 })
 
 const unreached = "Couldn't reach Pupload. Check your connection and try again."
+const reason = '.qr-status p:not(.qr-status-title)'
 const failed: PairingState = { step: 'failed', error: unreached }
 
 test('the failed tile is a sunken tile with a warning triangle, the title, the message and Try again, and no QR or spinner', () => {
   const { container } = render(tile(failed, null))
   const failedTile = container.querySelector('.qr-tile')
   assert.ok(failedTile?.classList.contains('qr-tile--sunken'))
-  assert.ok(failedTile?.querySelector('svg.qr-failed-icon'))
-  assert.equal(failedTile?.querySelector('.qr-failed-title')?.textContent, "Couldn't make a code")
-  assert.equal(failedTile?.querySelector('.qr-failed-reason')?.textContent, unreached)
+  assert.ok(failedTile?.querySelector('svg.qr-status-icon'))
+  assert.equal(failedTile?.querySelector('.qr-status-title')?.textContent, "Couldn't make a code")
+  assert.equal(failedTile?.querySelector(reason)?.textContent, unreached)
   assert.ok(screen.getByRole('button', { name: 'Try again' }).querySelector('svg'))
   assert.ok(container.querySelector('svg.qr-code') === null)
   assert.ok(container.querySelector('.spinner') === null)
@@ -147,8 +148,8 @@ test('the failed tile is a sunken tile with a warning triangle, the title, the m
 
 test('the failed tile shows whatever message it is given, as text', () => {
   const { container } = render(tile({ step: 'failed', error: 'Pairing is <b>off</b>.' }, null))
-  assert.equal(container.querySelector('.qr-failed-reason')?.textContent, 'Pairing is <b>off</b>.')
-  assert.ok(container.querySelector('.qr-failed b') === null)
+  assert.equal(container.querySelector(reason)?.textContent, 'Pairing is <b>off</b>.')
+  assert.ok(container.querySelector('.qr-status b') === null)
 })
 
 test('Try again calls onTryAgain once, and nothing else', () => {
@@ -168,10 +169,10 @@ test('the live region says Couldn’t make a code, then the message, and no role
 
 test('the visible title and message are hidden from screen readers so they are not read twice, but Try again is not', () => {
   const { container } = render(tile(failed, null))
-  assert.equal(container.querySelector('.qr-failed-title')?.getAttribute('aria-hidden'), 'true')
-  assert.equal(container.querySelector('.qr-failed-reason')?.getAttribute('aria-hidden'), 'true')
+  assert.equal(container.querySelector('.qr-status-title')?.getAttribute('aria-hidden'), 'true')
+  assert.equal(container.querySelector(reason)?.getAttribute('aria-hidden'), 'true')
   assert.ok(screen.getByRole('button', { name: 'Try again' }))
-  assert.equal(container.querySelector('.qr-failed')?.getAttribute('aria-hidden'), null)
+  assert.equal(container.querySelector('.qr-status')?.getAttribute('aria-hidden'), null)
 })
 
 test('the tile and the live region stay the same elements from Making a code to Failed and back to Making a code', () => {
@@ -194,7 +195,57 @@ test('a new message is said again, and the failed words clear when the code is m
   assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
 })
 
-for (const state of [{ step: 'start' }, { step: 'expired', code }, { step: 'signed-in', device: null }] as PairingState[]) {
+const expired: PairingState = { step: 'expired', code }
+
+test('the expired tile is a sunken tile with the crumbled QR of the code, hidden from screen readers, Codes last 3 minutes. and New code', () => {
+  const { container } = render(tile(expired, 0))
+  assert.equal(screen.queryAllByRole('img').length, 0)
+  const expiredTile = container.querySelector('.qr-tile')
+  assert.ok(expiredTile?.classList.contains('qr-tile--sunken'))
+  const crumbled = expiredTile?.querySelector('svg.qr-code--crumbled')
+  const full = render(tile(live, 180)).container.querySelector('svg.qr-code')
+  assert.equal(crumbled?.querySelectorAll('circle').length, full?.querySelectorAll('circle').length)
+  assert.equal(crumbled?.getAttribute('viewBox'), full?.getAttribute('viewBox'))
+  assert.ok(crumbled?.nextElementSibling === expiredTile?.querySelector('.qr-status'))
+  assert.equal(expiredTile?.querySelector('.qr-status p')?.textContent, 'Codes last 3 minutes.')
+  assert.ok(screen.getByRole('button', { name: 'New code' }).querySelector('svg'))
+  assert.ok(container.querySelector('.spinner') === null)
+})
+
+test('New code calls onNewCode once, and nothing else', () => {
+  const onTryAgain = mock.fn()
+  const onNewCode = mock.fn()
+  render(<QrTile state={expired} address={address} secondsLeft={0} onTryAgain={onTryAgain} onNewCode={onNewCode} />)
+  fireEvent.click(screen.getByRole('button', { name: 'New code' }))
+  assert.equal(onNewCode.mock.callCount(), 1)
+  assert.equal(onTryAgain.mock.callCount(), 0)
+})
+
+test('the same live region changes to Code expired once, with no role="alert", and stays the same on later renders', () => {
+  const { container, rerender } = render(tile(live, 180))
+  const before = region(container)
+  const heard: string[] = []
+  for (const state of [live, live, expired, expired, expired]) {
+    rerender(tile(state, state === live ? 1 : 0))
+    const text = region(container)?.textContent ?? ''
+    if (heard.at(-1) !== text) heard.push(text)
+  }
+  assert.deepEqual(heard, ['30 seconds left', 'Code expired'])
+  assert.ok(region(container) === before)
+  assert.equal(container.querySelectorAll('[role="alert"], [aria-live]').length, 1)
+})
+
+test('the tile stays the same element from Live to Expired and to Making a code, so focus on it is kept', () => {
+  const { container, rerender } = render(tile(live, 1))
+  const before = container.querySelector('.qr-tile')
+  rerender(tile(expired, 0))
+  assert.ok(container.querySelector('.qr-tile') === before)
+  rerender(tile(making, null))
+  assert.ok(container.querySelector('.qr-tile') === before)
+  assert.equal(region(container)?.textContent, 'Making a code')
+})
+
+for (const state of [{ step: 'start' }, { step: 'signed-in', device: null }] as PairingState[]) {
   test(`the tile draws nothing yet for the ${state.step} step but the empty live region`, () => {
     const { container } = render(tile(state, null))
     assert.ok(container.querySelector('.qr-tile') === null)

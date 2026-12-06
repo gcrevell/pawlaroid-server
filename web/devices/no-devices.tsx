@@ -1,0 +1,19 @@
+import { Button } from '../components/button.tsx'
+import { Icon } from '../components/icon.tsx'
+
+export interface NoDevicesProps {
+  username: string
+  onPair: () => void
+  pairDisabled: boolean
+}
+
+export function NoDevices({ username, onPair, pairDisabled }: NoDevicesProps) {
+  return (
+    <section class="no-devices" aria-labelledby="no-devices-title">
+      <span class="no-devices-tile" aria-hidden="true"><Icon.Devices /></span>
+      <h2 id="no-devices-title">No devices yet</h2>
+      <p>A device is an iPhone or iPad with the Pupload app, backing up its photos to this server as {username}. Pair one by scanning a code with its camera.</p>
+      <Button variant="primary" disabled={pairDisabled} onClick={onPair}><Icon.Plus />Pair a device</Button>
+    </section>
+  )
+}

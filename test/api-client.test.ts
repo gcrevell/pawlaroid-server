@@ -9,7 +9,7 @@ const older = { ...device, id: 3, lastSeenAt: '2026-11-01T17:40:00.000Z' }
 const pairingCode = { id: '3b9f6c2e-8d41-4a7e-9c1f-2e5d7a0b6f84', code: '7KQ2-M9XD-PL4R', expiresAt: '2026-11-28T18:03:00.000Z' }
 const answeredAt = 'Sun, 28 Nov 2026 18:00:00 GMT'
 const threeMinutes = 3 * 60 * 1000
-const unreachable ="Couldn't reach Pupload. Check your connection and try again."
+const unreachable = "Couldn't reach Pupload. Check your connection and try again."
 const problem = 'Pupload had a problem. Try again.'
 
 let assigned: string[]
@@ -182,6 +182,25 @@ test('with no Date header, or one that does not parse, the deadline counts 3 min
     assert.equal((await createPairingCode()).deadline, Date.now() + threeMinutes)
     mock.restoreAll()
   }
+})
+
+test('a Date header that gives an impossible time left counts 3 minutes from when the answer arrived', async () => {
+  for (const date of ['Sat, 27 Nov 2026 18:00:00 GMT', 'Sun, 28 Nov 2026 18:03:00 GMT', 'Sun, 28 Nov 2026 18:05:00 GMT']) {
+    answer(() => Response.json(pairingCode, { status: 201, headers: { Date: date } }))
+    pageClock(60 * 1000)
+    assert.equal((await createPairingCode()).deadline, Date.now() + threeMinutes)
+    mock.restoreAll()
+  }
+})
+
+test('the deadline counts from when the answer arrived, not from when it was asked for', async () => {
+  let now = Date.parse(answeredAt)
+  mock.method(Date, 'now', () => now)
+  answer(() => {
+    now += 5000
+    return Response.json(pairingCode, { status: 201, headers: { Date: answeredAt } })
+  })
+  assert.equal((await createPairingCode()).deadline, Date.parse(answeredAt) + 5000 + threeMinutes)
 })
 
 test('getPairingCode is a plain GET of the code’s own path, with its signal passed on', async () => {

@@ -20,7 +20,8 @@ export async function getDevices(signal?: AbortSignal): Promise<Device[]> {
 export async function createPairingCode(signal?: AbortSignal): Promise<{ code: PairingCode; deadline: number }> {
   const { body: code, response } = await send<PairingCode>('/api/v1/pairing-codes', { method: 'POST', signal })
   const serverNow = Date.parse(response.headers.get('Date') ?? '')
-  const timeLeft = Number.isNaN(serverNow) ? pairingCodeLifetime : Date.parse(code.expiresAt) - serverNow
+  const fromHeader = Date.parse(code.expiresAt) - serverNow
+  const timeLeft = fromHeader > 0 && fromHeader <= pairingCodeLifetime + 1000 ? fromHeader : pairingCodeLifetime
   return { code, deadline: Date.now() + timeLeft }
 }
 

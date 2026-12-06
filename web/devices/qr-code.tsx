@@ -30,7 +30,7 @@ export function QrCode(props: QrCodeProps) {
     <svg
       class={crumbled ? 'qr-code qr-code--crumbled' : 'qr-code'}
       viewBox={`0 0 ${size} ${size}`}
-      {...('label' in props ? { role: 'img', 'aria-label': props.label } : { 'aria-hidden': 'true' })}
+      {...(crumbled ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': props.label })}
     >
       {dots.map(({ row, col }) => <circle key={`${row},${col}`} cx={col + 0.5} cy={row + 0.5} r="0.44" fill={ink} />)}
       {!crumbled && finders.map(([top, left]) => (

@@ -69,7 +69,7 @@ test('a QrCode draws each finder as a ring around a rounded center, in the three
   }
 })
 
-test('a crumbled QrCode has the same dots as the full one but no finders, no role and no label, and is hidden from screen readers', () => {
+test('a crumbled QrCode has the same dots as the full one but no finders, no role and no label, is hidden from screen readers, and is the same on every render', () => {
   const full = render(<QrCode text={address} label={label} />).container.querySelector('svg')
   const { container } = render(<QrCode text={address} crumbled />)
   const svg = container.querySelector('svg')
@@ -81,12 +81,7 @@ test('a crumbled QrCode has the same dots as the full one but no finders, no rol
   assert.equal(container.querySelectorAll('rect').length, 0)
   assert.equal(svg?.querySelectorAll('circle').length, full?.querySelectorAll('circle').length)
   assert.equal(svg?.innerHTML, [...(full?.querySelectorAll('circle') ?? [])].map((circle) => circle.outerHTML).join(''))
-})
-
-test('a crumbled QrCode is the same on every render', () => {
-  const first = render(<QrCode text={address} crumbled />).container.innerHTML
-  const second = render(<QrCode text={address} crumbled />).container.innerHTML
-  assert.equal(first, second)
+  assert.equal(render(<QrCode text={address} crumbled />).container.innerHTML, container.innerHTML)
 })
 
 test('a QrCode paints its dots and finders in #1A1824, and in nothing else', () => {

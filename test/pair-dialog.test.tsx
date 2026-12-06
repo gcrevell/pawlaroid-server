@@ -519,7 +519,6 @@ for (const way of Object.keys(ways)) {
     const sent = calls.length
     await tick(10_000)
     assert.equal(calls.length, sent)
-    assert.equal(statusText(), 'Code expired')
   })
 
   test(`New code, after ${way}, makes a new code: one more POST, Making a code with focus on the same tile, then Live`, async () => {

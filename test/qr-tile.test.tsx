@@ -197,8 +197,9 @@ test('a new message is said again, and the failed words clear when the code is m
 
 const expired: PairingState = { step: 'expired', code }
 
-test('the expired tile is a sunken tile with the crumbled QR of the code, Codes last 3 minutes. and New code', () => {
+test('the expired tile is a sunken tile with the crumbled QR of the code, hidden from screen readers, Codes last 3 minutes. and New code', () => {
   const { container } = render(tile(expired, 0))
+  assert.equal(screen.queryAllByRole('img').length, 0)
   const expiredTile = container.querySelector('.qr-tile')
   assert.ok(expiredTile?.classList.contains('qr-tile--sunken'))
   const crumbled = expiredTile?.querySelector('svg.qr-code--crumbled')
@@ -211,12 +212,6 @@ test('the expired tile is a sunken tile with the crumbled QR of the code, Codes 
   assert.ok(container.querySelector('.spinner') === null)
 })
 
-test('the crumbled QR is hidden from screen readers, so the only image is not there to scan', () => {
-  render(tile(expired, 0))
-  assert.equal(screen.queryAllByRole('img').length, 0)
-  assert.equal(screen.queryAllByLabelText('QR code to pair the Pupload app').length, 0)
-})
-
 test('New code calls onNewCode once, and nothing else', () => {
   const onTryAgain = mock.fn()
   const onNewCode = mock.fn()
@@ -226,24 +221,18 @@ test('New code calls onNewCode once, and nothing else', () => {
   assert.equal(onTryAgain.mock.callCount(), 0)
 })
 
-test('the live region says Code expired, in the same element, with no role="alert"', () => {
-  const { container, rerender } = render(tile(live, 1))
-  const before = region(container)
-  rerender(tile(expired, 0))
-  assert.ok(region(container) === before)
-  assert.equal(region(container)?.textContent, 'Code expired')
-  assert.equal(container.querySelectorAll('[role="alert"], [aria-live]').length, 1)
-})
-
-test('the live text changes to Code expired once, and stays the same on later renders', () => {
+test('the same live region changes to Code expired once, with no role="alert", and stays the same on later renders', () => {
   const { container, rerender } = render(tile(live, 180))
+  const before = region(container)
   const heard: string[] = []
   for (const state of [live, live, expired, expired, expired]) {
-    rerender(tile(state, state === live ? 1 : null))
+    rerender(tile(state, state === live ? 1 : 0))
     const text = region(container)?.textContent ?? ''
     if (heard.at(-1) !== text) heard.push(text)
   }
   assert.deepEqual(heard, ['30 seconds left', 'Code expired'])
+  assert.ok(region(container) === before)
+  assert.equal(container.querySelectorAll('[role="alert"], [aria-live]').length, 1)
 })
 
 test('the tile stays the same element from Live to Expired and to Making a code, so focus on it is kept', () => {

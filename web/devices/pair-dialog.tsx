@@ -54,7 +54,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
           {showsCode && (
             <>
               <div class="time-left"><TimeLeft secondsLeft={secondsLeft} expired={expired} /></div>
-              <ManualPairing address={address} code={state.step === 'live' || state.step === 'expired' ? state.code.code : null} expired={expired} />
+              <ManualPairing address={address} code={'code' in state ? state.code.code : null} expired={expired} />
             </>
           )}
         </Step>

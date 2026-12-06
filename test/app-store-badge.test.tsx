@@ -23,6 +23,14 @@ test('with an href an AppStoreBadge is a link to it named Download on the App St
   assert.ok(link.querySelector('svg[role="img"]'))
 })
 
+test('an AppStoreBadge draws Apple’s 25 paths at their size, with the logo and words in white', () => {
+  const { container } = render(<AppStoreBadge />)
+  const badge = container.querySelector('svg')
+  assert.equal(badge?.getAttribute('viewBox'), '0 0 119.66407 40')
+  assert.equal(container.querySelectorAll('path').length, 25)
+  assert.equal(container.querySelectorAll('[fill="#fff"] path').length, 23)
+})
+
 test('an AppStoreBadge has its name once, with or without an href', () => {
   for (const href of [undefined, storePage]) {
     const { container, unmount } = render(<AppStoreBadge href={href} />)

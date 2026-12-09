@@ -6,6 +6,11 @@
       "command": "echo \"On your network: http://$(ipconfig getifaddr \"$(route -n get default | awk '/interface:/{print $2}')\"):7875\" && npm start",
       "icon": "play",
       "previewUrl": "http://localhost:7875"
+    },
+    {
+      "name": "Add admin account",
+      "command": "node scripts/add-admin.ts",
+      "icon": "configure"
     }
   ]
 }

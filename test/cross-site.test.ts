@@ -27,7 +27,7 @@ function post(path: string, headers: Record<string, string> = {}): Promise<Respo
 
 async function assertRefused(res: Response): Promise<void> {
   assert.equal(res.status, 403)
-  assert.deepEqual(await res.json(), { error: 'Pupload only accepts this from its own pages.' })
+  assert.deepEqual(await res.json(), { error: 'Pawlaroid only accepts this from its own pages.' })
 }
 
 for (const site of ['same-origin', 'none']) {

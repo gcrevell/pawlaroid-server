@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { render, screen } from '@testing-library/preact'
 import { Wordmark } from '../web/components/wordmark.tsx'
 
-test('a Wordmark says Pupload', () => {
+test('a Wordmark says Pawlaroid', () => {
   render(<Wordmark />)
-  assert.equal(screen.getByText('Pupload').textContent?.trim(), 'Pupload')
+  assert.equal(screen.getByText('Pawlaroid').textContent?.trim(), 'Pawlaroid')
 })
 
 test('a Wordmark hides its tile from screen readers', () => {

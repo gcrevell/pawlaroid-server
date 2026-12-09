@@ -12,7 +12,7 @@ import { SettingsError } from './settings/settings-error.ts'
 import { webDir } from './web-files.ts'
 
 function fail(message: string): never {
-  process.stderr.write(`Pupload didn't start. ${message}\n`)
+  process.stderr.write(`Pawlaroid didn't start. ${message}\n`)
   process.exit(1)
 }
 
@@ -34,7 +34,7 @@ function open(file: string): ReturnType<typeof openDatabase> {
   }
 }
 
-if (!existsSync(webDir)) fail("Pupload's web UI isn't built. Run npm run build, then start it again.")
+if (!existsSync(webDir)) fail("Pawlaroid's web UI isn't built. Run npm run build, then start it again.")
 
 const file = settingsFile()
 const { settings, created } = load(file)
@@ -46,7 +46,7 @@ deleteExpiredSessions(db, Date.now())
 let setupCode: string | undefined
 if (!hasAccounts(db)) {
   setupCode = newSetupCode()
-  process.stdout.write(`Pupload has no accounts yet. Create the first one with the setup code ${setupCode}. A new code is made each time Pupload starts.\n`)
+  process.stdout.write(`Pawlaroid has no accounts yet. Create the first one with the setup code ${setupCode}. A new code is made each time Pawlaroid starts.\n`)
 }
 
 const { port } = settings
@@ -56,7 +56,7 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   fail(err.stack ?? err.message)
 })
 server.listen(port, () => {
-  process.stdout.write(`Pupload is listening on port ${port}, with its settings in ${file} and its data in ${dbFile}.\n`)
+  process.stdout.write(`Pawlaroid is listening on port ${port}, with its settings in ${file} and its data in ${dbFile}.\n`)
 })
 
 process.on('SIGTERM', () => {

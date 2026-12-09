@@ -53,14 +53,14 @@ test('a setup code matches however it is typed, and nothing matches when there i
 })
 
 test('a wrong setup code gets 403 and creates nothing, and a lowercase one without hyphens works', () => withApp(async (app) => {
-  await refuses(app, { code: '7KQ2-M9XD-PL4S' }, 403, "That setup code isn't right. Pupload prints the current one in its log when it starts.")
+  await refuses(app, { code: '7KQ2-M9XD-PL4S' }, 403, "That setup code isn't right. Pawlaroid prints the current one in its log when it starts.")
   assert.equal((await setup(app, { code: '7kq2m9xdpl4r' })).status, 201)
 }))
 
 test('a server with no setup code refuses every setup', async () => {
   const app = await startApp({ routes: v1Routes, setupCode: undefined })
   try {
-    await refuses(app, {}, 403, "That setup code isn't right. Pupload prints the current one in its log when it starts.")
+    await refuses(app, {}, 403, "That setup code isn't right. Pawlaroid prints the current one in its log when it starts.")
   } finally {
     await app.close()
   }
@@ -110,7 +110,7 @@ test('a second setup gets 409', () => withApp(async (app) => {
   assert.equal((await setup(app, {})).status, 201)
   const res = await setup(app, { username: 'sam' })
   assert.equal(res.status, 409)
-  assert.deepEqual(await res.json(), { error: 'Pupload already has an account. Sign in instead.' })
+  assert.deepEqual(await res.json(), { error: 'Pawlaroid already has an account. Sign in instead.' })
   assert.equal(userCount(app), 1)
 }))
 

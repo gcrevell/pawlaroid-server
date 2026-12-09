@@ -9,7 +9,7 @@ export interface SessionCookies {
 
 export function sessionCookies({ publicUrl }: Pick<Settings, 'publicUrl'>): SessionCookies {
   const secure = publicUrl !== null && publicUrl.startsWith('https:')
-  const name = secure ? '__Host-pupload_session' : 'pupload_session'
+  const name = secure ? '__Host-pawlaroid_session' : 'pawlaroid_session'
   const attributes = `${secure ? 'Secure; ' : ''}HttpOnly; SameSite=Lax; Path=/`
   return {
     set: (token) => `${name}=${token}; ${attributes}; Max-Age=${sessionLifetime / 1000}`,

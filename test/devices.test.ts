@@ -13,7 +13,7 @@ async function withApp(run: (app: StartedApp, userId: number, cookie: string) =>
   try {
     await createAccount(app)
     const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
-    await run(app, id, `pupload_session=${sessionToken(await signIn(app))}`)
+    await run(app, id, `pawlaroid_session=${sessionToken(await signIn(app))}`)
   } finally {
     await app.close()
   }

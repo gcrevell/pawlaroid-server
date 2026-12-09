@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/preact'
 import { AppStoreBadge } from '../web/devices/app-store-badge.tsx'
 
 const name = 'Download on the App Store'
-const storePage = 'https://apps.apple.com/app/pupload/id1234567890'
+const storePage = 'https://apps.apple.com/app/pawlaroid/id1234567890'
 
 test('without an href an AppStoreBadge is an image named Download on the App Store, not a link', () => {
   const { container } = render(<AppStoreBadge />)

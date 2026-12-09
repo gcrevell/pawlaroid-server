@@ -8,7 +8,7 @@ export function pairingAddress(pageOrigin: string, publicUrl: string | null): Pa
   const from = publicUrl === null ? 'page' : 'publicUrl'
   const { origin, protocol, hostname } = publicUrl === null
     ? urlOf(pageOrigin, 'pageOrigin', 'http://192.168.1.20:7875')
-    : urlOf(publicUrl, 'publicUrl', 'https://pupload.example.com')
+    : urlOf(publicUrl, 'publicUrl', 'https://pawlaroid.example.com')
   if (isLocalhost(hostname)) return { origin, from, problem: 'localhost' }
   if (protocol === 'http:' && !isLanHost(hostname)) return { origin, from, problem: 'plain-http' }
   return { origin, from, problem: null }

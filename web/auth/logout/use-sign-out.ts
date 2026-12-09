@@ -8,9 +8,9 @@ async function deleteSession(): Promise<string | null> {
     const alreadySignedOut = response.status === 401
     if (response.ok || alreadySignedOut) return null
     const body = await response.json().catch(() => ({})) as { error?: string }
-    return body.error ?? "Pupload couldn't sign you out. Try again."
+    return body.error ?? "Pawlaroid couldn't sign you out. Try again."
   } catch {
-    return "Couldn't reach Pupload. Check your connection and try again."
+    return "Couldn't reach Pawlaroid. Check your connection and try again."
   }
 }
 

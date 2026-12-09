@@ -8,7 +8,7 @@ import { loadMigrations, migrationsFolder } from '../server/db/load-migrations.t
 import { migrate } from '../server/db/migrate.ts'
 import { openDatabase } from '../server/db/open-database.ts'
 
-const dir = mkdtempSync(join(tmpdir(), 'pupload-migrations-'))
+const dir = mkdtempSync(join(tmpdir(), 'pawlaroid-migrations-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 let count = 0

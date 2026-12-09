@@ -19,13 +19,13 @@ const messages: Record<PairingAddress['from'], Record<Problem, (origin: string) 
   page: {
     localhost: (origin) => (
       <>
-        You opened Pupload at <code>{origin}</code>, and to a phone, localhost is the phone itself. Open Pupload at the Pi’s address instead,
+        You opened Pawlaroid at <code>{origin}</code>, and to a phone, localhost is the phone itself. Open Pawlaroid at the Pi’s address instead,
         like <code>http://192.168.1.20:7875</code>, or set <code>publicUrl</code> in <code>settings.json</code>.
       </>
     ),
     'plain-http': (origin) => (
       <>
-        You opened Pupload at <code>{origin}</code>, and the app only uses plain http on a local network. Open Pupload at the Pi’s local IP address instead,
+        You opened Pawlaroid at <code>{origin}</code>, and the app only uses plain http on a local network. Open Pawlaroid at the Pi’s local IP address instead,
         like <code>http://192.168.1.20:7875</code>, or set <code>publicUrl</code> in <code>settings.json</code> to an https address.
       </>
     ),
@@ -34,13 +34,13 @@ const messages: Record<PairingAddress['from'], Record<Problem, (origin: string) 
     localhost: (origin) => (
       <>
         Your <code>publicUrl</code> is <code>{origin}</code>, and to a phone, localhost is the phone itself. Change <code>publicUrl</code> in <code>settings.json</code> to
-        an address a phone can reach, like <code>http://192.168.1.20:7875</code> or <code>https://pupload.example.com</code>.
+        an address a phone can reach, like <code>http://192.168.1.20:7875</code> or <code>https://pawlaroid.example.com</code>.
       </>
     ),
     'plain-http': (origin) => (
       <>
         Your <code>publicUrl</code> is <code>{origin}</code>, and the app only uses plain http on a local network. Change <code>publicUrl</code> in <code>settings.json</code> to
-        an https address, like <code>https://pupload.example.com</code>, or to the Pi’s local IP address, like <code>http://192.168.1.20:7875</code>.
+        an https address, like <code>https://pawlaroid.example.com</code>, or to the Pi’s local IP address, like <code>http://192.168.1.20:7875</code>.
       </>
     ),
   },

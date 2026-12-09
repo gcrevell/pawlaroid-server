@@ -20,7 +20,7 @@ function post(app: StartedApp, path: string, body: Record<string, unknown>, head
 }
 
 export function sessionToken(res: Response): string {
-  const token = /^(?:__Host-)?pupload_session=([^;]+)/.exec(res.headers.getSetCookie()[0] ?? '')?.[1]
+  const token = /^(?:__Host-)?pawlaroid_session=([^;]+)/.exec(res.headers.getSetCookie()[0] ?? '')?.[1]
   if (token === undefined) throw new Error('The response set no session cookie.')
   return token
 }

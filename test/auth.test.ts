@@ -5,7 +5,7 @@ import { createSession } from '../server/sessions/sessions.ts'
 import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
-const cleared = 'pupload_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 
 async function withApp(run: (app: StartedApp, token: string, user: unknown) => Promise<void>): Promise<void> {
   const app = await startApp({
@@ -38,7 +38,7 @@ test('/me without a cookie gets 401, and nothing to clear', () => withApp(async 
 }))
 
 test('/me with a made-up session cookie gets 401 and clears it', () => withApp(async (app) => {
-  const res = await get(app, '/api/v1/me', `pupload_session=${'x'.repeat(43)}`)
+  const res = await get(app, '/api/v1/me', `pawlaroid_session=${'x'.repeat(43)}`)
   assert.equal(res.status, 401)
   assert.deepEqual(await res.json(), { error: 'Sign in first.' })
   assert.deepEqual(res.headers.getSetCookie(), [cleared])
@@ -51,7 +51,7 @@ test('/me with only other cookies gets 401, and nothing to clear', () => withApp
 }))
 
 test('/me with a real cookie gets the user, with other cookies around it too', () => withApp(async (app, token, user) => {
-  for (const cookie of [`pupload_session=${token}`, `a=1; pupload_session=${token}; b=2`]) {
+  for (const cookie of [`pawlaroid_session=${token}`, `a=1; pawlaroid_session=${token}; b=2`]) {
     const res = await get(app, '/api/v1/me', cookie)
     assert.equal(res.status, 200)
     assert.deepEqual(await res.json(), { user })
@@ -59,13 +59,13 @@ test('/me with a real cookie gets the user, with other cookies around it too', (
 }))
 
 test('with two session cookies, the first one wins', () => withApp(async (app, token) => {
-  assert.equal((await get(app, '/api/v1/me', `pupload_session=${token}; pupload_session=fake`)).status, 200)
-  assert.equal((await get(app, '/api/v1/me', `pupload_session=fake; pupload_session=${token}`)).status, 401)
+  assert.equal((await get(app, '/api/v1/me', `pawlaroid_session=${token}; pawlaroid_session=fake`)).status, 200)
+  assert.equal((await get(app, '/api/v1/me', `pawlaroid_session=fake; pawlaroid_session=${token}`)).status, 401)
 }))
 
 test('a route without auth is locked', () => withApp(async (app, token) => {
   assert.equal((await get(app, '/api/test/locked')).status, 401)
-  assert.equal((await get(app, '/api/test/locked', `pupload_session=${token}`)).status, 200)
+  assert.equal((await get(app, '/api/test/locked', `pawlaroid_session=${token}`)).status, 200)
 }))
 
 test('an admin route gets 403 for a non-admin and 200 for an admin', () => withApp(async (app, token) => {
@@ -73,10 +73,10 @@ test('an admin route gets 403 for a non-admin and 200 for an admin', () => withA
   const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'sam'`).get() as { id: number }
   const samToken = createSession(app.db, id, Date.now())
 
-  const refused = await get(app, '/api/test/admin', `pupload_session=${samToken}`)
+  const refused = await get(app, '/api/test/admin', `pawlaroid_session=${samToken}`)
   assert.equal(refused.status, 403)
   assert.deepEqual(await refused.json(), { error: 'Only an admin can do that.' })
-  assert.equal((await get(app, '/api/test/admin', `pupload_session=${token}`)).status, 200)
+  assert.equal((await get(app, '/api/test/admin', `pawlaroid_session=${token}`)).status, 200)
 }))
 
 test('info answers without a cookie', () => withApp(async (app) => {

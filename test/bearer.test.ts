@@ -10,7 +10,7 @@ import { startApp, type StartedApp } from './helpers/start-app.ts'
 
 const minute = 60 * 1000
 const hour = 60 * minute
-const cleared = 'pupload_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 const deviceIdRoute: Route = { method: 'GET', path: '/test/device-id', handle: (request) => ({ body: { deviceId: signedIn(request).deviceId } }) }
 
 async function withApp(run: (app: StartedApp, bearerToken: string, cookieToken: string, clock: { t: number }) => Promise<void>): Promise<void> {
@@ -50,21 +50,21 @@ test('any run of spaces or tabs can separate Bearer from the token', () => withA
 }))
 
 test('the header wins over a valid cookie, and a bad token gets 401 with no Set-Cookie', () => withApp(async (app, _bearer, cookie) => {
-  const res = await get(app, '/api/v1/me', { Authorization: 'Bearer not-a-session', Cookie: `pupload_session=${cookie}` })
+  const res = await get(app, '/api/v1/me', { Authorization: 'Bearer not-a-session', Cookie: `pawlaroid_session=${cookie}` })
   assert.equal(res.status, 401)
   assert.deepEqual(await res.json(), { error: 'Sign in first.' })
   assert.deepEqual(res.headers.getSetCookie(), [])
 }))
 
 test('the header wins over a cookie that is not valid', () => withApp(async (app, bearer) => {
-  const res = await get(app, '/api/v1/me', { Authorization: `Bearer ${bearer}`, Cookie: 'pupload_session=not-a-session' })
+  const res = await get(app, '/api/v1/me', { Authorization: `Bearer ${bearer}`, Cookie: 'pawlaroid_session=not-a-session' })
   assert.equal(res.status, 200)
   assert.deepEqual(res.headers.getSetCookie(), [])
 }))
 
 test('a scheme other than Bearer, or a malformed header, gets 401 even with a valid cookie', () => withApp(async (app, bearer, cookie) => {
   for (const authorization of [`Basic ${bearer}`, bearer, 'Bearer', `Bearer ${bearer} extra`, '']) {
-    const res = await get(app, '/api/v1/me', { Authorization: authorization, Cookie: `pupload_session=${cookie}` })
+    const res = await get(app, '/api/v1/me', { Authorization: authorization, Cookie: `pawlaroid_session=${cookie}` })
     assert.equal(res.status, 401, authorization)
     assert.deepEqual(res.headers.getSetCookie(), [])
   }
@@ -95,16 +95,16 @@ test('a bearer token used after the hour updates last_used_at and sends no cooki
 }))
 
 test('signing out by token deletes its session and leaves the cookie alone, even when one is sent', () => withApp(async (app, bearer, cookie) => {
-  const res = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Authorization: `Bearer ${bearer}`, Cookie: `pupload_session=${cookie}` } })
+  const res = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Authorization: `Bearer ${bearer}`, Cookie: `pawlaroid_session=${cookie}` } })
   assert.equal(res.status, 204)
   assert.deepEqual(res.headers.getSetCookie(), [])
   assert.equal(sessionCount(app), 1)
   assert.equal((await get(app, '/api/v1/me', { Authorization: `Bearer ${bearer}` })).status, 401)
-  assert.equal((await get(app, '/api/v1/me', { Cookie: `pupload_session=${cookie}` })).status, 200)
+  assert.equal((await get(app, '/api/v1/me', { Cookie: `pawlaroid_session=${cookie}` })).status, 200)
 }))
 
 test('signing out with a cookie still clears it', () => withApp(async (app, _bearer, cookie) => {
-  const res = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Cookie: `pupload_session=${cookie}` } })
+  const res = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Cookie: `pawlaroid_session=${cookie}` } })
   assert.equal(res.status, 204)
   assert.deepEqual(res.headers.getSetCookie(), [cleared])
 }))
@@ -113,7 +113,7 @@ test('GET / ignores the header and goes by the cookie alone', () => withApp(asyn
   const res = await get(app, '/', { Authorization: `Bearer ${bearer}` })
   assert.equal(res.status, 302)
   assert.equal(res.headers.get('location'), '/auth/login')
-  assert.equal((await get(app, '/', { Authorization: 'Bearer not-a-session', Cookie: `pupload_session=${cookie}` })).status, 200)
+  assert.equal((await get(app, '/', { Authorization: 'Bearer not-a-session', Cookie: `pawlaroid_session=${cookie}` })).status, 200)
 }))
 
 function addSession(app: StartedApp): string {
@@ -149,7 +149,7 @@ test('a browser session’s update touches no device', () => withApp(async (app,
   addSession(app)
   addSession(app)
   clock.t = hour + 1
-  assert.equal((await get(app, '/api/v1/me', { Cookie: `pupload_session=${cookie}` })).status, 200)
+  assert.equal((await get(app, '/api/v1/me', { Cookie: `pawlaroid_session=${cookie}` })).status, 200)
   assert.deepEqual(lastUsedAt(app), [0, hour + 1, 0, 0])
   assert.deepEqual(lastSeenAt(app), [0, 0])
 }))
@@ -160,5 +160,5 @@ test('a request knows its session’s device, or null for a browser session', ()
   const deviceId = async (headers: Record<string, string>) => ((await (await get(app, '/test/device-id', headers)).json()) as { deviceId: number | null }).deviceId
   assert.equal(await deviceId({ Authorization: `Bearer ${token}` }), id)
   assert.equal(await deviceId({ Authorization: `Bearer ${bearer}` }), null)
-  assert.equal(await deviceId({ Cookie: `pupload_session=${cookie}` }), null)
+  assert.equal(await deviceId({ Cookie: `pawlaroid_session=${cookie}` }), null)
 }))

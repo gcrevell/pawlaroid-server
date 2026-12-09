@@ -4,7 +4,7 @@ import { v1Routes } from '../server/api/v1/routes.ts'
 import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
-const cleared = 'pupload_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 
 async function withApp(run: (app: StartedApp, token: string) => Promise<void>): Promise<void> {
   const app = await startApp({ routes: v1Routes })
@@ -21,7 +21,7 @@ function signOut(app: StartedApp, headers: Record<string, string> = {}): Promise
 }
 
 function me(app: StartedApp, token: string): Promise<Response> {
-  return fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pupload_session=${token}` } })
+  return fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pawlaroid_session=${token}` } })
 }
 
 function sessionCount(app: StartedApp): number {
@@ -29,7 +29,7 @@ function sessionCount(app: StartedApp): number {
 }
 
 test('signing out answers 204, clears the cookie, and ends the session', () => withApp(async (app, token) => {
-  const res = await signOut(app, { Cookie: `pupload_session=${token}` })
+  const res = await signOut(app, { Cookie: `pawlaroid_session=${token}` })
   assert.equal(res.status, 204)
   assert.deepEqual(res.headers.getSetCookie(), [cleared])
   assert.equal(await res.text(), '')
@@ -39,13 +39,13 @@ test('signing out answers 204, clears the cookie, and ends the session', () => w
 
 test("signing out leaves the account's other sessions alone", () => withApp(async (app, token) => {
   const other = sessionToken(await signIn(app))
-  assert.equal((await signOut(app, { Cookie: `pupload_session=${token}` })).status, 204)
+  assert.equal((await signOut(app, { Cookie: `pawlaroid_session=${token}` })).status, 204)
   assert.equal((await me(app, other)).status, 200)
   assert.equal(sessionCount(app), 1)
 }))
 
 test('a cross-site sign-out gets 403 and leaves the session working', () => withApp(async (app, token) => {
-  const res = await signOut(app, { Cookie: `pupload_session=${token}`, 'Sec-Fetch-Site': 'cross-site' })
+  const res = await signOut(app, { Cookie: `pawlaroid_session=${token}`, 'Sec-Fetch-Site': 'cross-site' })
   assert.equal(res.status, 403)
   assert.equal((await me(app, token)).status, 200)
   assert.equal(sessionCount(app), 1)

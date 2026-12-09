@@ -7,7 +7,7 @@ import { after, test } from 'node:test'
 import { DatabaseError } from '../server/db/database-error.ts'
 import { databaseFile, openDatabase } from '../server/db/open-database.ts'
 
-const dir = mkdtempSync(join(tmpdir(), 'pupload-database-'))
+const dir = mkdtempSync(join(tmpdir(), 'pawlaroid-database-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
 
 const first = 'CREATE TABLE a (id INTEGER PRIMARY KEY); INSERT INTO a (id) VALUES (1);'
@@ -22,9 +22,9 @@ function tables(db: DatabaseSync): string[] {
   return db.prepare(`SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name`).all().map((row) => row.name as string)
 }
 
-test('the database file is pupload.db in the config folder', () => {
-  assert.equal(databaseFile({}), resolve('config', 'pupload.db'))
-  assert.equal(databaseFile({ PUPLOAD_CONFIG_DIR: '/config' }), '/config/pupload.db')
+test('the database file is pawlaroid.db in the config folder', () => {
+  assert.equal(databaseFile({}), resolve('config', 'pawlaroid.db'))
+  assert.equal(databaseFile({ PAWLAROID_CONFIG_DIR: '/config' }), '/config/pawlaroid.db')
 })
 
 test('migrations apply in order and leave user_version at the number applied', () => {
@@ -53,14 +53,14 @@ test('a migration that fails leaves its tables out and user_version unchanged', 
   db.close()
 })
 
-test('a database from a newer Pupload is refused', () => {
+test('a database from a newer Pawlaroid is refused', () => {
   const file = join(dir, 'newer.db')
   const db = new DatabaseSync(file)
   db.exec('PRAGMA user_version = 5')
   db.close()
   assert.throws(
     () => openDatabase(file, [first, second]),
-    (err) => err instanceof DatabaseError && err.message === `${realpathSync(file)} is from a newer Pupload. Its data is at version 5, and this Pupload only knows up to 2. Run the newer image again.`,
+    (err) => err instanceof DatabaseError && err.message === `${realpathSync(file)} is from a newer Pawlaroid. Its data is at version 5, and this Pawlaroid only knows up to 2. Run the newer image again.`,
   )
 })
 
@@ -71,10 +71,10 @@ test('a file database is in WAL mode, with foreign keys on', () => {
   db.close()
 })
 
-test('a folder Pupload cannot write to is refused, naming the user and the folder', { skip: process.getuid?.() === 0 && 'root can write anywhere' }, () => {
+test('a folder Pawlaroid cannot write to is refused, naming the user and the folder', { skip: process.getuid?.() === 0 && 'root can write anywhere' }, () => {
   const locked = join(dir, 'locked')
   mkdirSync(locked)
-  const file = join(locked, 'pupload.db')
+  const file = join(locked, 'pawlaroid.db')
   openDatabase(file, []).close()
   chmodSync(locked, 0o500)
   try {
@@ -82,7 +82,7 @@ test('a folder Pupload cannot write to is refused, naming the user and the folde
       () => openDatabase(file, []),
       (err) => err instanceof DatabaseError
         && err.message.startsWith(`Couldn't open ${file}. attempt to write a readonly database.`)
-        && err.message.includes(`Pupload runs as user ${process.getuid?.()}, so let it write to ${locked}:`),
+        && err.message.includes(`Pawlaroid runs as user ${process.getuid?.()}, so let it write to ${locked}:`),
     )
   } finally {
     chmodSync(locked, 0o700)
@@ -92,9 +92,9 @@ test('a folder Pupload cannot write to is refused, naming the user and the folde
 test('a folder that does not exist is refused, naming the user and the folder', () => {
   const missing = join(dir, 'missing')
   assert.throws(
-    () => openDatabase(join(missing, 'pupload.db'), []),
+    () => openDatabase(join(missing, 'pawlaroid.db'), []),
     (err) => err instanceof DatabaseError
-      && err.message.startsWith(`Couldn't open ${join(missing, 'pupload.db')}. unable to open database file.`)
+      && err.message.startsWith(`Couldn't open ${join(missing, 'pawlaroid.db')}. unable to open database file.`)
       && err.message.includes(`so let it write to ${missing}:`),
   )
 })

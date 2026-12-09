@@ -32,7 +32,7 @@ function SignOutPage() {
         <h1>{signedOut ? 'Signed out' : 'Sign out'}</h1>
       </div>
       <div class="stack">
-        <p class="auth-message" role="status" hidden={!signedOut}>{signedOut && "You've signed out of Pupload."}</p>
+        <p class="auth-message" role="status" hidden={!signedOut}>{signedOut && "You've signed out of Pawlaroid."}</p>
         {signedOut ? (
           <>
             <RedirectCountdown />

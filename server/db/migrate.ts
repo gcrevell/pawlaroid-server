@@ -6,7 +6,7 @@ export function migrate(db: DatabaseSync, migrations: string[]): void {
   const applied = row.user_version
   if (applied > migrations.length) {
     const file = db.location() ?? ':memory:'
-    throw new DatabaseError(`${file} is from a newer Pupload. Its data is at version ${applied}, and this Pupload only knows up to ${migrations.length}. Run the newer image again.`)
+    throw new DatabaseError(`${file} is from a newer Pawlaroid. Its data is at version ${applied}, and this Pawlaroid only knows up to ${migrations.length}. Run the newer image again.`)
   }
   for (let n = applied + 1; n <= migrations.length; n++) {
     db.exec('BEGIN')

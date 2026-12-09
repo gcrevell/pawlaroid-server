@@ -7,7 +7,7 @@ import { migrate } from './migrate.ts'
 import { loadMigrations } from './load-migrations.ts'
 
 export function databaseFile(env: NodeJS.ProcessEnv = process.env): string {
-  return join(configDir(env), 'pupload.db')
+  return join(configDir(env), 'pawlaroid.db')
 }
 
 // SQLite's result codes: 8 is SQLITE_READONLY and 14 is SQLITE_CANTOPEN, and the high bits add detail.

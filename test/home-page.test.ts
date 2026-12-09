@@ -5,7 +5,7 @@ import { sessionLifetime } from '../server/sessions/sessions.ts'
 import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
-const cleared = 'pupload_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 
 async function withApp(run: (app: StartedApp, token: string, clock: { t: number }) => Promise<void>): Promise<void> {
   const clock = { t: 0 }
@@ -19,7 +19,7 @@ async function withApp(run: (app: StartedApp, token: string, clock: { t: number 
 }
 
 function home(app: StartedApp, token?: string): Promise<Response> {
-  return fetch(`${app.base}/`, { redirect: 'manual', headers: token === undefined ? {} : { Cookie: `pupload_session=${token}` } })
+  return fetch(`${app.base}/`, { redirect: 'manual', headers: token === undefined ? {} : { Cookie: `pawlaroid_session=${token}` } })
 }
 
 function assertSentToSignIn(res: Response, setCookie: string[]): void {

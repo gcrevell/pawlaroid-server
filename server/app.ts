@@ -54,7 +54,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   if (req.method === 'GET' && pathname === '/') return sendHome(req, res, context)
   const webFile = webFiles.get(pathname)
   if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile)
-  if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pupload only accepts this from its own pages.')
+  if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pawlaroid only accepts this from its own pages.')
 
   const matches = allRoutes
     .flatMap((route) => {

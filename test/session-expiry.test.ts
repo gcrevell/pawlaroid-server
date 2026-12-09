@@ -10,7 +10,7 @@ import { startApp, type StartedApp } from './helpers/start-app.ts'
 const minute = 60 * 1000
 const day = 24 * 60 * minute
 const { set: sessionCookie } = sessionCookies(defaultSettings)
-const cleared = 'pupload_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
+const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 
 async function withApp(run: (app: StartedApp, token: string, clock: { t: number }) => void | Promise<void>): Promise<void> {
   const clock = { t: 0 }
@@ -24,7 +24,7 @@ async function withApp(run: (app: StartedApp, token: string, clock: { t: number 
 }
 
 function me(app: StartedApp, token: string): Promise<Response> {
-  return fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pupload_session=${token}` } })
+  return fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pawlaroid_session=${token}` } })
 }
 
 function lastUsed(app: StartedApp): number[] {
@@ -80,21 +80,21 @@ test('deleteExpiredSessions removes only the expired sessions', () => withApp((a
 
 test('signing out when a refresh is due sends only the cleared cookie', () => withApp(async (app, token, clock) => {
   clock.t = 61 * minute
-  const res = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Cookie: `pupload_session=${token}` } })
+  const res = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Cookie: `pawlaroid_session=${token}` } })
   assert.equal(res.status, 204)
   assert.deepEqual(res.headers.getSetCookie(), [cleared])
 }))
 
 test('with an https publicUrl, the resent cookie is the Secure __Host- one', async () => {
   const clock = { t: 0 }
-  const app = await startApp({ routes: v1Routes, now: () => clock.t, settings: { ...defaultSettings, publicUrl: 'https://pupload.example.com' } })
+  const app = await startApp({ routes: v1Routes, now: () => clock.t, settings: { ...defaultSettings, publicUrl: 'https://pawlaroid.example.com' } })
   try {
     await createAccount(app)
     const token = sessionToken(await signIn(app))
     clock.t = 61 * minute
-    const res = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `__Host-pupload_session=${token}` } })
+    const res = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `__Host-pawlaroid_session=${token}` } })
     assert.equal(res.status, 200)
-    assert.deepEqual(res.headers.getSetCookie(), [`__Host-pupload_session=${token}; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`])
+    assert.deepEqual(res.headers.getSetCookie(), [`__Host-pawlaroid_session=${token}; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`])
   } finally {
     await app.close()
   }

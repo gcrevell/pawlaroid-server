@@ -27,17 +27,17 @@ test('the making tile holds a spinner with its label, on a sunken tile, and no Q
   assert.ok(container.querySelector('svg.qr-code') === null)
 })
 
-test('the live tile draws the QR named "QR code to pair the Pupload app", on a white tile with no spinner', () => {
+test('the live tile draws the QR named "QR code to pair the Pawlaroid app", on a white tile with no spinner', () => {
   const { container } = render(tile(live, 180))
-  assert.equal(screen.getByRole('img', { name: 'QR code to pair the Pupload app' }).tagName.toLowerCase(), 'svg')
+  assert.equal(screen.getByRole('img', { name: 'QR code to pair the Pawlaroid app' }).tagName.toLowerCase(), 'svg')
   assert.equal(container.querySelector('.qr-tile')?.classList.contains('qr-tile--sunken'), false)
   assert.ok(container.querySelector('.spinner') === null)
 })
 
-test('the live QR encodes the pupload:// link built from the address and the code', () => {
+test('the live QR encodes the pawlaroid:// link built from the address and the code', () => {
   const { container } = render(tile(live, 180))
-  const link = 'pupload://pair?server=http%3A%2F%2F192.168.1.20%3A7875&code=7KQ2-M9XD-PL4R'
-  const expected = render(<QrCode text={link} label="QR code to pair the Pupload app" />)
+  const link = 'pawlaroid://pair?server=http%3A%2F%2F192.168.1.20%3A7875&code=7KQ2-M9XD-PL4R'
+  const expected = render(<QrCode text={link} label="QR code to pair the Pawlaroid app" />)
   assert.equal(container.querySelector('svg')?.outerHTML, expected.container.querySelector('svg')?.outerHTML)
 })
 
@@ -130,7 +130,7 @@ test('a live tile with no seconds left says Code ready until they are known, the
   assert.equal(region(container)?.textContent, '30 seconds left')
 })
 
-const unreached = "Couldn't reach Pupload. Check your connection and try again."
+const unreached = "Couldn't reach Pawlaroid. Check your connection and try again."
 const reason = '.qr-status p:not(.qr-status-title)'
 const failed: PairingState = { step: 'failed', error: unreached }
 
@@ -189,8 +189,8 @@ test('the tile and the live region stay the same elements from Making a code to 
 
 test('a new message is said again, and the failed words clear when the code is made', () => {
   const { container, rerender } = render(tile(failed, null))
-  rerender(tile({ step: 'failed', error: 'Pupload had a problem. Try again.' }, null))
-  assert.equal(region(container)?.textContent, "Couldn't make a code. Pupload had a problem. Try again.")
+  rerender(tile({ step: 'failed', error: 'Pawlaroid had a problem. Try again.' }, null))
+  assert.equal(region(container)?.textContent, "Couldn't make a code. Pawlaroid had a problem. Try again.")
   rerender(tile(live, 180))
   assert.equal(region(container)?.textContent, 'Code ready, 3 minutes left')
 })
@@ -312,7 +312,7 @@ test('after Signed in, going back to start draws no tile, and a new code is a li
   assert.ok(container.querySelector('.qr-tile')?.classList.contains('qr-tile--sunken'))
   assert.equal(container.querySelector('.qr-tile')?.classList.contains('qr-tile--signed-in'), false)
   rerender(tile(live, 180))
-  assert.ok(screen.getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.ok(screen.getByRole('img', { name: 'QR code to pair the Pawlaroid app' }))
   assert.ok(container.querySelector('.qr-code--signed-in') === null)
   assert.ok(container.querySelector('.qr-tick') === null)
 })

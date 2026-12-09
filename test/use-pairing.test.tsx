@@ -92,7 +92,7 @@ test('a failed POST goes to Failed with the message, and makeCode tries again', 
   await press('makeCode')
   assert.deepEqual(pairing.state, { step: 'making' })
   await calls[1].fail()
-  assert.deepEqual(pairing.state, { step: 'failed', error: "Couldn't reach Pupload. Check your connection and try again." })
+  assert.deepEqual(pairing.state, { step: 'failed', error: "Couldn't reach Pawlaroid. Check your connection and try again." })
 })
 
 test('makeCode does nothing while the code is being made, live or signed in', async () => {

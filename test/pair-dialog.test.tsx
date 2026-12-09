@@ -77,7 +77,7 @@ test('PairDialog is a dialog labeled Pair a device, with its three steps in a li
   assert.ok(list.tagName === 'OL')
   assert.equal(list.getAttribute('role'), 'list')
   assert.deepEqual(steps.map((step) => step.querySelector('.step-title')?.textContent), [
-    'Install Pupload on the iPhone or iPad',
+    'Install Pawlaroid on the iPhone or iPad',
     'Scan a pairing code',
     'In the app, confirm “Back up to http://192.168.1.20:7875 as alex?”',
   ])
@@ -120,8 +120,8 @@ test('step 3 quotes the whole origin and the username, and is neither current no
 })
 
 test('step 3 follows address and username, and keeps an https origin whole', () => {
-  const [, , step] = renderDialog({ address: 'https://pupload.example.com', username: 'sam' }).steps
-  assert.equal(step.querySelector('.step-title')?.textContent, 'In the app, confirm “Back up to https://pupload.example.com as sam?”')
+  const [, , step] = renderDialog({ address: 'https://pawlaroid.example.com', username: 'sam' }).steps
+  assert.equal(step.querySelector('.step-title')?.textContent, 'In the app, confirm “Back up to https://pawlaroid.example.com as sam?”')
 })
 
 test('exactly one step is current, and only step 1 is ticked', () => {
@@ -154,7 +154,7 @@ test('Show QR code goes to Making a code: one POST, the button gone, the tile sp
 test('the code arriving goes to Live: the QR of the pairing link, 3:00 left, and Code ready, 3 minutes left', async () => {
   const { dialog } = renderDialog()
   await goLive()
-  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pawlaroid app' }))
   assert.ok(dialog.querySelector('.qr-tile--sunken') === null)
   assert.equal(dialog.querySelector('.time-left')?.textContent, '3:00 left')
   assert.equal(statusText(), 'Code ready, 3 minutes left')
@@ -362,8 +362,8 @@ test('the words about copying by hand are said for 5 seconds, then cleared', asy
   assert.equal(manualStatus(dialog), '')
 })
 
-const unreached = "Couldn't reach Pupload. Check your connection and try again."
-const problem = 'Pupload had a problem. Try again.'
+const unreached = "Couldn't reach Pawlaroid. Check your connection and try again."
+const problem = 'Pawlaroid had a problem. Try again.'
 const reason = '.qr-status p:not(.qr-status-title)'
 
 async function failToMakeCode(how: 'unreachable' | { status: number, body: unknown }) {
@@ -388,7 +388,7 @@ test('when the server can’t be reached, Failed says Couldn’t make a code, th
   assert.ok(dialog.querySelector('.spinner') === null)
 })
 
-test('a 500 with an error shows the server’s words, and without one shows Pupload had a problem', async () => {
+test('a 500 with an error shows the server’s words, and without one shows Pawlaroid had a problem', async () => {
   for (const [body, words] of [[{ error: 'Pairing is paused. Try in 15 minutes.' }, 'Pairing is paused. Try in 15 minutes.'], [{}, problem], [{ error: '' }, problem]] as const) {
     calls = []
     const { dialog } = await failToMakeCode({ status: 500, body })
@@ -427,7 +427,7 @@ test('Try again makes a new code: one more POST, Making a code with focus on the
   const done = within(dialog).getByRole('button', { name: 'Done', hidden: true })
   assert.ok(done.hasAttribute('data-held'))
   await calls[1].reply(code, 201)
-  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pawlaroid app' }))
   assert.equal(dialog.querySelector('.time-left')?.textContent, '3:00 left')
   assert.ok(dialog.querySelector('.manual-pairing'))
   assert.ok(!done.hasAttribute('data-held'))
@@ -507,7 +507,7 @@ for (const way of Object.keys(ways)) {
     const tile = dialog.querySelector('.qr-tile')
     assert.ok(tile?.classList.contains('qr-tile--sunken'))
     assert.equal(tile?.querySelector('svg.qr-code--crumbled')?.getAttribute('aria-hidden'), 'true')
-    assert.equal(within(dialog).queryAllByRole('img', { name: 'QR code to pair the Pupload app' }).length, 0)
+    assert.equal(within(dialog).queryAllByRole('img', { name: 'QR code to pair the Pawlaroid app' }).length, 0)
     assert.ok(within(dialog).getByText('Codes last 3 minutes.'))
     assert.ok(within(dialog).getByRole('button', { name: 'New code' }).querySelector('svg'))
     assert.equal(statusText(), 'Code expired')
@@ -535,7 +535,7 @@ for (const way of Object.keys(ways)) {
     assert.equal(statusText(), 'Making a code')
     assert.deepEqual([...dialog.querySelectorAll('.code-box')].map((box) => box.className), Array(3).fill('code-box code-box--waiting'))
     await posts[1].reply({ ...code, id: 'code-2', code: 'AAAA-BBBB-CCCC' }, 201)
-    assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+    assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pawlaroid app' }))
     assert.equal(dialog.querySelector('.time-left')?.textContent, '3:00 left')
     assert.deepEqual([...dialog.querySelectorAll('.code-box')].map((box) => box.textContent), ['AAAA', 'BBBB', 'CCCC'])
     assert.equal(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Copy code' }).disabled, false)
@@ -694,7 +694,7 @@ test('a code made after a sign-in has been closed is Live, and closing it says n
   await act(() => {})
   await showQrCode()
   await calls.filter((call) => call.method === 'POST')[1].reply({ ...code, id: 'code-2' }, 201)
-  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pupload app' }))
+  assert.ok(within(dialog).getByRole('img', { name: 'QR code to pair the Pawlaroid app' }))
   assert.equal(statusText(), 'Code ready, 3 minutes left')
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
   assert.deepEqual(onClose.mock.calls.map((call) => call.arguments), [[true], [false]])

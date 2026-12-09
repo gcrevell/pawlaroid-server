@@ -33,7 +33,7 @@ test('signing in answers 201 with the user and a session cookie', () => withAcco
   assert.equal(user.isAdmin, true)
   const cookies = res.headers.getSetCookie()
   assert.equal(cookies.length, 1)
-  assert.match(cookies[0], /^pupload_session=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
+  assert.match(cookies[0], /^pawlaroid_session=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
 }))
 
 test('the username works in another case', () => withAccount(async (app) => {
@@ -97,28 +97,28 @@ async function withPublicUrl(publicUrl: string, run: (app: StartedApp) => Promis
   }
 }
 
-test('with an https publicUrl, the cookie is Secure and named __Host-pupload_session', () => withPublicUrl('https://pupload.example.com', async (app) => {
+test('with an https publicUrl, the cookie is Secure and named __Host-pawlaroid_session', () => withPublicUrl('https://pawlaroid.example.com', async (app) => {
   const res = await signIn(app)
   const cookies = res.headers.getSetCookie()
   assert.equal(cookies.length, 1)
-  assert.match(cookies[0], /^__Host-pupload_session=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
+  assert.match(cookies[0], /^__Host-pawlaroid_session=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
   const token = sessionToken(res)
 
-  const signedIn = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `__Host-pupload_session=${token}` } })
+  const signedIn = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `__Host-pawlaroid_session=${token}` } })
   assert.equal(signedIn.status, 200)
 
-  const plainName = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pupload_session=${token}` } })
+  const plainName = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pawlaroid_session=${token}` } })
   assert.equal(plainName.status, 401)
   assert.deepEqual(plainName.headers.getSetCookie(), [])
 
-  const out = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Cookie: `__Host-pupload_session=${token}` } })
+  const out = await fetch(`${app.base}/api/v1/sessions/current`, { method: 'DELETE', headers: { Cookie: `__Host-pawlaroid_session=${token}` } })
   assert.equal(out.status, 204)
-  assert.deepEqual(out.headers.getSetCookie(), ['__Host-pupload_session=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'])
+  assert.deepEqual(out.headers.getSetCookie(), ['__Host-pawlaroid_session=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'])
 }))
 
 test('with an http publicUrl, the cookie is the plain one', () => withPublicUrl('http://192.0.2.10:7875', async (app) => {
   const res = await signIn(app)
-  assert.match(res.headers.getSetCookie()[0], /^pupload_session=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
+  assert.match(res.headers.getSetCookie()[0], /^pawlaroid_session=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
 }))
 
 const installId = '123e4567-e89b-12d3-a456-426614174000'

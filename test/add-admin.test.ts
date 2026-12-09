@@ -7,8 +7,9 @@ import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { verifyPassword } from '../server/accounts/passwords.ts'
 
-const dir = mkdtempSync(join(tmpdir(), 'pawlaroid-add-admin-'))
-after(() => rmSync(dir, { recursive: true, force: true }))
+const root = mkdtempSync(join(tmpdir(), 'pawlaroid-add-admin-'))
+const dir = join(root, 'config')
+after(() => rmSync(root, { recursive: true, force: true }))
 
 function addAdmin(): string {
   return execFileSync(process.execPath, ['scripts/add-admin.ts'], { env: { ...process.env, PAWLAROID_CONFIG_DIR: dir }, encoding: 'utf8' })
@@ -23,7 +24,7 @@ function users(): { username: string, password_hash: string, is_admin: number }[
   }
 }
 
-test('add-admin adds an admin named admin, and leaves it alone when run again', async () => {
+test('add-admin makes the config folder, adds an admin named admin, and leaves it alone when run again', async () => {
   assert.match(addAdmin(), /Added the admin account .* Sign in as admin with the password Password\$1\./)
   const [user] = users()
   assert.equal(user.username, 'admin')

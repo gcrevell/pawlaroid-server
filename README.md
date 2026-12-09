@@ -30,6 +30,8 @@ npm ci
 npm start
 ```
 
+In T3 Code, `t3.json` has a Run server script that does the same on a Mac, and first prints the address a phone on the same network can reach it at, like `http://192.168.1.20:7875`.
+
 ### The first account
 
 A new Pawlaroid has no accounts. It prints a setup code in its log when it starts, and makes a new one each time until an account exists. Create the first account, which is an admin, with that code:

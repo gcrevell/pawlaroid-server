@@ -44,6 +44,8 @@ curl -X POST http://localhost:7875/api/v1/setup -H 'Content-Type: application/js
 
 A username is 1 to 64 letters, digits, dots, underscores or hyphens, and a password needs at least 12 characters. Setup doesn't sign you in, so sign in at `/auth/login` next. This goes away once the web UI does setup itself.
 
+For local development, `node scripts/add-admin.ts`, which is also T3 Code's Add admin account script, adds an admin named `admin` with the password `Password$1` to the database in the config folder, whether or not Pawlaroid is running. It skips the setup code and the password rule, and does nothing if an `admin` account already exists. Don't run it against a Pawlaroid anyone else can reach.
+
 ## Settings
 
 Pawlaroid keeps its settings in `settings.json` in its config folder. The first time it starts, it writes the file with the defaults. A setting left out of the file uses its default, and Pawlaroid won't start if one is wrong.

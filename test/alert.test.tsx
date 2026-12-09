@@ -68,9 +68,9 @@ test('an Alert shows a string message', () => {
 })
 
 test('an Alert shows a component message', () => {
-  const { container } = render(<Alert variant="warning" message={<>Pupload is at <code>10.0.0.5</code>.</>} />)
+  const { container } = render(<Alert variant="warning" message={<>Pawlaroid is at <code>10.0.0.5</code>.</>} />)
   assert.equal(container.querySelector('.alert-body code')?.textContent, '10.0.0.5')
-  assert.equal(container.querySelector('.alert-body')?.textContent, 'Pupload is at 10.0.0.5.')
+  assert.equal(container.querySelector('.alert-body')?.textContent, 'Pawlaroid is at 10.0.0.5.')
 })
 
 test('an Alert is hidden when its message is null, and shown otherwise', () => {

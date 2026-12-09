@@ -18,7 +18,7 @@ test('GET /devices answers the Devices page', async () => {
   const res = await fetch(`${app.base}/devices`)
   assert.equal(res.status, 200)
   assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8')
-  assert.match(await res.text(), /<title>Devices · Pupload<\/title>/)
+  assert.match(await res.text(), /<title>Devices · Pawlaroid<\/title>/)
 })
 
 test('every file the Devices page loads is served', async () => {

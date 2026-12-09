@@ -1,6 +1,6 @@
 export type Theme = 'auto' | 'light' | 'dark'
 
-const storageKey = 'pupload-theme'
+const storageKey = 'pawlaroid-theme'
 const root = document.documentElement
 
 export function currentTheme(): Theme {

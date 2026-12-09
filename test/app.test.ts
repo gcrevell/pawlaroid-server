@@ -40,10 +40,10 @@ test('GET /api/v1/info returns the server version, and that setup is needed', as
 })
 
 test('GET /api/v1/info returns the publicUrl setting when it is set', async () => {
-  const withPublicUrl = await startApp({ routes: v1Routes, settings: { ...defaultSettings, publicUrl: 'https://pupload.example.com' } })
+  const withPublicUrl = await startApp({ routes: v1Routes, settings: { ...defaultSettings, publicUrl: 'https://pawlaroid.example.com' } })
   try {
     const res = await fetch(`${withPublicUrl.base}/api/v1/info`)
-    assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: true, publicUrl: 'https://pupload.example.com' })
+    assert.deepEqual(await res.json(), { version: serverVersion(), setupNeeded: true, publicUrl: 'https://pawlaroid.example.com' })
   } finally {
     await withPublicUrl.close()
   }

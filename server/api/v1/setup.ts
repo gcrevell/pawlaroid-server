@@ -13,7 +13,7 @@ export async function setup(request: ApiRequest, { db, setupCode, now }: AppCont
   if (hasAccounts(db)) throw alreadySetUp()
   const { code, username, password } = stringFields(await request.json(), ['code', 'username', 'password'])
   if (!setupCodeMatches(setupCode, code)) {
-    throw new HttpError(403, "That setup code isn't right. Pupload prints the current one in its log when it starts.")
+    throw new HttpError(403, "That setup code isn't right. Pawlaroid prints the current one in its log when it starts.")
   }
   checkUsername(username)
   checkPassword(password)
@@ -29,5 +29,5 @@ export async function setup(request: ApiRequest, { db, setupCode, now }: AppCont
 }
 
 function alreadySetUp(): HttpError {
-  return new HttpError(409, 'Pupload already has an account. Sign in instead.')
+  return new HttpError(409, 'Pawlaroid already has an account. Sign in instead.')
 }

@@ -2,7 +2,7 @@ import type { Device, Info, PairingCode, PairingCodeStatus, User } from './types
 
 export class ApiError extends Error {}
 
-const problem = 'Pupload had a problem. Try again.'
+const problem = 'Pawlaroid had a problem. Try again.'
 const pairingCodeLifetime = 3 * 60 * 1000
 
 export async function getMe(signal?: AbortSignal): Promise<User> {
@@ -38,7 +38,7 @@ async function send<T>(path: string, init: RequestInit): Promise<{ body: T; resp
   try {
     response = await fetch(path, init)
   } catch (err) {
-    throw isAbort(err) ? err : new ApiError("Couldn't reach Pupload. Check your connection and try again.")
+    throw isAbort(err) ? err : new ApiError("Couldn't reach Pawlaroid. Check your connection and try again.")
   }
   if (response.status === 401) {
     location.assign('/auth/login')

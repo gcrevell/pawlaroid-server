@@ -65,7 +65,7 @@ for (const [theme, name] of [['light', 'Light'], ['dark', 'Dark']] as const) {
     open(options.trigger)
     fireEvent.click(options[theme])
     assert.equal(root.dataset.theme, theme)
-    assert.equal(localStorage.getItem('pupload-theme'), theme)
+    assert.equal(localStorage.getItem('pawlaroid-theme'), theme)
     assert.equal(options[theme].getAttribute('aria-pressed'), 'true')
     assert.ok(screen.getByRole('button', { name: `Theme: ${name}` }) === options.trigger)
     await act(() => { mock.timers.tick(199) })
@@ -77,12 +77,12 @@ for (const [theme, name] of [['light', 'Light'], ['dark', 'Dark']] as const) {
 }
 
 test('picking Auto removes the page\'s theme and the saved one', () => {
-  localStorage.setItem('pupload-theme', 'dark')
+  localStorage.setItem('pawlaroid-theme', 'dark')
   const { trigger, auto } = renderPicker('dark')
   open(trigger)
   fireEvent.click(auto)
   assert.equal(root.dataset.theme, undefined)
-  assert.equal(localStorage.getItem('pupload-theme'), null)
+  assert.equal(localStorage.getItem('pawlaroid-theme'), null)
   assert.equal(auto.getAttribute('aria-pressed'), 'true')
 })
 

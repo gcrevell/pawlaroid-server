@@ -126,7 +126,7 @@ test('a failed load reads its failure out once: the Alert has no role, and Try a
 test("a call that can't reach the server fails the page with the client's message", async () => {
   render(<DevicesPage />)
   await callTo('/api/v1/info').fail()
-  assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, "Couldn't reach Pupload. Check your connection and try again.")
+  assert.equal(liveRegion()?.querySelector('.alert span')?.textContent, "Couldn't reach Pawlaroid. Check your connection and try again.")
 })
 
 test('the other calls are canceled once one has failed', async () => {
@@ -269,11 +269,11 @@ test('useDevicesPage is ready with the user, the pairing address, the devices an
   render(<Probe />)
   assert.deepEqual(page?.state, { status: 'loading' })
   await callTo('/api/v1/me').reply(answers['/api/v1/me'])
-  await callTo('/api/v1/info').reply({ ...info, publicUrl: 'https://pupload.example.com' })
+  await callTo('/api/v1/info').reply({ ...info, publicUrl: 'https://pawlaroid.example.com' })
   await callTo('/api/v1/devices').reply(answers['/api/v1/devices'])
   assert.ok(page?.state.status === 'ready')
   assert.deepEqual(page.state.user, user)
-  assert.deepEqual(page.state.address, { origin: 'https://pupload.example.com', from: 'publicUrl', problem: null })
+  assert.deepEqual(page.state.address, { origin: 'https://pawlaroid.example.com', from: 'publicUrl', problem: null })
   assert.deepEqual(page.state.devices, [device])
   assert.ok(page.state.loadedAt.getTime() >= before)
 })
@@ -460,7 +460,7 @@ test('Pair a device is not there while loading or once the load has failed', asy
   assert.ok(document.querySelector('dialog') === null)
 })
 
-for (const [address, problem] of [['http://localhost:7875', 'localhost'], ['http://pupload.example.com', 'plain-http']]) {
+for (const [address, problem] of [['http://localhost:7875', 'localhost'], ['http://pawlaroid.example.com', 'plain-http']]) {
   test(`Pair a device is turned off for a ${problem} address, and pressing it opens nothing`, async () => {
     happyWindow.happyDOM.setURL(`${address}/devices`)
     render(<DevicesPage />)
@@ -484,10 +484,10 @@ test('the dialog is closed until Pair a device is pressed, and then shows the pa
 test('the dialog quotes the publicUrl when there is one', async () => {
   render(<DevicesPage />)
   await callTo('/api/v1/me').reply(answers['/api/v1/me'])
-  await callTo('/api/v1/info').reply({ ...info, publicUrl: 'https://pupload.example.com' })
+  await callTo('/api/v1/info').reply({ ...info, publicUrl: 'https://pawlaroid.example.com' })
   await callTo('/api/v1/devices').reply(answers['/api/v1/devices'])
   await press(pairButton())
-  assert.ok(pairDialog().textContent?.includes('Back up to https://pupload.example.com as alex?'))
+  assert.ok(pairDialog().textContent?.includes('Back up to https://pawlaroid.example.com as alex?'))
 })
 
 test('✕, Escape and a tap outside each close the dialog, and Pair a device opens it again', async () => {

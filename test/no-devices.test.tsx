@@ -25,7 +25,7 @@ test('the line says what a device is, and names the user', () => {
   draw()
   assert.equal(
     screen.getByText(/A device is an iPhone/).textContent,
-    'A device is an iPhone or iPad with the Pupload app, backing up its photos to this server as alex. Pair one by scanning a code with its camera.',
+    'A device is an iPhone or iPad with the Pawlaroid app, backing up its photos to this server as alex. Pair one by scanning a code with its camera.',
   )
   draw({ username: 'sam' })
   assert.ok(screen.getByText(/to this server as sam\./))

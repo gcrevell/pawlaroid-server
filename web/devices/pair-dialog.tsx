@@ -49,7 +49,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
       footer={showsDone ? <Button ref={done} variant="primary" data-held={making ? '' : undefined} onClick={close}>Done</Button> : undefined}
     >
       <ol class="steps" role="list">
-        <Step state="done" title="Install Pupload on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">
+        <Step state="done" title="Install Pawlaroid on the iPhone or iPad" note="Without it, the Camera app shows “No usable data found” and nothing to tap.">
           <AppStoreBadge />
         </Step>
         <Step state={signedIn ? 'done' : 'current'} mark="2" title="Scan a pairing code">

@@ -9,8 +9,8 @@ const older = { ...device, id: 3, lastSeenAt: '2026-11-01T17:40:00.000Z' }
 const pairingCode = { id: '3b9f6c2e-8d41-4a7e-9c1f-2e5d7a0b6f84', code: '7KQ2-M9XD-PL4R', expiresAt: '2026-11-28T18:03:00.000Z' }
 const answeredAt = 'Sun, 28 Nov 2026 18:00:00 GMT'
 const threeMinutes = 3 * 60 * 1000
-const unreachable = "Couldn't reach Pupload. Check your connection and try again."
-const problem = 'Pupload had a problem. Try again.'
+const unreachable = "Couldn't reach Pawlaroid. Check your connection and try again."
+const problem = 'Pawlaroid had a problem. Try again.'
 
 let assigned: string[]
 let requests: { path: string; init: RequestInit | undefined }[]
@@ -82,7 +82,7 @@ test('another failure is an ApiError with the body’s error', async () => {
   assert.deepEqual(assigned, [])
 })
 
-test('a failure without an error in its body says Pupload had a problem', async () => {
+test('a failure without an error in its body says Pawlaroid had a problem', async () => {
   const responses = [
     () => Response.json({}, { status: 500 }),
     () => Response.json({ error: 7 }, { status: 500 }),
@@ -97,7 +97,7 @@ test('a failure without an error in its body says Pupload had a problem', async 
   }
 })
 
-test('a success whose body is not a JSON object says Pupload had a problem', async () => {
+test('a success whose body is not a JSON object says Pawlaroid had a problem', async () => {
   for (const respond of [() => new Response('not JSON'), () => Response.json(null)]) {
     answer(respond)
     const err = await rejection(getMe())
@@ -107,7 +107,7 @@ test('a success whose body is not a JSON object says Pupload had a problem', asy
   }
 })
 
-test('a fetch that rejects says Pupload could not be reached', async () => {
+test('a fetch that rejects says Pawlaroid could not be reached', async () => {
   mock.method(globalThis, 'fetch', () => Promise.reject(new TypeError('fetch failed')))
   const err = await rejection(getMe())
   assert.ok(err instanceof ApiError)
@@ -245,7 +245,7 @@ test('a 401 on a pairing-code call sends the browser to sign in and leaves the c
   assert.deepEqual(assigned, ['/auth/login', '/auth/login'])
 })
 
-test('another failure on a pairing-code call is an ApiError with the body’s error, or says Pupload had a problem', async () => {
+test('another failure on a pairing-code call is an ApiError with the body’s error, or says Pawlaroid had a problem', async () => {
   answer(() => Response.json({ error: 'Too many tries.' }, { status: 429 }))
   const limited = await rejection(createPairingCode())
   assert.ok(limited instanceof ApiError)

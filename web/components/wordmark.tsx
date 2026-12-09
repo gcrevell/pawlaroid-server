@@ -19,7 +19,7 @@ export function Wordmark() {
           </g>
         </svg>
       </span>
-      Pupload
+      Pawlaroid
     </span>
   )
 }

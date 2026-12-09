@@ -18,7 +18,7 @@ test('GET /auth/login answers the sign-in page', async () => {
   const res = await fetch(`${app.base}/auth/login`)
   assert.equal(res.status, 200)
   assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8')
-  assert.match(await res.text(), /<title>Sign in · Pupload<\/title>/)
+  assert.match(await res.text(), /<title>Sign in · Pawlaroid<\/title>/)
 })
 
 test('every file the sign-in page loads is served', async () => {
@@ -33,5 +33,5 @@ test('every file the sign-in page loads is served', async () => {
 
 test('without JavaScript the sign-in page says it needs it', async () => {
   const html = await (await fetch(`${app.base}/auth/login`)).text()
-  assert.match(html, /<noscript>Signing in to Pupload needs JavaScript\. Turn it on, then reload this page\.<\/noscript>/)
+  assert.match(html, /<noscript>Signing in to Pawlaroid needs JavaScript\. Turn it on, then reload this page\.<\/noscript>/)
 })

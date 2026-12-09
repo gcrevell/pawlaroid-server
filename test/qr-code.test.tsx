@@ -6,7 +6,7 @@ import qrcode from 'qrcode-generator'
 import { QrCode } from '../web/devices/qr-code.tsx'
 
 const address = 'https://pi.lan/pair?server=http%3A%2F%2F192.168.1.20%3A7875&code=7KQ2-M9XD-PL4R'
-const label = 'QR code to pair the Pupload app'
+const label = 'QR code to pair the Pawlaroid app'
 
 function modules(text: string) {
   const qr = qrcode(0, 'M')

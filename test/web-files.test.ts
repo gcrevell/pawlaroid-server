@@ -7,7 +7,7 @@ import { v1Routes } from '../server/api/v1/routes.ts'
 import { listWebFiles } from '../server/web-files.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
-const dir = mkdtempSync(join(tmpdir(), 'pupload-web-'))
+const dir = mkdtempSync(join(tmpdir(), 'pawlaroid-web-'))
 const webDir = join(dir, 'web')
 mkdirSync(webDir)
 writeFileSync(join(webDir, 'page.html'), '<!doctype html><title>Page</title>\n')
@@ -57,7 +57,7 @@ test('a file in a folder is served under that folder', async () => {
   assert.equal(js.headers.get('content-type'), 'text/javascript; charset=utf-8')
 })
 
-test('a file changed after Pupload starts is served as it is now', async () => {
+test('a file changed after Pawlaroid starts is served as it is now', async () => {
   writeFileSync(join(webDir, 'style.css'), 'body { margin: 8px; }\n')
   const res = await fetch(`${app.base}/style.css`)
   assert.equal(await res.text(), 'body { margin: 8px; }\n')
@@ -85,9 +85,9 @@ test('only the files in the folder are served, and only at their own paths', asy
   }
 })
 
-test('a file of a type Pupload does not know stops it starting, and says which', () => {
+test('a file of a type Pawlaroid does not know stops it starting, and says which', () => {
   const other = join(dir, 'other')
   mkdirSync(join(other, 'photos'), { recursive: true })
   writeFileSync(join(other, 'photos', 'photo.png'), '')
-  assert.throws(() => listWebFiles(other), { message: `Pupload only serves .html, .css, and .js files from ${other}, so it can't serve photos/photo.png. Move it out, or add its type to server/web-files.ts.` })
+  assert.throws(() => listWebFiles(other), { message: `Pawlaroid only serves .html, .css, and .js files from ${other}, so it can't serve photos/photo.png. Move it out, or add its type to server/web-files.ts.` })
 })

@@ -7,7 +7,7 @@ import type { PairingAction, PairingState } from '../web/devices/pairing-state.t
 const code: PairingCode = { id: 'code-1', code: '7KQ2-M9XD-PL4R', expiresAt: '2026-11-28T18:03:00.000Z' }
 const device = { id: 5, name: 'Alex’s iPhone' }
 const making: PairingState = { step: 'making' }
-const problem = 'Pupload had a problem. Try again.'
+const problem = 'Pawlaroid had a problem. Try again.'
 const failed: PairingState = { step: 'failed', error: problem }
 const live: PairingState = { step: 'live', code, deadline: 1_000_000 }
 const expired: PairingState = { step: 'expired', code }

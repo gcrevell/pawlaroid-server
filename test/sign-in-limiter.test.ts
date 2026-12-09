@@ -98,10 +98,10 @@ test('a pause is logged once, and again after a later pause', () => {
 
 test('a newline in a username is escaped in the log', () => {
   const { limiter, log } = setup()
-  tenAttempts(limiter, ip, 'alex\nPupload forged this')
-  assert.throws(() => limiter.attempt(ip, 'alex\nPupload forged this'), HttpError)
+  tenAttempts(limiter, ip, 'alex\nPawlaroid forged this')
+  assert.throws(() => limiter.attempt(ip, 'alex\nPawlaroid forged this'), HttpError)
   assert.equal(log.length, 1)
-  assert.equal(log[0], `Paused sign-in for "alex\\nPupload forged this" from ${ip} after 10 failures in 15 minutes.`)
+  assert.equal(log[0], `Paused sign-in for "alex\\nPawlaroid forged this" from ${ip} after 10 failures in 15 minutes.`)
   assert.ok(!(log[0] as string).includes('\n'))
 })
 

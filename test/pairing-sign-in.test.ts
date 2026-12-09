@@ -13,7 +13,7 @@ async function withSignedInApp(run: (app: StartedApp, cookie: string, clock: { t
   const app = await startApp({ routes: v1Routes, now: () => clock.t })
   try {
     await createAccount(app)
-    await run(app, `pupload_session=${sessionToken(await signIn(app))}`, clock)
+    await run(app, `pawlaroid_session=${sessionToken(await signIn(app))}`, clock)
   } finally {
     await app.close()
   }
@@ -54,7 +54,7 @@ test('making a pairing code without a session gets 401', () => withSignedInApp(a
 test('a cross-site request to make a pairing code gets 403', () => withSignedInApp(async (app, cookie) => {
   const res = await makeCode(app, { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' })
   assert.equal(res.status, 403)
-  assert.deepEqual(await res.json(), { error: 'Pupload only accepts this from its own pages.' })
+  assert.deepEqual(await res.json(), { error: 'Pawlaroid only accepts this from its own pages.' })
 }))
 
 async function newCode(app: StartedApp, cookie: string): Promise<string> {
@@ -203,7 +203,7 @@ test('a replaced code, an unknown id and another user’s code read expired', ()
   assert.deepEqual(await statusOf(app, cookie, 'no-such-code'), { status: 'expired', device: null })
 
   app.db.prepare(`INSERT INTO users (username, password_hash, is_admin, created_at) SELECT 'sam', password_hash, 0, 0 FROM users WHERE username = 'alex'`).run()
-  const sam = `pupload_session=${sessionToken(await signIn(app, { username: 'sam' }))}`
+  const sam = `pawlaroid_session=${sessionToken(await signIn(app, { username: 'sam' }))}`
   assert.deepEqual(await statusOf(app, sam, newer.id), { status: 'expired', device: null })
 }))
 

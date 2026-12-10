@@ -41,7 +41,7 @@ function SignOutPage() {
         ) : (
           <>
             <Alert variant="error" message={state.status === 'failed' ? state.error : null} />
-            <Button variant="primary" block type="button" disabled={state.status === 'signing-out'} onClick={() => void signOut()}>
+            <Button variant="primary" block disabled={state.status === 'signing-out'} onClick={() => void signOut()}>
               {state.status === 'signing-out' ? 'Signing out…' : 'Try again'}
             </Button>
           </>

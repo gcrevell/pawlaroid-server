@@ -1,4 +1,5 @@
-import { createElement, type AnchorHTMLAttributes, type ButtonHTMLAttributes } from 'preact'
+import { createElement, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ComponentChildren, type ComponentType } from 'preact'
+import type { IconProps } from './icon.tsx'
 
 export const buttonColorTokens = {
   'accent': '--accent-primary',
@@ -18,15 +19,19 @@ type ButtonStyle = {
   color?: ButtonColor
   block?: boolean
 }
-type ButtonProps = ButtonStyle & (
-  | ({ as?: 'button' } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color'>)
-  | ({ as?: 'a' } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'color'>)
+type ButtonContent =
+  | { icon?: ComponentType<IconProps>; children: ComponentChildren }
+  | { icon: ComponentType<IconProps>; children?: undefined; 'aria-label': string }
+type ButtonProps = ButtonStyle & ButtonContent & (
+  | ({ as?: 'button' } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'color' | 'children'>)
+  | ({ as?: 'a' } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'color' | 'children'>)
 )
 
-export function Button({ variant, color, block = false, as, style, ...props }: ButtonProps) {
-  const classes = ['button', `button--${variant}`, color === 'neutral' && 'button--neutral', block && 'button--block'].filter(Boolean).join(' ')
+export function Button({ variant, color, block = false, icon, as, style, children, ...props }: ButtonProps) {
+  const iconOnly = icon !== undefined && children === undefined
+  const classes = ['button', `button--${variant}`, color === 'neutral' && 'button--neutral', iconOnly && 'button--icon', block && 'button--block'].filter(Boolean).join(' ')
   const tag = as ?? ('href' in props ? 'a' : 'button')
-  return createElement(tag, { class: classes, style: withColor(style, color), ...props, ...(tag === 'button' && { type: props.type ?? 'button' }) })
+  return createElement(tag, { class: classes, style: withColor(style, color), ...props, ...(tag === 'button' && { type: props.type ?? 'button' }) }, icon && createElement(icon, null), children)
 }
 
 function withColor(style: ButtonProps['style'], name: ButtonColor | undefined) {

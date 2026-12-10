@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { Button } from './button.tsx'
 import { Icon } from './icon.tsx'
 
 export interface CopyButtonProps {
@@ -51,18 +52,16 @@ export function CopyButton({ text, label, look, disabled, onCopyFail }: CopyButt
     else onCopyFail()
   }
 
-  const Glyph = copied ? Icon.Check : Icon.Copy
   return (
     <span class="copy">
-      <button
-        type="button"
-        class={look === 'icon' ? 'icon-button' : 'icon-button icon-button--bordered'}
+      <Button
+        variant={look === 'icon' ? 'tertiary' : 'secondary'}
+        color="neutral"
+        icon={copied ? Icon.Check : Icon.Copy}
         aria-label={label}
         disabled={disabled}
         onClick={() => void copy()}
-      >
-        <Glyph />
-      </button>
+      />
       <span class="visually-hidden" role="status">{copied ? 'Copied' : ''}</span>
       <textarea
         ref={textarea}

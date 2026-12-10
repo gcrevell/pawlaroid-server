@@ -41,7 +41,7 @@ export function DevicesPage() {
           <Pill tone="accent">{state.devices.length}<span class="visually-hidden"> {state.devices.length === 1 ? 'device' : 'devices'}</span></Pill>
         )}
         {state.status === 'ready' && !noDevices && (
-          <Button ref={pairButton} variant="primary" disabled={state.address.problem !== null} onClick={() => setPairing(true)}><Icon.Plus />Pair a device</Button>
+          <Button ref={pairButton} variant="primary" icon={Icon.Plus} disabled={state.address.problem !== null} onClick={() => setPairing(true)}>Pair a device</Button>
         )}
       </div>
       <div class="devices-status" aria-live="polite">

@@ -173,7 +173,7 @@ body {
   right: 0;
   z-index: 10;
   display: grid;
-  gap: 6px;
+  gap: 13px;
   width: 220px;
   padding: 6px;
   border: 1px solid var(--border-default);
@@ -185,7 +185,7 @@ body {
 .top-bar-panel .button + .button::before {
   content: "";
   position: absolute;
-  inset: -4px 0 auto;
+  inset: -8px -7px auto;
   height: 1px;
   background: var(--border-default);
 }

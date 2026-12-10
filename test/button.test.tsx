@@ -73,6 +73,15 @@ test('a Button without a color sets no --button-color', () => {
   assert.equal(screen.getByText('Plain').style.getPropertyValue('--button-color'), '')
 })
 
+test('color="accent" sets no --button-color, so it matches a Button without a color, on each variant', () => {
+  render(<>
+    {(['primary', 'secondary', 'tertiary'] as const).map((variant) => <Button variant={variant} color="accent">{variant}</Button>)}
+  </>)
+  for (const variant of ['primary', 'secondary', 'tertiary']) {
+    assert.equal(screen.getByText(variant).style.getPropertyValue('--button-color'), '')
+  }
+})
+
 test('a style passed to a Button is kept beside --button-color', () => {
   render(<>
     <Button variant="secondary" color="info" style={{ marginTop: '4px' }}>Object</Button>

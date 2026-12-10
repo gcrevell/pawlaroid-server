@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { fireEvent, render, screen, within } from '@testing-library/preact'
 import { TopBar } from '../web/components/top-bar.tsx'
 
-test('the TopBar has a home link named Pawlaroid that goes to /', () => {
+test('the TopBar has a home link named Pawlaroid that goes to /dashboard', () => {
   render(<TopBar />)
-  assert.equal(screen.getByRole('link', { name: 'Pawlaroid' }).getAttribute('href'), '/')
+  assert.equal(screen.getByRole('link', { name: 'Pawlaroid' }).getAttribute('href'), '/dashboard')
 })
 
 test('Settings is a link to /', () => {

@@ -42,7 +42,7 @@ export function TopBar() {
 
   return (
     <header class="top-bar">
-      <a class="top-bar-home" href="/">
+      <a class="top-bar-home" href="/dashboard">
         <Wordmark />
       </a>
       <nav class="top-bar-actions" aria-label="Account">

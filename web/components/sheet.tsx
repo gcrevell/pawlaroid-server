@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useId, useLayoutEffect, useRef } from 'preact/hooks'
+import { Button } from './button.tsx'
 import { Icon } from './icon.tsx'
 
 export interface SheetProps {
@@ -36,9 +37,7 @@ export function Sheet({ open, title, onClose, footer, children }: SheetProps) {
       <div class="popover-inner">
         <div class="popover-head">
           <h2 class="modal-title" id={titleId}>{title}</h2>
-          <button type="button" class="icon-button" aria-label="Close" onClick={() => onClose()}>
-            <Icon.Close />
-          </button>
+          <Button variant="tertiary" color="neutral" icon={Icon.Close} aria-label="Close" onClick={() => onClose()} />
         </div>
         <div class="popover-body">{children}</div>
         {footer !== undefined && <div class="popover-foot">{footer}</div>}

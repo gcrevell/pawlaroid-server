@@ -58,7 +58,7 @@ export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNew
               <Icon.AlertWarning class="qr-status-icon" />
               <p class="qr-status-title" aria-hidden="true">{failedTitle}</p>
               <p aria-hidden="true">{state.error}</p>
-              <Button variant="primary" onClick={onTryAgain}><Icon.Refresh />Try again</Button>
+              <Button variant="primary" icon={Icon.Refresh} onClick={onTryAgain}>Try again</Button>
             </div>
           )}
           {state.step === 'expired' && (
@@ -66,7 +66,7 @@ export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNew
               <QrCode text={pairLink(address, state.code.code)} crumbled />
               <div class="qr-status">
                 <p>Codes last 3 minutes.</p>
-                <Button variant="primary" onClick={onNewCode}><Icon.Refresh />New code</Button>
+                <Button variant="primary" icon={Icon.Refresh} onClick={onNewCode}>New code</Button>
               </div>
             </>
           )}

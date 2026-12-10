@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { render, screen } from '@testing-library/preact'
 import { Button } from '../web/components/button.tsx'
+import { Icon } from '../web/components/icon.tsx'
 
 test('a Button is a <button> by default', () => {
   render(<Button variant="primary">Save</Button>)
@@ -105,4 +106,28 @@ test('a Button renders type="button" unless given a type, and a link has no type
   assert.equal(screen.getByText('Submit').getAttribute('type'), 'submit')
   assert.equal(screen.getByText('Link').hasAttribute('type'), false)
   assert.equal(screen.getByText('Anchor').hasAttribute('type'), false)
+})
+
+test('an icon is drawn before the text', () => {
+  render(<Button variant="primary" icon={Icon.Plus}>Pair</Button>)
+  const button = screen.getByRole('button', { name: 'Pair' })
+  assert.equal(button.firstElementChild?.tagName, 'svg')
+  assert.equal(button.firstElementChild?.nextSibling?.textContent, 'Pair')
+})
+
+test('a Button with only an icon is button--icon and named by its aria-label', () => {
+  render(<Button variant="tertiary" icon={Icon.Close} aria-label="Close" />)
+  const button = screen.getByRole('button', { name: 'Close' })
+  assert.ok(button.classList.contains('button--icon'))
+  assert.equal(button.textContent, '')
+  assert.equal(button.querySelectorAll('svg').length, 1)
+})
+
+test('a Button with text is not button--icon, with an icon or without', () => {
+  render(<>
+    <Button variant="primary" icon={Icon.Plus}>With icon</Button>
+    <Button variant="primary">Plain</Button>
+  </>)
+  assert.ok(!screen.getByText('With icon').classList.contains('button--icon'))
+  assert.ok(!screen.getByText('Plain').classList.contains('button--icon'))
 })

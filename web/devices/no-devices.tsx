@@ -13,7 +13,7 @@ export function NoDevices({ username, onPair, pairDisabled }: NoDevicesProps) {
       <span class="no-devices-tile" aria-hidden="true"><Icon.Devices /></span>
       <h2 id="no-devices-title">No devices yet</h2>
       <p>A device is an iPhone or iPad with the Pawlaroid app, backing up its photos to this server as {username}. Pair one by scanning a code with its camera.</p>
-      <Button variant="primary" disabled={pairDisabled} onClick={onPair}><Icon.Plus />Pair a device</Button>
+      <Button variant="primary" icon={Icon.Plus} disabled={pairDisabled} onClick={onPair}>Pair a device</Button>
     </section>
   )
 }

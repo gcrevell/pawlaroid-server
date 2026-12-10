@@ -53,7 +53,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
           <AppStoreBadge />
         </Step>
         <Step state={signedIn ? 'done' : 'current'} mark="2" title="Scan a pairing code">
-          {state.step === 'start' && <Button variant="primary" onClick={makeCode}><Icon.QrCode />Show QR code</Button>}
+          {state.step === 'start' && <Button variant="primary" icon={Icon.QrCode} onClick={makeCode}>Show QR code</Button>}
           <QrTile state={state} address={address} secondsLeft={secondsLeft} tileRef={tile} onTryAgain={makeCode} onNewCode={makeCode} />
           {showsCode && (
             <>

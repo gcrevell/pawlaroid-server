@@ -186,14 +186,14 @@ test('a CopyButton says Copied in a polite live region that is there before the 
 test('a CopyButton in the icon look is a bare icon button named by its label', () => {
   render(<CopyButton text="x" label="Copy address" look="icon" onCopyFail={mock.fn()} />)
   const button = screen.getByRole('button', { name: 'Copy address' })
-  assert.equal(button.className, 'icon-button')
+  assert.equal(button.className, 'button button--tertiary button--neutral button--icon')
   assert.equal(button.textContent, '')
 })
 
 test('a CopyButton in the outlined look is a bordered icon button, and can be disabled', () => {
   render(<CopyButton text="x" label="Copy code" look="outlined" disabled onCopyFail={mock.fn()} />)
   const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Copy code' })
-  assert.equal(button.className, 'icon-button icon-button--bordered')
+  assert.equal(button.className, 'button button--secondary button--neutral button--icon')
   assert.equal(button.textContent, '')
   assert.equal(button.disabled, true)
 })

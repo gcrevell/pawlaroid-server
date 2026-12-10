@@ -77,6 +77,11 @@ test('GET /dashboard answers the page once signed in', () => withApp(async (app,
   assert.match(await res.text(), /<title>Dashboard · Pawlaroid<\/title>/)
 }))
 
+test('GET /dashboard asks browsers not to keep the page, so Back after signing out asks again', () => withApp(async (app, token) => {
+  assert.equal((await dashboard(app, token)).headers.get('cache-control'), 'no-store')
+  assert.equal((await fetch(`${app.base}/dashboard.js`)).headers.get('cache-control'), null)
+}))
+
 test('the files the Dashboard loads stay public', () => withApp(async (app) => {
   assert.equal((await fetch(`${app.base}/dashboard.js`)).status, 200)
 }))

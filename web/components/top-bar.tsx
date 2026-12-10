@@ -49,7 +49,7 @@ export function TopBar() {
         <AccountLinks />
       </nav>
       <div class="top-bar-menu" onKeyDown={closeOnEscape} onFocusOut={closeOnFocusOutside} ref={menu}>
-        <Button variant="tertiary" color="neutral" icon={open ? Icon.Close : Icon.Menu} type="button" aria-label="Menu" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} />
+        <Button variant="tertiary" color="neutral" icon={open ? Icon.Close : Icon.Menu} aria-label="Menu" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} />
         {open && (
           <nav class="top-bar-panel" id={panelId} aria-label="Account">
             <AccountLinks block />

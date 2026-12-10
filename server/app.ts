@@ -58,6 +58,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
     res.writeHead(302, { Location: redirect })
     return void res.end()
   }
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/dashboard' && !signedInOrRedirect(req, res, context)) return
   const webFile = webFiles.get(pathname)
   if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile)
   if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pawlaroid only accepts this from its own pages.')
@@ -86,10 +87,15 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
 }
 
 function sendHome(req: IncomingMessage, res: ServerResponse, context: AppContext): void {
+  if (signedInOrRedirect(req, res, context)) sendText(res, 200, 'hello world\n')
+}
+
+function signedInOrRedirect(req: IncomingMessage, res: ServerResponse, context: AppContext): boolean {
   const { token, session } = currentSession(context.cookies.tokenFrom(req.headers.cookie), context)
-  if (session !== undefined) return sendText(res, 200, 'hello world\n')
+  if (session !== undefined) return true
   res.writeHead(302, { Location: '/auth/login', ...(token === undefined ? {} : { 'Set-Cookie': context.cookies.cleared }) })
   res.end()
+  return false
 }
 
 function accountPageRedirect(pathname: string, db: DatabaseSync): string | undefined {

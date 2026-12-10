@@ -25,7 +25,8 @@ type ButtonProps = ButtonStyle & (
 
 export function Button({ variant, color, block = false, as, style, ...props }: ButtonProps) {
   const classes = ['button', `button--${variant}`, color === 'neutral' && 'button--neutral', block && 'button--block'].filter(Boolean).join(' ')
-  return createElement(as ?? ('href' in props ? 'a' : 'button'), { class: classes, style: withColor(style, color), ...props })
+  const tag = as ?? ('href' in props ? 'a' : 'button')
+  return createElement(tag, { class: classes, style: withColor(style, color), ...props, ...(tag === 'button' && { type: props.type ?? 'button' }) })
 }
 
 function withColor(style: ButtonProps['style'], name: ButtonColor | undefined) {

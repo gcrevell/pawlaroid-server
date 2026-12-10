@@ -93,3 +93,16 @@ test('a style passed to a Button is kept beside --button-color', () => {
     assert.equal(button.style.marginTop, '4px')
   }
 })
+
+test('a Button renders type="button" unless given a type, and a link has no type', () => {
+  render(<>
+    <Button variant="primary">Plain</Button>
+    <Button variant="primary" type="submit">Submit</Button>
+    <Button variant="primary" href="/devices">Link</Button>
+    <Button variant="primary" as="a">Anchor</Button>
+  </>)
+  assert.equal(screen.getByText('Plain').getAttribute('type'), 'button')
+  assert.equal(screen.getByText('Submit').getAttribute('type'), 'submit')
+  assert.equal(screen.getByText('Link').hasAttribute('type'), false)
+  assert.equal(screen.getByText('Anchor').hasAttribute('type'), false)
+})

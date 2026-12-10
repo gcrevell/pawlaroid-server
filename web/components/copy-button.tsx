@@ -55,6 +55,7 @@ export function CopyButton({ text, label, look, disabled, onCopyFail }: CopyButt
   return (
     <span class="copy">
       <Button
+        type="button"
         variant={look === 'icon' ? 'tertiary' : 'secondary'}
         color="neutral"
         icon={copied ? Icon.Check : Icon.Copy}

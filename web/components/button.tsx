@@ -1,6 +1,6 @@
 import { createElement, type AnchorHTMLAttributes, type ButtonHTMLAttributes } from 'preact'
 
-const tokens = {
+export const buttonColorTokens = {
   'accent': '--accent-primary',
   'accent-secondary': '--accent-secondary',
   'success': '--state-success',
@@ -10,7 +10,7 @@ const tokens = {
   'neutral': '--text-secondary',
 }
 
-export type ButtonColor = keyof typeof tokens | `#${string}`
+export type ButtonColor = keyof typeof buttonColorTokens | `#${string}`
 
 type ButtonStyle = {
   variant: 'primary' | 'secondary' | 'tertiary'
@@ -25,7 +25,7 @@ type ButtonProps = ButtonStyle & (
 
 export function Button({ variant, color, block = false, as, style, ...props }: ButtonProps) {
   const classes = ['button', `button--${variant}`, color === 'neutral' && 'button--neutral', block && 'button--block'].filter(Boolean).join(' ')
-  const fill = color === undefined ? undefined : color.startsWith('#') ? color : `var(${tokens[color as keyof typeof tokens]})`
+  const fill = color === undefined ? undefined : color.startsWith('#') ? color : `var(${buttonColorTokens[color as keyof typeof buttonColorTokens]})`
   return createElement(as ?? ('href' in props ? 'a' : 'button'), { class: classes, style: withColor(style, fill), ...props })
 }
 

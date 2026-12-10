@@ -15,7 +15,7 @@ async function createSession(username: string, password: string): Promise<string
   }
 }
 
-export const signedInPath = '/'
+export const signedInPath = '/dashboard'
 
 export function useSignIn() {
   const [busy, setBusy] = useState(false)

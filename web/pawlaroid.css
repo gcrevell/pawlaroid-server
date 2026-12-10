@@ -105,6 +105,24 @@ body {
   caret-color: var(--text-primary);
 }
 
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding-inline: max(var(--gutter, 16px), calc((100% - 1120px) / 2));
+  border-bottom: 1px solid var(--border-default);
+}
+.top-bar-home {
+  display: flex;
+  margin-inline-end: auto;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  color: var(--text-primary);
+}
+.top-bar-actions { display: flex; gap: 8px; }
+.top-bar-home:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
 .copy { display: inline-flex; align-items: center; gap: 8px; }
 .copy-fallback {
   position: fixed;

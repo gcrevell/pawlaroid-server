@@ -1,18 +1,18 @@
 # Pawlaroid(-server)
 
-This is a self hosted docker image designed to run on a Raspberry Pi 5 to backup your iOS iCloud photos to your own storage. All your photos and data, backed up and filed away.
+Pawlaroid is a private, self-hosted photo backup designed for Apple devices. It runs as a single Docker image on your own hardware, and you connect from the iOS or iPadOS app to back up your photos safely. It comes with optional encryption, offsite backups, data verification, integration with popular tools like Immich and PhotoPrism, and much more.
 
 ![The sign-in page in dark mode: the Pawlaroid wordmark and a username and password form on a card, with the theme button in the corner](docs/sign-in.png)
 
 Features:
 
+* Easy mobile setup -- Connect and back up from a device with a single QR scan
 * iCloud aware -- Syncs iOS photo data, including the cloud ID to avoid backing up each photo multiple times
 * Stable backup -- Backups are one-way, so you never have to worry about a photo going missing
 * Complete photo data -- Live Photos, RAW and HEIC formats, metadata, versions, and albums are all supported
-* Local data -- You never have to worry about loosing access to your data, or being locked out
-* Syncing with popular apps -- Immach and Photo Prism can be configured to be reloaded on uploads
-* Custom event scripting -- Have a backup for your backup? Run custom json scripts for any event
-
+* Local data -- You never have to worry about losing access to your data, or being locked out
+* Syncing with popular apps -- Immich and PhotoPrism can be configured to be reloaded on uploads
+* Custom event scripting -- Have a backup for your backup? Run your own scripts on any event
 
 ## Running it
 
@@ -48,7 +48,9 @@ For local development, `node scripts/add-admin.ts`, which is also T3 Code's Add 
 
 ## Settings
 
-Pawlaroid keeps its settings in `settings.json` in its config folder. The first time it starts, it writes the file with the defaults. A setting left out of the file uses its default, and Pawlaroid won't start if one is wrong.
+### Launch settings
+
+Pawlaroid keeps its launch settings in `settings.json` in its config folder. The first time it starts, it writes the file with the defaults. A setting left out of the file uses its default, and Pawlaroid won't start if one is wrong.
 
 The config folder is `config/` in the folder Pawlaroid runs from, or `PAWLAROID_CONFIG_DIR` if that's set. In the image it's `/config`, and a folder mounted there has to be writable by uid 1000, the image's `node` user.
 
@@ -57,6 +59,12 @@ The config folder is `config/` in the folder Pawlaroid runs from, or `PAWLAROID_
 | `port` | `7875` | The port Pawlaroid listens on, and the one the image's health check asks. In Docker, change the container side of `-p` to match, like `-p 8080:8080` |
 | `publicUrl` | `null` | The address people open Pawlaroid at, like `https://pawlaroid.example.com`. With `https://`, the session cookie is `Secure` and named `__Host-pawlaroid_session`. Changing it between `http` and `https`, or changing the host, signs everyone out once |
 | `trustedProxies` | `[]` | The addresses of reverse proxies whose `X-Forwarded-For` Pawlaroid believes, for example Caddy's. Without it, every request through a proxy counts as coming from the proxy, so the sign-in limit would pause everyone together |
+
+These are only the settings needed to get the server running.
+
+### Application settings
+
+All the other settings will be set in the web UI and kept in the database. None of them are built yet; the [roadmap](docs/roadmap.md#application-settings) lists the plans.
 
 ## Data
 
@@ -119,6 +127,10 @@ docker rm -f pawlaroid-check && docker volume rm pawlaroid-check-config
 ```
 
 To change the database, add a new file to `server/db/migrations/`, numbered after the last one, like `0002-what-it-does.sql`. Pawlaroid applies the new ones in order when it starts, so never edit a migration that has shipped.
+
+## Roadmap
+
+Uploads, jobs, database backups, encryption and offsite backups are planned, along with the settings that go with them. [docs/roadmap.md](docs/roadmap.md) describes each one.
 
 ## License
 

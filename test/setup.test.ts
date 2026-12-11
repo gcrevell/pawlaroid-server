@@ -105,7 +105,8 @@ test('setup creates an admin, stores a hash that verifies, and info stops asking
   assert.equal(created.toISOString(), user.createdAt)
   assert.ok(created.getTime() >= before && created.getTime() <= Date.now())
 
-  const row = app.db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id) as { password_hash: string }
+  const row = app.db.prepare('SELECT password_hash, is_owner FROM users WHERE id = ?').get(user.id) as { password_hash: string; is_owner: number }
+  assert.equal(row.is_owner, 1)
   assert.equal(await verifyPassword(password, row.password_hash), true)
   assert.equal(await verifyPassword('another long passphrase', row.password_hash), false)
 

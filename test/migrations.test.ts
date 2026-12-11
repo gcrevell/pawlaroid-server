@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { DatabaseError } from '../server/db/database-error.ts'
 import { loadMigrations, migrationsFolder } from '../server/db/load-migrations.ts'
@@ -108,5 +109,37 @@ test('deleting a user deletes their devices and leaves other users alone', () =>
   db.exec('DELETE FROM users WHERE id = 2')
   assert.deepEqual(db.prepare('SELECT id FROM devices').all().map((row) => row.id), [1])
   assert.deepEqual(db.prepare('SELECT id FROM sessions').all().map((row) => row.id), [1])
+  db.close()
+})
+
+function ownerIds(db: DatabaseSync): number[] {
+  return db.prepare('SELECT id FROM users WHERE is_owner = 1').all().map((row) => row.id as number)
+}
+
+test('migration 4 makes the lowest-id admin the owner, even when a regular user has a lower id', () => {
+  const migrations = loadMigrations()
+  const db = openDatabase(':memory:', migrations.slice(0, 3))
+  db.exec(`INSERT INTO users (id, username, is_admin, created_at) VALUES (1, 'alex', 0, 0), (2, 'sam', 1, 0), (3, 'robin', 1, 0)`)
+  migrate(db, migrations)
+  assert.deepEqual(ownerIds(db), [2])
+  db.close()
+})
+
+test('migration 4 makes no one the owner when there are no admins', () => {
+  const migrations = loadMigrations()
+  const db = openDatabase(':memory:', migrations.slice(0, 3))
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0)`)
+  migrate(db, migrations)
+  assert.deepEqual(ownerIds(db), [])
+  db.close()
+})
+
+test('a second owner is refused, and so is an owner who is not an admin', () => {
+  const db = openDatabase(':memory:')
+  db.exec(`INSERT INTO users (id, username, is_admin, is_owner, created_at) VALUES (1, 'alex', 1, 1, 0)`)
+  assert.throws(() => db.exec(`INSERT INTO users (id, username, is_admin, is_owner, created_at) VALUES (2, 'sam', 1, 1, 0)`), /UNIQUE constraint failed/)
+  assert.throws(() => db.exec(`INSERT INTO users (id, username, is_admin, is_owner, created_at) VALUES (3, 'robin', 0, 1, 0)`), /CHECK constraint failed/)
+  assert.throws(() => db.exec('UPDATE users SET is_admin = 0 WHERE id = 1'), /CHECK constraint failed/)
+  assert.deepEqual(ownerIds(db), [1])
   db.close()
 })

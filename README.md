@@ -32,7 +32,7 @@ npm start   # builds the web UI first
 
 ### The first account
 
-A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Use the code to create the first account, an admin:
+A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Use the code to create the first account, which is Pawlaroid's owner as well as an admin:
 
 ```sh
 docker logs pawlaroid   # … setup code XXXX-XXXX-XXXX …

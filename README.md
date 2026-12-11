@@ -42,7 +42,7 @@ curl -X POST http://localhost:7875/api/v1/setup -H 'Content-Type: application/js
   -d '{"code": "7KQ2-M9XD-PL4R", "username": "alex", "password": "a long passphrase"}'
 ```
 
-A username is 1 to 64 letters, digits, dots, underscores or hyphens, and a password needs at least 12 characters. Setup doesn't sign you in, so sign in at `/auth/login` next. This goes away once the web UI does setup itself.
+A username is 1 to 64 letters, digits, dots, underscores or hyphens, and a password needs at least 12 characters.
 
 For local development, `node scripts/add-admin.ts`, which is also T3 Code's Add admin account script, adds an admin named `admin` with the password `Password$1` to the database in the config folder, whether or not Pawlaroid is running. It skips the setup code and the password rule, and does nothing if an `admin` account already exists. Don't run it against a Pawlaroid anyone else can reach.
 
@@ -73,7 +73,7 @@ The API is versioned in its path, starting at `/api/v1`. A new version comes onl
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false, "publicUrl": null }`: the server's version, from `PAWLAROID_VERSION`, or `dev` when that isn't set, whether Pawlaroid still needs its first account (`true` until one is made), and the `publicUrl` setting, or null when it isn't set |
-| `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
+| `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`, and signs you in by setting the session cookie, like sign-in. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
 | `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. With a `"device": { "installId", "name", "model" }` as well, it answers with `{ "user": …, "token", "device": { "id", "name" } }` and sets no cookie, and a `device` that breaks the rules gets 400. A `{ "pairingCode", "device" }` body signs in with a pairing code instead, answering the same way, and 400 if it has a `username` or no `device`. A session ends after 30 days unused. 401 for a wrong username or password, or a wrong, used or expired pairing code, and 429 once the sign-in limit below is reached |
 | `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie if the request used one, and answers 204 |
 | `GET /api/v1/me` | `{ "user": { "id", "username", "isAdmin", "createdAt" } }`: the account that is signed in |

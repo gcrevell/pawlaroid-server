@@ -21,7 +21,7 @@ docker build -t pawlaroid .
 docker run -d --name pawlaroid --read-only -v pawlaroid-config:/config -p 7875:7875 pawlaroid
 ```
 
-Then create [the first account](#the-first-account) and sign in at `http://localhost:7875`. To use another port, change the host side of `-p`. The container reports healthy once `GET /api/v1/info` answers.
+Then create [the first account](#the-first-account) and sign in at `http://localhost:7875`. The container reports healthy once `GET /api/v1/info` answers.
 
 Without Docker, it needs Node 26 or newer:
 
@@ -30,28 +30,19 @@ npm ci
 npm start   # builds the web UI first
 ```
 
-In T3 Code, the Run server script does the same on a Mac, and prints the address a phone on your network can reach, like `http://192.168.1.20:7875`.
-
-| Page | What it's for |
-| --- | --- |
-| `/auth/login` | Signing in. `/` sends you here until you have |
-| `/auth/logout` | Signing out |
-| `/dashboard` | The Dashboard |
-| `/devices` | Your devices, and pairing a phone with a QR code or a one-time code |
-
 ### The first account
 
 A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Use the code to create the first account, an admin:
 
 ```sh
-docker logs pawlaroid   # … setup code 7KQ2-M9XD-PL4R …
+docker logs pawlaroid   # … setup code XXXX-XXXX-XXXX …
 curl -X POST http://localhost:7875/api/v1/setup -H 'Content-Type: application/json' \
-  -d '{"code": "7KQ2-M9XD-PL4R", "username": "alex", "password": "a long passphrase"}'
+  -d '{"code": "XXXX-XXXX-XXXX", "username": "alex", "password": "a long passphrase"}'
 ```
 
 Usernames are 1 to 64 letters, digits, dots, underscores or hyphens, and passwords need at least 12 characters.
 
-For local development, `node scripts/add-admin.ts` (T3 Code's Add admin account script) adds an admin named `admin` with the password `Password$1`, skipping the setup code and the password rule. It does nothing if `admin` already exists. Don't run it against a Pawlaroid anyone else can reach.
+For local development, `node scripts/add-admin.ts` adds an admin named `admin` with the password `Password$1`, skipping the setup code and the password rule. It does nothing if `admin` already exists. Don't run it against a Pawlaroid anyone else can reach.
 
 ## Settings
 
@@ -83,30 +74,7 @@ Pawlaroid won't start on a `pawlaroid.db` from a newer version than it knows, fo
 
 ## API
 
-The API is versioned in its path, starting at `/api/v1`. A new version comes only with a change that would break an app using the current one. New endpoints and fields go into the current version.
-
-| Endpoint | Returns |
-| --- | --- |
-| `GET /api/v1/info` | `{ "version": "2026.11.3", "setupNeeded": false, "publicUrl": null }`: the server's version, from `PAWLAROID_VERSION`, or `dev` when that isn't set, whether Pawlaroid still needs its first account (`true` until one is made), and the `publicUrl` setting, or null when it isn't set |
-| `POST /api/v1/setup` | Creates the first account, an admin, from `{ "code", "username", "password" }` and answers 201 with `{ "user": { "id", "username", "isAdmin", "createdAt" } }`, and signs you in by setting the session cookie, like sign-in. 403 for a wrong setup code, 400 for a username or password that breaks the rules, and 409 once an account exists |
-| `POST /api/v1/sessions` | Signs in with `{ "username", "password" }`, answers 201 with `{ "user": … }` and sets the session cookie. With a `"device": { "installId", "name", "model" }` as well, it answers with `{ "user": …, "token", "device": { "id", "name" } }` and sets no cookie, and a `device` that breaks the rules gets 400. A `{ "pairingCode", "device" }` body signs in with a pairing code instead, answering the same way, and 400 if it has a `username` or no `device`. A session ends after 30 days unused. 401 for a wrong username or password, or a wrong, used or expired pairing code, and 429 once the sign-in limit below is reached |
-| `DELETE /api/v1/sessions/current` | Signs out: deletes this session, clears the cookie if the request used one, and answers 204 |
-| `GET /api/v1/me` | `{ "user": { "id", "username", "isAdmin", "createdAt" } }`: the account that is signed in |
-| `GET /api/v1/devices` | `{ "devices": [ { "id", "name", "model", "createdAt", "lastSeenAt", "archivedAt", "current" } ] }`: the signed-in user's own devices, most recently seen first, archived ones included with `archivedAt` set. `current` is true for the device whose token made the request, and always false for a cookie |
-| `POST /api/v1/pairing-codes` | Takes no body and makes a one-time code that pairs a device, replacing the signed-in user's previous one. Answers 201 with `{ "id", "code", "expiresAt" }`, like `7KQ2-M9XD-PL4R`, good for 3 minutes. Codes are kept in memory, so a restart drops them |
-| `GET /api/v1/pairing-codes/{id}` | Says what has happened to the signed-in user's pairing code with that `id`: `{ "status", "device" }`, where `status` is `pending`, `used` once a device has signed in with it, or `expired`. `device` is `{ "id", "name" }` for a used code once sign-in has made the device, and null otherwise. A code that ran out, or an `id` Pawlaroid doesn't know, such as after a restart, a newer code or another user's, is `expired` |
-
-Everything under the API needs the session cookie or a bearer token (`Authorization: Bearer <token>`, where the token is a session token like the cookie's), except `info`, setup and sign-in. A request with an `Authorization` header is judged by it alone, even if it also has a cookie, and any scheme but `Bearer` gets 401. Without a valid credential the API answers 401, and clears a cookie that no longer matches a session; a request that used a bearer token never gets `Set-Cookie`. A person who isn't an admin gets 403 from an endpoint that is for admins only.
-
-Pawlaroid clears expired sessions when it starts.
-
-After 10 failed sign-ins for one username from one address within 15 minutes, sign-in answers 429 with `Retry-After` until the oldest of them is 15 minutes old. Pairing codes count too: 10 wrong codes from one address within 15 minutes pause pairing from it.
-
-An error under `/api` answers with its HTTP status and a body of `{ "error": "…" }`, where the message is a sentence that can be shown to the person.
-
-A request that changes something (anything but `GET` or `HEAD`) is refused with a 403 when a browser sends it from another site's page. Requests with no `Sec-Fetch-Site` or `Origin` header, such as from curl, go through.
-
-An image gets `PAWLAROID_VERSION` from the build argument of the same name: `docker build --build-arg PAWLAROID_VERSION=2026.11.3 -t pawlaroid .`
+The API is under `/api/v1`, and both the iOS app and the web UI use it. [docs/api.md](docs/api.md) lists its endpoints, and covers signing in, the sign-in limit and errors.
 
 ## Testing a change
 
@@ -116,8 +84,6 @@ npm test            # Node's test runner, against the server on a free port
 npm run typecheck   # tsc, since Node and esbuild only strip the types
 npm run lint        # ESLint with typescript-eslint's type-checked rules; -- --fix fixes what it can
 ```
-
-CI runs all three on every PR and every push to `main`. The tests don't check how anything looks, so look at a UI change in a browser too, at phone, tablet and laptop widths, in light and dark mode. [docs/web-ui.md](docs/web-ui.md) covers where a page's files go and how the render tests work.
 
 For a change to the Dockerfile or how the server starts, check that the image builds and goes healthy on a read-only filesystem:
 

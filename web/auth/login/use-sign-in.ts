@@ -15,6 +15,8 @@ async function createSession(username: string, password: string): Promise<string
   }
 }
 
+export const signedInPath = '/'
+
 export function useSignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,7 +25,7 @@ export function useSignIn() {
     setError(null)
     setBusy(true)
     const failure = await createSession(username, password)
-    if (failure === null) return location.assign('/')
+    if (failure === null) return location.assign(signedInPath)
     setError(failure)
     setBusy(false)
   }

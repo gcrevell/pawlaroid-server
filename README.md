@@ -32,15 +32,17 @@ npm start   # builds the web UI first
 
 ### The first account
 
-A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Use the code to create the first account, which is Pawlaroid's owner as well as an admin:
+A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Open `/auth/setup` and use the code to create the first account, which is Pawlaroid's owner as well as an admin. Creating it signs you in. Usernames are 1 to 64 letters, digits, dots, underscores or hyphens, and passwords need at least 12 characters.
+
+![The Create account page in dark mode: the Pawlaroid wordmark and a form with Setup code, Username, Password and Confirm password on a card](docs/create-account.png)
+
+Without a browser, read the code from the log and post it:
 
 ```sh
 docker logs pawlaroid   # … setup code XXXX-XXXX-XXXX …
 curl -X POST http://localhost:7875/api/v1/setup -H 'Content-Type: application/json' \
   -d '{"code": "XXXX-XXXX-XXXX", "username": "alex", "password": "a long passphrase"}'
 ```
-
-Usernames are 1 to 64 letters, digits, dots, underscores or hyphens, and passwords need at least 12 characters.
 
 For local development, `node scripts/add-admin.ts` adds an admin named `admin` with the password `Password$1`, skipping the setup code and the password rule. It does nothing if `admin` already exists. Don't run it against a Pawlaroid anyone else can reach.
 

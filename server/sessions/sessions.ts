@@ -37,7 +37,7 @@ export function deleteExpiredSessions(db: DatabaseSync, now: number): void {
 
 export function findSession(db: DatabaseSync, token: string): { sessionId: number; deviceId: number | null; lastUsedAt: number; user: UserRow } | undefined {
   const row = db.prepare(`
-    SELECT sessions.id AS session_id, sessions.device_id, sessions.last_used_at, users.id, users.username, users.is_admin, users.created_at
+    SELECT sessions.id AS session_id, sessions.device_id, sessions.last_used_at, users.id, users.username, users.is_admin, users.is_owner, users.created_at
     FROM sessions JOIN users ON users.id = sessions.user_id
     WHERE sessions.token_hash = ?
   `).get(tokenHash(token)) as (UserRow & { session_id: number; device_id: number | null; last_used_at: number }) | undefined

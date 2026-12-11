@@ -74,15 +74,26 @@ test('a pairing code signs a device in to the account that made it, with a token
   const res = await signInWithCode(app, { pairingCode: await newCode(app, cookie) })
   assert.equal(res.status, 201)
   assert.deepEqual(res.headers.getSetCookie(), [])
-  const body = await res.json() as { user: { username: string }; token: string; device: { id: number; name: string } }
+  const body = await res.json() as { user: { username: string; isOwner: boolean }; token: string; device: { id: number; name: string } }
   assert.deepEqual(Object.keys(body), ['user', 'token', 'device'])
   assert.equal(body.user.username, 'alex')
+  assert.equal(body.user.isOwner, true)
   assert.deepEqual(body.device, { id: 1, name: 'Alex’s iPhone' })
 
   const row = app.db.prepare('SELECT users.username FROM devices JOIN users ON users.id = devices.user_id').get() as { username: string }
   assert.equal(row.username, 'alex')
   const me = await fetch(`${app.base}/api/v1/me`, { headers: { Authorization: `Bearer ${body.token}` } })
   assert.equal(((await me.json()) as { user: { username: string } }).user.username, 'alex')
+}))
+
+test('a second account’s pairing code signs in as not the owner', () => withSignedInApp(async (app) => {
+  app.db.prepare(`INSERT INTO users (username, password_hash, is_admin, created_at) SELECT 'sam', password_hash, 0, 0 FROM users WHERE username = 'alex'`).run()
+  const sam = `pawlaroid_session=${sessionToken(await signIn(app, { username: 'sam' }))}`
+  const res = await signInWithCode(app, { pairingCode: await newCode(app, sam) })
+  assert.equal(res.status, 201)
+  const { user } = await res.json() as { user: { username: string; isOwner: boolean } }
+  assert.equal(user.username, 'sam')
+  assert.equal(user.isOwner, false)
 }))
 
 test('the code can be typed in lowercase and without its hyphens', () => withSignedInApp(async (app, cookie) => {

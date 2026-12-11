@@ -23,7 +23,7 @@ export async function signIn(request: ApiRequest, context: AppContext): Promise<
   const device = 'device' in body ? deviceFields(body) : undefined
   signInLimiter.attempt(request.ip, username)
 
-  const row = db.prepare('SELECT id, username, password_hash, is_admin, created_at FROM users WHERE username = ?').get(username) as (UserRow & { password_hash: string }) | undefined
+  const row = db.prepare('SELECT id, username, password_hash, is_admin, is_owner, created_at FROM users WHERE username = ?').get(username) as (UserRow & { password_hash: string }) | undefined
   const account = row !== undefined && row.password_hash !== '' ? row : undefined
   const matches = await verifyPassword(password, account?.password_hash ?? await dummyHash)
   if (account === undefined || !matches) throw new HttpError(401, "That username and password don't match an account.")
@@ -44,7 +44,7 @@ function signInWithPairingCode(request: ApiRequest, body: Record<string, unknown
   signInLimiter.attempt(request.ip, 'pairing code')
 
   const redeemed = pairingCodes.redeem(pairingCode)
-  const user = redeemed === undefined ? undefined : db.prepare('SELECT id, username, is_admin, created_at FROM users WHERE id = ?').get(redeemed.userId) as UserRow | undefined
+  const user = redeemed === undefined ? undefined : db.prepare('SELECT id, username, is_admin, is_owner, created_at FROM users WHERE id = ?').get(redeemed.userId) as UserRow | undefined
   if (redeemed === undefined || user === undefined) throw new HttpError(401, 'That pairing code is wrong, used or expired. Make a new one on the Devices page.')
 
   signInLimiter.succeeded(request.ip, 'pairing code')

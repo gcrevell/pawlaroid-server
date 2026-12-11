@@ -14,7 +14,7 @@ interface Call {
   fail: () => Promise<void>
 }
 
-const user = { id: 1, username: 'alex', isAdmin: true, createdAt: '2026-11-02T09:20:00.000Z' }
+const user = { id: 1, username: 'alex', isAdmin: true, isOwner: true, createdAt: '2026-11-02T09:20:00.000Z' }
 const info = { version: 'dev', setupNeeded: false, publicUrl: null }
 const device = { id: 4, name: 'Alex’s iPhone', model: 'iPhone17,1', createdAt: '2026-11-02T09:20:00.000Z', lastSeenAt: '2026-11-28T17:40:00.000Z', archivedAt: null, current: false }
 const answers: Record<string, unknown> = {

@@ -23,7 +23,7 @@ export async function setup(request: ApiRequest, { db, setupCode, now, cookies }
   const row = db.prepare(`
     INSERT INTO users (username, password_hash, is_admin, is_owner, created_at)
     SELECT ?, ?, 1, 1, ? WHERE NOT EXISTS (SELECT 1 FROM users)
-    RETURNING id, username, is_admin, created_at
+    RETURNING id, username, is_admin, is_owner, created_at
   `).get(username, hash, now()) as UserRow | undefined
   if (row === undefined) throw alreadySetUp()
   const token = createSession(db, row.id, now())

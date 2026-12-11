@@ -97,10 +97,11 @@ test('setup creates an admin, stores a hash that verifies, and info stops asking
   const before = Date.now()
   const res = await setup(app, {})
   assert.equal(res.status, 201)
-  const { user } = await res.json() as { user: { id: number; username: string; isAdmin: boolean; createdAt: string } }
-  assert.deepEqual(Object.keys(user), ['id', 'username', 'isAdmin', 'createdAt'])
+  const { user } = await res.json() as { user: { id: number; username: string; isAdmin: boolean; isOwner: boolean; createdAt: string } }
+  assert.deepEqual(Object.keys(user), ['id', 'username', 'isAdmin', 'isOwner', 'createdAt'])
   assert.equal(user.username, 'alex')
   assert.equal(user.isAdmin, true)
+  assert.equal(user.isOwner, true)
   const created = new Date(user.createdAt)
   assert.equal(created.toISOString(), user.createdAt)
   assert.ok(created.getTime() >= before && created.getTime() <= Date.now())

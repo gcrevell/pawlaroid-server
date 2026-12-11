@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import { ApiError, createPairingCode, getDevices, getInfo, getMe, getPairingCode } from '../web/api/client.ts'
 
-const user = { id: 1, username: 'alex', isAdmin: true, createdAt: '2026-11-02T09:20:00.000Z' }
+const user = { id: 1, username: 'alex', isAdmin: true, isOwner: true, createdAt: '2026-11-02T09:20:00.000Z' }
 const info = { version: 'dev', setupNeeded: false, publicUrl: null }
 const device = { id: 4, name: 'Alex’s iPhone', model: 'iPhone17,1', createdAt: '2026-11-02T09:20:00.000Z', lastSeenAt: '2026-11-28T17:40:00.000Z', archivedAt: null, current: false }
 const older = { ...device, id: 3, lastSeenAt: '2026-11-01T17:40:00.000Z' }

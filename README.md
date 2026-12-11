@@ -21,20 +21,27 @@ docker build -t pawlaroid .
 docker run -d --name pawlaroid --read-only -v pawlaroid-config:/config -p 7875:7875 pawlaroid
 ```
 
-It listens on port 7875, with its sign-in page at `/auth/login`. `GET /` sends you there until you've signed in, and answers `hello world` after, which is where signing in lands for now. `/auth/logout` signs you out, then takes you back to sign in after 5 seconds. `/devices` is the Devices page: the address a phone pairs with, the account's devices, and Pair a device, which shows its steps and makes a one-time pairing code, shown as a QR code for the iPhone's Camera app to scan, with the address and the code beneath it to type into the app by hand, or says why it couldn't make one, with Try again. A code lasts 3 minutes, and when it runs out the page says so, strikes the code through and offers New code. Once a phone signs in with the code, Pair a device moves on to confirming in the app, and closing it shows the new device at the top of the list. `/dashboard` is the Dashboard, for now just its title, and nothing links to it yet. The container reports healthy once `GET /api/v1/info` answers. To use another port in Docker, change the host side of `-p` and leave `port` in the settings at 7875, which is where the image expects it.
+Then create [the first account](#the-first-account) and sign in at `http://localhost:7875`. To use another port, change only the host side of `-p`, since the image expects `port` in the settings to stay 7875. The container reports healthy once `GET /api/v1/info` answers.
 
-Without Docker, it needs Node 26 or newer. Install its dependencies, then start it, which builds the web UI first:
+Without Docker, it needs Node 26 or newer:
 
 ```sh
 npm ci
-npm start
+npm start   # builds the web UI first
 ```
 
-In T3 Code, `t3.json` has a Run server script that does the same on a Mac, and first prints the address a phone on the same network can reach it at, like `http://192.168.1.20:7875`.
+In T3 Code, the Run server script does the same on a Mac, and prints the address a phone on your network can reach, like `http://192.168.1.20:7875`.
+
+| Page | What it's for |
+| --- | --- |
+| `/auth/login` | Signing in. `/` sends you here until you have |
+| `/auth/logout` | Signing out |
+| `/dashboard` | The Dashboard |
+| `/devices` | Your devices, and pairing a phone with a QR code or a one-time code |
 
 ### The first account
 
-A new Pawlaroid has no accounts. It prints a setup code in its log when it starts, and makes a new one each time until an account exists. Create the first account, which is an admin, with that code:
+A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Use the code to create the first account, an admin:
 
 ```sh
 docker logs pawlaroid   # … setup code 7KQ2-M9XD-PL4R …
@@ -42,9 +49,9 @@ curl -X POST http://localhost:7875/api/v1/setup -H 'Content-Type: application/js
   -d '{"code": "7KQ2-M9XD-PL4R", "username": "alex", "password": "a long passphrase"}'
 ```
 
-A username is 1 to 64 letters, digits, dots, underscores or hyphens, and a password needs at least 12 characters. Setup doesn't sign you in, so sign in at `/auth/login` next. This goes away once the web UI does setup itself.
+Usernames are 1 to 64 letters, digits, dots, underscores or hyphens, and passwords need at least 12 characters. Setup doesn't sign you in, so sign in at `/auth/login` next.
 
-For local development, `node scripts/add-admin.ts`, which is also T3 Code's Add admin account script, adds an admin named `admin` with the password `Password$1` to the database in the config folder, whether or not Pawlaroid is running. It skips the setup code and the password rule, and does nothing if an `admin` account already exists. Don't run it against a Pawlaroid anyone else can reach.
+For local development, `node scripts/add-admin.ts` (T3 Code's Add admin account script) adds an admin named `admin` with the password `Password$1`, skipping the setup code and the password rule. It does nothing if `admin` already exists. Don't run it against a Pawlaroid anyone else can reach.
 
 ## Settings
 
@@ -97,14 +104,12 @@ An image gets `PAWLAROID_VERSION` from the build argument of the same name: `doc
 
 ```sh
 npm ci
-npm test
-npm run typecheck
-npm run lint
+npm test            # Node's test runner, against the server on a free port
+npm run typecheck   # tsc, since Node and esbuild only strip the types
+npm run lint        # ESLint with typescript-eslint's type-checked rules; -- --fix fixes what it can
 ```
 
-The tests use Node's built-in test runner and start the server on a free port. Node and esbuild only strip the types, so `npm run typecheck` checks them with `tsc`. `npm run lint` runs ESLint with typescript-eslint's type-checked rules, and `npm run lint -- --fix` fixes what it can. CI runs all three on every PR and every push to `main`. Components have render tests that run in happy-dom: `test/helpers/jsx.ts` compiles their JSX, each imports `test/helpers/dom.ts` first, and where a test needs them, `fetch` is stubbed and timers and the clock use `mock.timers` from `node:test`. Moving its clock fires every timer that falls due on the way, so a test of the clock jumping ahead, as it can in a hidden tab, stubs `Date.now` with `mock.method` instead. `dom.ts` swaps Node's `fetch`, timers and other globals for happy-dom's, so a test that starts the server doesn't import it.
-
-The web UI is written in Preact, with its source in `web/`. `npm run build` bundles it with esbuild into `dist/web`, which is what Pawlaroid serves, at the same paths: `auth/login.html` at `/auth/login` and `auth/login.js` at `/auth/login.js`. `npm start` and `npm test` build it first, and `npm run dev` rebuilds on save, to run beside `npm start`. Pawlaroid lists `dist/web` when it starts and reads a file each time it's asked for, so an edit shows on reload and a new page needs a restart. A page's files go in the folder of `web/` that matches its path, like `web/auth/login.tsx` for `/auth/login`, or at the top of `web/` for a page like `web/devices.tsx` at `/devices`, and each of those folders is listed in the `build` script. The parts only one page uses go in a folder named after it, like the sign-in form and its `useSignIn` hook in `web/auth/login/`, so they aren't built as pages of their own. The `/auth` pages share their layout in `web/auth/auth.css`. The components pages share go in `web/components/`, and their styles in `web/pawlaroid.css`. `web/api/` holds the API client the pages share, which isn't a page, so it isn't listed in the `build` script. The tests check that every file a page loads is served and how the components behave, but not how anything looks, so look at a change in a browser too, at phone, tablet and laptop widths, in light and dark mode.
+CI runs all three on every PR and every push to `main`. The tests don't check how anything looks, so look at a UI change in a browser too, at phone, tablet and laptop widths, in light and dark mode. [docs/web-ui.md](docs/web-ui.md) covers where a page's files go and how the render tests work.
 
 For a change to the Dockerfile or how the server starts, check that the image builds and goes healthy on a read-only filesystem:
 

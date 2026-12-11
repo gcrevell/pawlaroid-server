@@ -35,3 +35,27 @@ test('without JavaScript the Create account page says it needs it', async () => 
   const html = await (await fetch(`${app.base}/auth/setup`)).text()
   assert.match(html, /<noscript>Setting up Pawlaroid needs JavaScript\. Turn it on, then reload this page\.<\/noscript>/)
 })
+
+for (const method of ['GET', 'HEAD']) {
+  test(`${method} /auth/login sends you to setup while there are no accounts`, async () => {
+    const res = await fetch(`${app.base}/auth/login`, { method, redirect: 'manual' })
+    assert.equal(res.status, 302)
+    assert.equal(res.headers.get('location'), '/auth/setup')
+    assert.equal(await res.text(), '')
+  })
+}
+
+test('HEAD /auth/setup answers while there are no accounts', async () => {
+  const res = await fetch(`${app.base}/auth/setup`, { method: 'HEAD', redirect: 'manual' })
+  assert.equal(res.status, 200)
+})
+
+test('the sign-in page script is still served while there are no accounts', async () => {
+  const res = await fetch(`${app.base}/auth/login.js`, { redirect: 'manual' })
+  assert.equal(res.status, 200)
+})
+
+test('the Create account page script is served while there are no accounts', async () => {
+  const res = await fetch(`${app.base}/auth/setup.js`, { redirect: 'manual' })
+  assert.equal(res.status, 200)
+})

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from 'node:http'
 import type { DatabaseSync } from 'node:sqlite'
+import { hasAccounts } from './accounts/has-accounts.ts'
 import type { ApiRequest } from './api/api-request.ts'
 import type { ApiResponse } from './api/api-response.ts'
 import type { AppContext } from './api/app-context.ts'
@@ -52,6 +53,11 @@ export function createApp(options: AppOptions): (req: IncomingMessage, res: Serv
 async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, context: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const pathname = pathnameOf(req)
   if (req.method === 'GET' && pathname === '/') return sendHome(req, res, context)
+  const redirect = req.method === 'GET' || req.method === 'HEAD' ? accountPageRedirect(pathname, context.db) : undefined
+  if (redirect !== undefined) {
+    res.writeHead(302, { Location: redirect })
+    return void res.end()
+  }
   const webFile = webFiles.get(pathname)
   if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile)
   if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pawlaroid only accepts this from its own pages.')
@@ -84,6 +90,12 @@ function sendHome(req: IncomingMessage, res: ServerResponse, context: AppContext
   if (session !== undefined) return sendText(res, 200, 'hello world\n')
   res.writeHead(302, { Location: '/auth/login', ...(token === undefined ? {} : { 'Set-Cookie': context.cookies.cleared }) })
   res.end()
+}
+
+function accountPageRedirect(pathname: string, db: DatabaseSync): string | undefined {
+  if (pathname === '/auth/login') return hasAccounts(db) ? undefined : '/auth/setup'
+  if (pathname === '/auth/setup') return hasAccounts(db) ? '/auth/login' : undefined
+  return undefined
 }
 
 function withCookie(response: ApiResponse, cookie: string | undefined): ApiResponse {

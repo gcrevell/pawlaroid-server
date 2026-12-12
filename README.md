@@ -32,7 +32,7 @@ npm start   # builds the web UI first
 
 ### The first account
 
-A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Open `/auth/setup` and use the code to create the first account, which is Pawlaroid's owner as well as an admin. Creating it signs you in. Usernames are 1 to 64 letters, digits, dots, underscores or hyphens, and passwords need at least 12 characters.
+A new Pawlaroid has no accounts. Until it has one, it prints a new setup code in its log each time it starts. Open `/auth/setup` and use the code to create the first account, which is Pawlaroid's owner as well as an admin. Creating it signs you in. Until it exists, the sign-in page sends you to Create account, and after that Create account sends you to sign in. Usernames are 1 to 64 letters, digits, dots, underscores or hyphens, and passwords need at least 12 characters.
 
 ![The Create account page in dark mode: the Pawlaroid wordmark and a form with Setup code, Username, Password and Confirm password on a card](docs/create-account.png)
 

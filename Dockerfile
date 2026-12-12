@@ -1,11 +1,11 @@
-FROM node:26.14.0-alpine AS web
+FROM node:26.15.0-alpine AS web
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci
 COPY web/ web/
 RUN npm run build
 
-FROM node:26.14.0-alpine
+FROM node:26.15.0-alpine
 WORKDIR /app
 ENV PAWLAROID_CONFIG_DIR=/config
 COPY package.json ./

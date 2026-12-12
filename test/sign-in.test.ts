@@ -25,15 +25,22 @@ function sessionRows(app: StartedApp): Record<string, unknown>[] {
 test('signing in answers 201 with the user and a session cookie', () => withAccount(async (app) => {
   const res = await signIn(app)
   assert.equal(res.status, 201)
-  const body = await res.json() as { user: { id: number; username: string; isAdmin: boolean; createdAt: string } }
+  const body = await res.json() as { user: { id: number; username: string; isAdmin: boolean; isOwner: boolean; createdAt: string } }
   assert.deepEqual(Object.keys(body), ['user'])
   const { user } = body
-  assert.deepEqual(Object.keys(user), ['id', 'username', 'isAdmin', 'createdAt'])
+  assert.deepEqual(Object.keys(user), ['id', 'username', 'isAdmin', 'isOwner', 'createdAt'])
   assert.equal(user.username, 'alex')
   assert.equal(user.isAdmin, true)
+  assert.equal(user.isOwner, true)
   const cookies = res.headers.getSetCookie()
   assert.equal(cookies.length, 1)
   assert.match(cookies[0], /^pawlaroid_session=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/)
+}))
+
+test('a second account signs in as not the owner', () => withAccount(async (app) => {
+  app.db.prepare(`INSERT INTO users (username, password_hash, is_admin, created_at) SELECT 'sam', password_hash, 0, 0 FROM users WHERE username = 'alex'`).run()
+  const { user } = await (await signIn(app, { username: 'sam' })).json() as { user: { isOwner: boolean } }
+  assert.equal(user.isOwner, false)
 }))
 
 test('the username works in another case', () => withAccount(async (app) => {

@@ -68,6 +68,15 @@ test('a route without auth is locked', () => withApp(async (app, token) => {
   assert.equal((await get(app, '/api/test/locked', `pawlaroid_session=${token}`)).status, 200)
 }))
 
+test('/me says whether the account is the owner', () => withApp(async (app, token) => {
+  const me = async (cookie: string) => ((await (await get(app, '/api/v1/me', cookie)).json()) as { user: { isOwner: boolean } }).user.isOwner
+  assert.equal(await me(`pawlaroid_session=${token}`), true)
+
+  app.db.prepare(`INSERT INTO users (username, is_admin, created_at) VALUES ('sam', 0, 0)`).run()
+  const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'sam'`).get() as { id: number }
+  assert.equal(await me(`pawlaroid_session=${createSession(app.db, id, Date.now())}`), false)
+}))
+
 test('an admin route gets 403 for a non-admin and 200 for an admin', () => withApp(async (app, token) => {
   app.db.prepare(`INSERT INTO users (username, is_admin, created_at) VALUES ('sam', 0, 0)`).run()
   const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'sam'`).get() as { id: number }

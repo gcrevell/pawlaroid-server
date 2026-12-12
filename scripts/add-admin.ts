@@ -10,7 +10,8 @@ const file = databaseFile()
 mkdirSync(dirname(file), { recursive: true })
 const db = openDatabase(file)
 const added = db.prepare(`
-  INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)
+  INSERT INTO users (username, password_hash, is_admin, is_owner, created_at)
+  SELECT ?, ?, 1, NOT EXISTS (SELECT 1 FROM users), ? WHERE true
   ON CONFLICT (username) DO NOTHING
 `).run(username, await hashPassword(password), Date.now()).changes === 1
 db.close()

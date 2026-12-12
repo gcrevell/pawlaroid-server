@@ -1,5 +1,5 @@
+import { Button } from '@satellite-nebula/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Button } from './button.tsx'
 import { Icon } from './icon.tsx'
 
 export interface CopyButtonProps {

@@ -1,4 +1,4 @@
-import { Button } from '../components/button.tsx'
+import { Button } from '@satellite-nebula/preact'
 import { Icon } from '../components/icon.tsx'
 
 export interface NoDevicesProps {

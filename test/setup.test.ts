@@ -4,6 +4,7 @@ import { newSetupCode, setupCodeMatches } from '../server/accounts/setup-code.ts
 import { verifyPassword } from '../server/accounts/passwords.ts'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { serverVersion } from '../server/version.ts'
+import { sessionToken } from './helpers/sign-in.ts'
 import { startApp, testSetupCode, type StartedApp } from './helpers/start-app.ts'
 
 const password = 'a long passphrase'
@@ -29,11 +30,17 @@ function userCount(app: StartedApp): number {
   return (app.db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n
 }
 
+function sessionCount(app: StartedApp): number {
+  return (app.db.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n
+}
+
 async function refuses(app: StartedApp, fields: Record<string, unknown>, status: number, error: string): Promise<void> {
   const res = await setup(app, fields)
   assert.equal(res.status, status)
   assert.deepEqual(await res.json(), { error })
+  assert.deepEqual(res.headers.getSetCookie(), [])
   assert.equal(userCount(app), 0)
+  assert.equal(sessionCount(app), 0)
 }
 
 test('a setup code is twelve characters from the alphabet, in groups of four', () => {
@@ -106,16 +113,27 @@ test('setup creates an admin, stores a hash that verifies, and info stops asking
   assert.deepEqual(await info.json(), { version: serverVersion(), setupNeeded: false, publicUrl: null })
 }))
 
-test('a second setup gets 409', () => withApp(async (app) => {
+test('setup signs the new account in with the session cookie', () => withApp(async (app) => {
+  const res = await setup(app, {})
+  assert.equal(res.status, 201)
+  const me = await fetch(`${app.base}/api/v1/me`, { headers: { Cookie: `pawlaroid_session=${sessionToken(res)}` } })
+  assert.equal(me.status, 200)
+  assert.equal(((await me.json()) as { user: { username: string } }).user.username, 'alex')
+}))
+
+test('a second setup gets 409 and no cookie', () => withApp(async (app) => {
   assert.equal((await setup(app, {})).status, 201)
   const res = await setup(app, { username: 'sam' })
   assert.equal(res.status, 409)
+  assert.deepEqual(res.headers.getSetCookie(), [])
   assert.deepEqual(await res.json(), { error: 'Pawlaroid already has an account. Sign in instead.' })
   assert.equal(userCount(app), 1)
 }))
 
-test('two setups at once create one account', () => withApp(async (app) => {
+test('two setups at once create one account and sign only it in', () => withApp(async (app) => {
   const responses = await Promise.all([setup(app, { username: 'alex' }), setup(app, { username: 'sam' })])
   assert.deepEqual(responses.map((res) => res.status).sort(), [201, 409])
+  assert.deepEqual(responses.map((res) => res.headers.getSetCookie().length).sort(), [0, 1])
   assert.equal(userCount(app), 1)
+  assert.equal(sessionCount(app), 1)
 }))

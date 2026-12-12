@@ -1,3 +1,4 @@
+import { tokenHash } from '../../server/sessions/sessions.ts'
 import { testSetupCode, type StartedApp } from './start-app.ts'
 
 export const password = 'a long passphrase'
@@ -5,6 +6,7 @@ export const password = 'a long passphrase'
 export async function createAccount(app: StartedApp, username = 'alex'): Promise<void> {
   const res = await post(app, '/api/v1/setup', { code: testSetupCode, username, password })
   if (res.status !== 201) throw new Error(`Setup answered ${res.status}.`)
+  app.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(tokenHash(sessionToken(res)))
 }
 
 export function signIn(app: StartedApp, fields: Record<string, unknown> = {}, headers: Record<string, string> = {}): Promise<Response> {

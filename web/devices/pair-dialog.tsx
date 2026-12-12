@@ -1,6 +1,6 @@
+import { Button } from '@satellite-nebula/preact'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
-import { Button } from '../components/button.tsx'
 import { Icon } from '../components/icon.tsx'
 import { Sheet } from '../components/sheet.tsx'
 import { AppStoreBadge } from './app-store-badge.tsx'

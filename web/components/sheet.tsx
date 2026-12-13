@@ -1,6 +1,6 @@
+import { Button } from '@satellite-nebula/preact'
 import type { ComponentChildren } from 'preact'
 import { useId, useLayoutEffect, useRef } from 'preact/hooks'
-import { Button } from './button.tsx'
 import { Icon } from './icon.tsx'
 
 export interface SheetProps {

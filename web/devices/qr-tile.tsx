@@ -1,6 +1,6 @@
+import { Button } from '@satellite-nebula/preact'
 import type { Ref } from 'preact'
 import { useRef } from 'preact/hooks'
-import { Button } from '../components/button.tsx'
 import { Icon } from '../components/icon.tsx'
 import { Spinner } from '../components/spinner.tsx'
 import { pairLink } from './pair-link.ts'

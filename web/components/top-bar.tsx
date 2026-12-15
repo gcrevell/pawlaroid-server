@@ -1,14 +1,14 @@
 import { Button, Wordmark } from '@satellite-nebula/preact'
+import { LogOut, Menu, Settings, X } from 'lucide-preact'
 import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact'
 import { useEffect, useId, useRef, useState } from 'preact/hooks'
-import { Icon } from './icon.tsx'
 import { Paw } from './paw.tsx'
 
 function AccountLinks({ block = false }) {
   return (
     <>
-      <Button variant="tertiary" color="neutral" icon={Icon.Settings} block={block} href="/">Settings</Button>
-      <Button variant="tertiary" icon={Icon.SignOut} block={block} href="/auth/logout">Sign out</Button>
+      <Button variant="tertiary" color="neutral" icon={Settings} block={block} href="/">Settings</Button>
+      <Button variant="tertiary" icon={LogOut} block={block} href="/auth/logout">Sign out</Button>
     </>
   )
 }
@@ -49,7 +49,7 @@ export function TopBar() {
         <AccountLinks />
       </nav>
       <div class="top-bar-menu" onKeyDown={closeOnEscape} onFocusOut={closeOnFocusOutside} ref={menu}>
-        <Button variant="tertiary" color="neutral" icon={open ? Icon.Close : Icon.Menu} aria-label="Menu" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} />
+        <Button variant="tertiary" color="neutral" icon={open ? X : Menu} aria-label="Menu" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} />
         {open && (
           <nav class="top-bar-panel" id={panelId} aria-label="Account">
             <AccountLinks block />

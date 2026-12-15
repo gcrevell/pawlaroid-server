@@ -14,26 +14,6 @@ body {
   line-height: 1.5;
 }
 
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--wordmark-gap, 10px);
-  font-weight: 700;
-  font-size: var(--wordmark-font-size, 18px);
-  letter-spacing: 0.01em;
-  color: var(--text-primary);
-}
-.wordmark-tile {
-  --tint: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-  display: grid;
-  width: var(--wordmark-tile-size, 32px);
-  height: var(--wordmark-tile-size, 32px);
-  border-radius: var(--wordmark-tile-radius, 9px);
-  background: linear-gradient(light-dark(var(--tint), #24192F), light-dark(var(--tint), #1C1127));
-  color: var(--accent-primary);
-}
-.wordmark-tile svg { width: 100%; height: 100%; }
-
 .stack { display: flex; flex-direction: column; gap: var(--stack-gap, 18px); }
 
 .field-label {

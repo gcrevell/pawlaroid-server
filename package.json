@@ -18,7 +18,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@satellite-nebula/preact": "2026.12.5",
+    "@satellite-nebula/preact": "2026.12.10",
     "lucide-preact": "1.92.0",
     "preact": "11.3.0",
     "qrcode-generator": "2.0.4"

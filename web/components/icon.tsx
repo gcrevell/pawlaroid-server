@@ -2,7 +2,6 @@ import { AlertWarning } from './icons/alert-warning.tsx'
 import { Auto } from './icons/auto.tsx'
 import { Check } from './icons/check.tsx'
 import { Close } from './icons/close.tsx'
-import { Copy } from './icons/copy.tsx'
 import { Devices } from './icons/devices.tsx'
 import { Menu } from './icons/menu.tsx'
 import { Moon } from './icons/moon.tsx'
@@ -18,4 +17,4 @@ import { TimeLeft } from './icons/time-left.tsx'
 
 export type { IconProps } from './icons/svg.tsx'
 
-export const Icon = { AlertWarning, Auto, Check, Close, Copy, Devices, Menu, Moon, Phone, Plus, QrCode, Refresh, Settings, SignOut, Sun, Tablet, TimeLeft }
+export const Icon = { AlertWarning, Auto, Check, Close, Devices, Menu, Moon, Phone, Plus, QrCode, Refresh, Settings, SignOut, Sun, Tablet, TimeLeft }

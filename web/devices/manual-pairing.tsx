@@ -1,5 +1,5 @@
+import { CopyButton } from '@satellite-nebula/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { CopyButton } from '../components/copy-button.tsx'
 import { CodeBoxes } from './code-boxes.tsx'
 
 export interface ManualPairingProps {

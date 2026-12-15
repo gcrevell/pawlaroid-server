@@ -35,7 +35,7 @@ test('an address from publicUrl has no note', () => {
 
 test('a page address on localhost is a warning in place of the panel, telling the user to open the Pi’s address or set publicUrl', () => {
   const alert = warning({ origin: 'http://localhost:7875', from: 'page', problem: 'localhost' })
-  assert.equal(alert?.className, 'alert alert--warning')
+  assert.equal(alert?.classList.contains('alert--warning'), true)
   assert.equal(alert?.querySelector('.alert-title')?.textContent, 'Phones can’t reach localhost')
   assert.equal(alert?.querySelector('.alert-title + *')?.textContent, 'You opened Pawlaroid at http://localhost:7875, and to a phone, localhost is the phone itself. Open Pawlaroid at the Pi’s address instead, like http://192.168.1.20:7875, or set publicUrl in settings.json.')
   assert.deepEqual(codes(alert), ['http://localhost:7875', 'http://192.168.1.20:7875', 'publicUrl', 'settings.json'])

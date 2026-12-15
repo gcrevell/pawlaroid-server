@@ -1,6 +1,5 @@
-import { Pill } from '@satellite-nebula/preact'
+import { Alert, Pill } from '@satellite-nebula/preact'
 import type { VNode } from 'preact'
-import { Alert } from '../components/alert.tsx'
 import { Icon } from '../components/icon.tsx'
 import type { PairingAddress } from './address.ts'
 

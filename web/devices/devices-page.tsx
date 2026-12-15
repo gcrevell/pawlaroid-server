@@ -1,6 +1,6 @@
 import { Alert, Button, Pill, Spinner } from '@satellite-nebula/preact'
+import { Plus } from 'lucide-preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Icon } from '../components/icon.tsx'
 import { DeviceList } from './device-list.tsx'
 import { NoDevices } from './no-devices.tsx'
 import { PairDialog } from './pair-dialog.tsx'
@@ -38,7 +38,7 @@ export function DevicesPage() {
           <Pill tone="accent">{state.devices.length}<span class="visually-hidden"> {state.devices.length === 1 ? 'device' : 'devices'}</span></Pill>
         )}
         {state.status === 'ready' && !noDevices && (
-          <Button ref={pairButton} variant="primary" icon={Icon.Plus} disabled={state.address.problem !== null} onClick={() => setPairing(true)}>Pair a device</Button>
+          <Button ref={pairButton} variant="primary" icon={Plus} disabled={state.address.problem !== null} onClick={() => setPairing(true)}>Pair a device</Button>
         )}
       </div>
       <div class="devices-status" aria-live="polite">

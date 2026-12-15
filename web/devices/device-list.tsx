@@ -1,5 +1,5 @@
 import { Pill } from '@satellite-nebula/preact'
-import { Icon } from '../components/icon.tsx'
+import { Smartphone, Tablet } from 'lucide-preact'
 import type { Device } from '../api/types.ts'
 import { deviceKind } from './device-kind.ts'
 import { addedDate, lastSeen } from './format-dates.ts'
@@ -23,7 +23,7 @@ export function DeviceList({ devices, now }: DeviceListProps) {
       </thead>
       <tbody role="rowgroup">
         {devices.map((device) => {
-          const Glyph = deviceKind(device.model) === 'tablet' ? Icon.Tablet : Icon.Phone
+          const Glyph = deviceKind(device.model) === 'tablet' ? Tablet : Smartphone
           return (
             <tr key={device.id} role="row" class={device.archivedAt === null ? undefined : 'device-list-archived'}>
               <th scope="row" role="rowheader">

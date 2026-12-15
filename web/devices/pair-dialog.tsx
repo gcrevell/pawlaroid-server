@@ -1,7 +1,7 @@
 import { Button, Sheet } from '@satellite-nebula/preact'
+import { Check, QrCode } from 'lucide-preact'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
-import { Icon } from '../components/icon.tsx'
 import { AppStoreBadge } from './app-store-badge.tsx'
 import { ManualPairing } from './manual-pairing.tsx'
 import { QrTile } from './qr-tile.tsx'
@@ -52,7 +52,7 @@ export function PairDialog({ open, address, username, onClose }: PairDialogProps
           <AppStoreBadge />
         </Step>
         <Step state={signedIn ? 'done' : 'current'} mark="2" title="Scan a pairing code">
-          {state.step === 'start' && <Button variant="primary" icon={Icon.QrCode} onClick={makeCode}>Show QR code</Button>}
+          {state.step === 'start' && <Button variant="primary" icon={QrCode} onClick={makeCode}>Show QR code</Button>}
           <QrTile state={state} address={address} secondsLeft={secondsLeft} tileRef={tile} onTryAgain={makeCode} onNewCode={makeCode} />
           {showsCode && (
             <>
@@ -78,7 +78,7 @@ interface StepProps {
 function Step({ state, mark, title, note, children }: StepProps) {
   return (
     <li class={`step step--${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-      <span class="step-mark" aria-hidden="true">{state === 'done' ? <Icon.Check /> : mark}</span>
+      <span class="step-mark" aria-hidden="true">{state === 'done' ? <Check /> : mark}</span>
       <div class="step-body">
         <p class="step-title">{title}</p>
         {note !== undefined && <p class="step-note">{note}</p>}

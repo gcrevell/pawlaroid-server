@@ -1,6 +1,6 @@
 import { Alert, Pill } from '@satellite-nebula/preact'
+import { Check } from 'lucide-preact'
 import type { VNode } from 'preact'
-import { Icon } from '../components/icon.tsx'
 import type { PairingAddress } from './address.ts'
 
 export interface PairingAddressPanelProps {
@@ -53,7 +53,7 @@ export function PairingAddressPanel({ address: { origin, from, problem } }: Pair
     <section class="pairing-address" aria-labelledby="pairing-address-label">
       <h2 class="pairing-address-label" id="pairing-address-label">Pairing address</h2>
       <code class="pairing-address-value">{origin}</code>
-      <Pill tone="success" icon={Icon.Check}>The app accepts it</Pill>
+      <Pill tone="success" icon={Check}>The app accepts it</Pill>
       {from === 'page' && <p class="pairing-address-note">From this page’s address. A phone needs to be on the same network to reach it.</p>}
     </section>
   )

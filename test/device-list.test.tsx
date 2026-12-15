@@ -2,7 +2,7 @@ import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { render, screen, within } from '@testing-library/preact'
-import { Icon } from '../web/components/icon.tsx'
+import { Smartphone, Tablet } from 'lucide-preact'
 import { DeviceList } from '../web/devices/device-list.tsx'
 import type { Device } from '../web/api/types.ts'
 
@@ -10,7 +10,7 @@ const now = new Date('2026-11-28T17:44:00.000Z')
 const iphone: Device = { id: 4, name: 'Alex’s iPhone', model: 'iPhone17,1', createdAt: '2026-11-02T09:20:00.000Z', lastSeenAt: '2026-11-28T17:40:00.000Z', archivedAt: null, current: false }
 const ipad: Device = { ...iphone, id: 3, name: 'Alex’s iPad', model: 'iPad16,1', archivedAt: '2026-11-20T10:00:00.000Z' }
 
-const drawing = (Glyph: typeof Icon.Phone) => render(<Glyph class="device-icon" />).container.innerHTML
+const drawing = (Glyph: typeof Smartphone) => render(<Glyph class="device-icon" />).container.innerHTML
 const row = (name: string) => screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tr') as HTMLElement
 
 test('the list is a table whose caption is "Your devices", under visually hidden words', () => {
@@ -57,8 +57,8 @@ test('last seen counts from now', () => {
 test('a phone gets the phone icon and an iPad gets the tablet icon, both hidden from screen readers', () => {
   render(<DeviceList devices={[iphone, ipad]} now={now} />)
   const icon = (name: string) => row(name).querySelector('th svg')
-  assert.equal(icon('Alex’s iPhone')?.outerHTML, drawing(Icon.Phone))
-  assert.equal(icon('Alex’s iPad')?.outerHTML, drawing(Icon.Tablet))
+  assert.equal(icon('Alex’s iPhone')?.outerHTML, drawing(Smartphone))
+  assert.equal(icon('Alex’s iPad')?.outerHTML, drawing(Tablet))
   assert.equal(icon('Alex’s iPad')?.getAttribute('aria-hidden'), 'true')
 })
 

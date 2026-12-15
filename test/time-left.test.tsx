@@ -2,7 +2,7 @@ import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { render } from '@testing-library/preact'
-import { Icon } from '../web/components/icon.tsx'
+import { Timer } from 'lucide-preact'
 import { TimeLeft } from '../web/devices/time-left.tsx'
 
 for (const [secondsLeft, text] of [[167, '2:47 left'], [180, '3:00 left'], [60, '1:00 left'], [59, '0:59 left'], [5, '0:05 left'], [0, '0:00 left']] as const) {
@@ -48,7 +48,7 @@ for (const [name, secondsLeft, expired] of [['live', 167, false], ['warning', 12
     const pill = container.querySelector('.pill')
     const icon = pill?.querySelector('svg')
     assert.ok(pill?.firstChild === icon)
-    assert.equal(icon?.outerHTML, render(<Icon.TimeLeft class="pill-icon" />).container.innerHTML)
+    assert.equal(icon?.outerHTML, render(<Timer class="pill-icon" />).container.innerHTML)
     assert.equal(icon?.getAttribute('aria-hidden'), 'true')
   })
 }

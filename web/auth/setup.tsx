@@ -1,14 +1,13 @@
-import { Wordmark } from '@satellite-nebula/preact'
+import { ThemePicker, Wordmark } from '@satellite-nebula/preact'
 import { render } from 'preact'
 import { Paw } from '../components/paw.tsx'
-import { ThemePicker } from '../components/theme-picker.tsx'
 import { SetupForm } from './setup/setup-form.tsx'
 
 function SetupPage() {
   return (
     <>
       <div class="corner">
-        <ThemePicker />
+        <ThemePicker storageKey="pawlaroid-theme" />
       </div>
       <main class="auth-card">
         <div class="auth-head">

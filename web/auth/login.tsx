@@ -1,14 +1,13 @@
-import { Wordmark } from '@satellite-nebula/preact'
+import { ThemePicker, Wordmark } from '@satellite-nebula/preact'
 import { render } from 'preact'
 import { Paw } from '../components/paw.tsx'
-import { ThemePicker } from '../components/theme-picker.tsx'
 import { SignInForm } from './login/sign-in-form.tsx'
 
 function SignInPage() {
   return (
     <>
       <div class="corner">
-        <ThemePicker />
+        <ThemePicker storageKey="pawlaroid-theme" />
       </div>
       <main class="auth-card">
         <div class="auth-head">

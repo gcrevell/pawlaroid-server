@@ -1,5 +1,5 @@
+import { Pill } from '@satellite-nebula/preact'
 import { Icon } from '../components/icon.tsx'
-import { Pill } from '../components/pill.tsx'
 
 export interface TimeLeftProps {
   secondsLeft: number | null

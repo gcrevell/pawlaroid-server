@@ -16,7 +16,7 @@ for (const [secondsLeft, text] of [[167, '2:47 left'], [180, '3:00 left'], [60, 
 for (const [secondsLeft, tone] of [[180, 'accent'], [31, 'accent'], [30, 'warning'], [5, 'warning'], [0, 'warning']] as const) {
   test(`TimeLeft with ${secondsLeft} seconds left is in the ${tone} tone`, () => {
     const { container } = render(<TimeLeft secondsLeft={secondsLeft} expired={false} />)
-    assert.equal(container.querySelector('.pill')?.className, `pill pill--${tone}`)
+    assert.ok(container.querySelector('.pill')?.classList.contains(`pill--${tone}`))
   })
 }
 
@@ -24,7 +24,7 @@ for (const secondsLeft of [100, 0, null]) {
   test(`TimeLeft that has expired, with ${secondsLeft} seconds left, says Expired in a warning pill`, () => {
     const { container } = render(<TimeLeft secondsLeft={secondsLeft} expired />)
     const pill = container.querySelector('.pill')
-    assert.equal(pill?.className, 'pill pill--warning')
+    assert.ok(pill?.classList.contains('pill--warning'))
     assert.equal(pill?.textContent, 'Expired')
     assert.equal(container.textContent?.includes('left'), false)
   })

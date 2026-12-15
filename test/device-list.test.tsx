@@ -64,7 +64,7 @@ test('a phone gets the phone icon and an iPad gets the tablet icon, both hidden 
 
 test('an archived device is marked with an Archived pill and a class that grays it, and an active one is not', () => {
   render(<DeviceList devices={[iphone, ipad]} now={now} />)
-  assert.equal(within(row('Alex’s iPad')).getByText('Archived').className, 'pill pill--neutral')
+  assert.ok(within(row('Alex’s iPad')).getByText('Archived').classList.contains('pill--neutral'))
   assert.ok(row('Alex’s iPad').classList.contains('device-list-archived'))
   assert.ok(within(row('Alex’s iPhone')).queryByText('Archived') === null)
   assert.ok(!row('Alex’s iPhone').classList.contains('device-list-archived'))

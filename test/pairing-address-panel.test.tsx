@@ -17,7 +17,7 @@ test('the panel shows the origin in monospace, with a success pill saying the ap
   const panel = screen.getByRole('region', { name: 'Pairing address' })
   assert.ok(panel.contains(screen.getByRole('heading', { level: 2, name: 'Pairing address' })))
   assert.equal(panel.querySelector('code')?.textContent, 'http://192.168.1.20:7875')
-  assert.equal(panel.querySelector('.pill')?.className, 'pill pill--success')
+  assert.ok(panel.querySelector('.pill')?.classList.contains('pill--success'))
   assert.equal(panel.querySelector('.pill')?.textContent, 'The app accepts it')
   assert.ok(document.querySelector('.alert') === null)
 })

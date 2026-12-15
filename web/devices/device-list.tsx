@@ -1,5 +1,5 @@
+import { Pill } from '@satellite-nebula/preact'
 import { Icon } from '../components/icon.tsx'
-import { Pill } from '../components/pill.tsx'
 import type { Device } from '../api/types.ts'
 import { deviceKind } from './device-kind.ts'
 import { addedDate, lastSeen } from './format-dates.ts'

@@ -1,7 +1,7 @@
-import { Alert, Button } from '@satellite-nebula/preact'
+import { Alert, Button, Wordmark } from '@satellite-nebula/preact'
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Wordmark } from '../components/wordmark.tsx'
+import { Paw } from '../components/paw.tsx'
 import { useSignOut } from './logout/use-sign-out.ts'
 
 const redirectSeconds = 5
@@ -27,7 +27,7 @@ function SignOutPage() {
   return (
     <main class="auth-card">
       <div class="auth-head">
-        <Wordmark />
+        <Wordmark name="Pawlaroid" glyph={Paw} />
         <h1>{signedOut ? 'Signed out' : 'Sign out'}</h1>
       </div>
       <div class="stack">

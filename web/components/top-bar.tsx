@@ -1,8 +1,8 @@
-import { Button } from '@satellite-nebula/preact'
+import { Button, Wordmark } from '@satellite-nebula/preact'
 import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact'
 import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { Icon } from './icon.tsx'
-import { Wordmark } from './wordmark.tsx'
+import { Paw } from './paw.tsx'
 
 function AccountLinks({ block = false }) {
   return (
@@ -43,7 +43,7 @@ export function TopBar() {
   return (
     <header class="top-bar">
       <a class="top-bar-home" href="/dashboard">
-        <Wordmark />
+        <Wordmark name="Pawlaroid" glyph={Paw} />
       </a>
       <nav class="top-bar-actions" aria-label="Account">
         <AccountLinks />

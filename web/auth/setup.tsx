@@ -1,6 +1,7 @@
+import { Wordmark } from '@satellite-nebula/preact'
 import { render } from 'preact'
+import { Paw } from '../components/paw.tsx'
 import { ThemePicker } from '../components/theme-picker.tsx'
-import { Wordmark } from '../components/wordmark.tsx'
 import { SetupForm } from './setup/setup-form.tsx'
 
 function SetupPage() {
@@ -11,7 +12,7 @@ function SetupPage() {
       </div>
       <main class="auth-card">
         <div class="auth-head">
-          <Wordmark />
+          <Wordmark name="Pawlaroid" glyph={Paw} />
           <h1>Create your account</h1>
         </div>
         <div class="stack">

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, mock, test } from 'node:test'
 import type { Window as HappyWindow } from 'happy-dom'
 import { act, fireEvent, render, screen } from '@testing-library/preact'
-import { Icon } from '../web/components/icon.tsx'
+import { Plus } from 'lucide-preact'
 import { DevicesPage } from '../web/devices/devices-page.tsx'
 import { useDevicesPage } from '../web/devices/use-devices-page.ts'
 
@@ -446,7 +446,7 @@ test('Pair a device is a primary button with a plus before its text, at the end 
   assert.ok(document.querySelector('.devices-heading')?.lastElementChild === button)
   assert.ok(button.classList.contains('button--primary'))
   assert.equal(button.firstElementChild?.tagName, 'svg')
-  const plus = render(<Icon.Plus />).container.querySelector('svg')
+  const plus = render(<Plus />).container.querySelector('svg')
   assert.equal(button.firstElementChild?.innerHTML, plus?.innerHTML)
   assert.equal(button.textContent, 'Pair a device')
   assert.equal(button.disabled, false)

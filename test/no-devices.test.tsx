@@ -2,7 +2,7 @@ import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
 import { mock, test } from 'node:test'
 import { fireEvent, render, screen } from '@testing-library/preact'
-import { Icon } from '../web/components/icon.tsx'
+import { Plus, TabletSmartphone } from 'lucide-preact'
 import { NoDevices } from '../web/devices/no-devices.tsx'
 
 const draw = (props: Partial<Parameters<typeof NoDevices>[0]> = {}) =>
@@ -12,7 +12,7 @@ test('the prompt has an icon tile hidden from screen readers, with the phone-and
   const { container } = draw()
   const tile = container.querySelector('.no-devices-tile')
   assert.equal(tile?.getAttribute('aria-hidden'), 'true')
-  assert.equal(tile?.innerHTML, render(<Icon.Devices />).container.innerHTML)
+  assert.equal(tile?.innerHTML, render(<TabletSmartphone />).container.innerHTML)
 })
 
 test('"No devices yet" is an h2 that names the prompt', () => {
@@ -36,7 +36,7 @@ test('Pair a device is a primary button with a plus before its text, and pressin
   draw({ onPair })
   const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Pair a device' })
   assert.ok(button.classList.contains('button--primary'))
-  assert.equal(button.firstElementChild?.innerHTML, render(<Icon.Plus />).container.querySelector('svg')?.innerHTML)
+  assert.equal(button.firstElementChild?.innerHTML, render(<Plus />).container.querySelector('svg')?.innerHTML)
   assert.equal(button.disabled, false)
   fireEvent.click(button)
   assert.equal(onPair.mock.callCount(), 1)

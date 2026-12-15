@@ -1,7 +1,7 @@
 import { Button, Spinner } from '@satellite-nebula/preact'
+import { Check, RotateCw, TriangleAlert } from 'lucide-preact'
 import type { Ref } from 'preact'
 import { useRef } from 'preact/hooks'
-import { Icon } from '../components/icon.tsx'
 import { pairLink } from './pair-link.ts'
 import type { PairingState } from './pairing-state.ts'
 import { QrCode } from './qr-code.tsx'
@@ -54,10 +54,10 @@ export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNew
           {state.step === 'making' && <div class="qr-making" aria-hidden="true"><Spinner label="Making a code…" size="large" /></div>}
           {state.step === 'failed' && (
             <div class="qr-status">
-              <Icon.AlertWarning class="qr-status-icon" />
+              <TriangleAlert class="qr-status-icon" />
               <p class="qr-status-title" aria-hidden="true">{failedTitle}</p>
               <p aria-hidden="true">{state.error}</p>
-              <Button variant="primary" icon={Icon.Refresh} onClick={onTryAgain}>Try again</Button>
+              <Button variant="primary" icon={RotateCw} onClick={onTryAgain}>Try again</Button>
             </div>
           )}
           {state.step === 'expired' && (
@@ -65,11 +65,11 @@ export function QrTile({ state, address, secondsLeft, tileRef, onTryAgain, onNew
               <QrCode text={pairLink(address, state.code.code)} crumbled />
               <div class="qr-status">
                 <p>Codes last 3 minutes.</p>
-                <Button variant="primary" icon={Icon.Refresh} onClick={onNewCode}>New code</Button>
+                <Button variant="primary" icon={RotateCw} onClick={onNewCode}>New code</Button>
               </div>
             </>
           )}
-          {signedIn && <Icon.Check class="qr-tick" />}
+          {signedIn && <Check class="qr-tick" />}
         </div>
       )}
     </>

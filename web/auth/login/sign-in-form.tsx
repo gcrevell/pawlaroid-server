@@ -1,7 +1,6 @@
-import { Button } from '@satellite-nebula/preact'
+import { Alert, Button } from '@satellite-nebula/preact'
 import type { TargetedSubmitEvent } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { Alert } from '../../components/alert.tsx'
 import { TextField } from '../../components/text-field.tsx'
 import { useSignIn } from './use-sign-in.ts'
 

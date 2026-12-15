@@ -1,7 +1,6 @@
-import { Button } from '@satellite-nebula/preact'
+import { Alert, Button } from '@satellite-nebula/preact'
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Alert } from '../components/alert.tsx'
 import { Wordmark } from '../components/wordmark.tsx'
 import { useSignOut } from './logout/use-sign-out.ts'
 

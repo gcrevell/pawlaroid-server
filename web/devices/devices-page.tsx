@@ -1,6 +1,5 @@
-import { Button, Pill, Spinner } from '@satellite-nebula/preact'
+import { Alert, Button, Pill, Spinner } from '@satellite-nebula/preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Alert } from '../components/alert.tsx'
 import { Icon } from '../components/icon.tsx'
 import { DeviceList } from './device-list.tsx'
 import { NoDevices } from './no-devices.tsx'

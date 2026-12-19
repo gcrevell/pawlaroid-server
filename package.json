@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@satellite-nebula/preact": "2026.12.10",
-    "lucide-preact": "1.92.0",
+    "lucide-preact": "1.94.0",
     "preact": "11.3.0",
     "qrcode-generator": "2.0.4"
   },

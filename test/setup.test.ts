@@ -79,6 +79,11 @@ test('a username that breaks the rules gets 400', () => withApp(async (app) => {
   assert.equal((await setup(app, { username: 'a'.repeat(64) })).status, 201)
 }))
 
+test('a username of . or .. gets 400, but other names of dots are fine', () => withApp(async (app) => {
+  for (const username of ['.', '..']) await refuses(app, { username }, 400, "A username can't be . or .. on its own.")
+  assert.equal((await setup(app, { username: '...' })).status, 201)
+}))
+
 test('a password under 12 characters gets 400, and 12 emoji are enough', () => withApp(async (app) => {
   await refuses(app, { password: '12345678901' }, 400, 'A password needs at least 12 characters.')
   await refuses(app, { password: '😀'.repeat(11) }, 400, 'A password needs at least 12 characters.')

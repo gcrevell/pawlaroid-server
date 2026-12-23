@@ -73,10 +73,15 @@ test('closes a request that stops sending', async () => {
     const read = once(reads, 'read')
     socket.write('4\r\nabcd\r\n')
     await read
-    const text = await Promise.race([
-      reply,
-      sleep(5000).then(() => { throw new Error('The connection was still open 5 seconds after it went quiet.') }),
-    ])
-    assert.doesNotMatch(text, /200 OK/)
+    const deadline = new AbortController()
+    try {
+      const text = await Promise.race([
+        reply,
+        sleep(5000, undefined, { signal: deadline.signal }).then(() => { throw new Error('The connection was still open 5 seconds after it went quiet.') }, () => reply),
+      ])
+      assert.doesNotMatch(text, /200 OK/)
+    } finally {
+      deadline.abort()
+    }
   })
 })

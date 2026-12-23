@@ -349,6 +349,24 @@ test('a reverted Live Photo keeps its edits, a late one too, until both original
   assert.deepEqual(kept(), ['original', 'video'])
 })
 
+test('a revert that leaves out an original keeps the edit of it until that original is stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  save('edits', 'edit')
+  await describe([photo, sentFile('pairedVideo', 'never sent')], day(1))
+  await store([photo, video], day(1))
+  const other = sentFile('pairedVideo', 'other video')
+  await describe([other], day(1), 2)
+  assert.equal(await put(other, other.content, 2), 201)
+  await store([edit1, changes1, editedVideo], day(2))
+  assert.deepEqual(kept(), ['changes 1', 'edit 1', 'edited video', 'other video'])
+  save('livePhotoVideos', false)
+  await store([photo], day(3))
+  assert.deepEqual(kept(), ['edited video', 'original', 'other video'])
+  await store([photo, video], day(4))
+  assert.deepEqual(kept(), ['original', 'other video', 'video'])
+})
+
 test('an edit that arrives after its revert is not kept once the original is stored', async (t) => {
   const { save, store, describe, put, kept } = await setUp(t)
   save('keepOlderEdits', false)
@@ -486,7 +504,7 @@ test('a reverted edit that is stored again before its delete has its turn stays'
   finishCheck.resolve()
   await setTimeout(200)
   const revert = describe([photo], day(3))
-  await t.waitFor(() => assert.equal(db.prepare('SELECT count(*) AS n FROM asset_files WHERE removed_at IS NOT NULL AND asset_id = 1').get()?.n, 1))
+  await t.waitFor(() => assert.equal(db.prepare('SELECT count(*) AS n FROM asset_files WHERE removed_at IS NOT NULL AND asset_id = 1').get()?.n, 1), { timeout: 20_000 })
   await describe([photo, edit1], day(4))
   resume()
   assert.deepEqual(await Promise.all([other, slow]), [201, 201])

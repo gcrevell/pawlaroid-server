@@ -6,6 +6,8 @@ import { v1Routes } from './api/v1/routes.ts'
 import { createApp } from './app.ts'
 import { DatabaseError } from './db/database-error.ts'
 import { databaseFile, openDatabase } from './db/open-database.ts'
+import { openPhotosDir, photosDir } from './photos/photos-dir.ts'
+import { PhotosDirError } from './photos/photos-dir-error.ts'
 import { deleteExpiredSessions } from './sessions/sessions.ts'
 import { loadSettings, settingsFile } from './settings/load-settings.ts'
 import { SettingsError } from './settings/settings-error.ts'
@@ -34,11 +36,22 @@ function open(file: string): ReturnType<typeof openDatabase> {
   }
 }
 
+function openPhotos(dir: string): void {
+  try {
+    openPhotosDir(dir)
+  } catch (err) {
+    if (err instanceof PhotosDirError) fail(err.message)
+    throw err
+  }
+}
+
 if (!existsSync(webDir)) fail("Pawlaroid's web UI isn't built. Run npm run build, then start it again.")
 
 const file = settingsFile()
 const { settings, created } = load(file)
 if (created) process.stdout.write(`Wrote the default settings to ${file}.\n`)
+
+openPhotos(photosDir())
 
 const dbFile = databaseFile()
 const db = open(dbFile)

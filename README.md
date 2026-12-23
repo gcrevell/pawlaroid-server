@@ -74,7 +74,7 @@ To back it up, copy the config folder while Pawlaroid is stopped. While it runs,
 
 Pawlaroid won't start on a `pawlaroid.db` from a newer version than it knows, for example after going back to an older image. Run the newer image again.
 
-Photos will go in the photos folder, once uploads are built. Pawlaroid keeps unfinished uploads in `.incoming/` there and empties it each time it starts, so don't put anything of your own in it.
+Photos go in the photos folder. Pawlaroid keeps unfinished uploads in `.incoming/` there and empties it each time it starts, so don't put anything of your own in it.
 
 ## API
 
@@ -105,7 +105,7 @@ To change the database, add a new file to `server/db/migrations/`, numbered afte
 
 ## Roadmap
 
-Uploads, jobs, database backups, encryption and offsite backups are planned. The upload settings already exist, but only the largest file is enforced until uploads are built. [docs/roadmap.md](docs/roadmap.md) describes each one.
+Jobs, database backups, encryption and offsite backups are planned. The server already stores uploads, but the per-account upload settings aren't used yet. [docs/roadmap.md](docs/roadmap.md) describes each one.
 
 ## License
 

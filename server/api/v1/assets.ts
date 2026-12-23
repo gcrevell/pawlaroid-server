@@ -1,4 +1,5 @@
 import { declareAsset } from '../../photos/declare-asset.ts'
+import { storeFile } from '../../photos/store-file.ts'
 import { settingDefinitions } from '../../settings/setting-definitions.ts'
 import { serverSetting } from '../../settings/stored-settings.ts'
 import { signedInDevice, type ApiRequest } from '../api-request.ts'
@@ -20,4 +21,11 @@ export async function describeAsset(request: ApiRequest, { db, now }: AppContext
     status: isNew ? 201 : 200,
     body: { asset: { id }, missing: missing.map(({ type, sha256 }) => ({ type, sha256 })) },
   }
+}
+
+export async function uploadFile(request: ApiRequest, context: AppContext): Promise<ApiResponse> {
+  const { user } = signedInDevice(request)
+  const { id, sha256 } = request.params
+  const { isNew } = await storeFile(request.req, { userId: user.id, assetId: Number(id), sha256: sha256.toLowerCase() }, context)
+  return isNew ? { status: 201 } : { status: 200, headers: { Connection: 'close' } }
 }

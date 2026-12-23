@@ -12,9 +12,9 @@ export interface StartedApp {
   close: () => Promise<void>
 }
 
-export async function startApp(options: Omit<AppOptions, 'db'> & { db?: DatabaseSync }): Promise<StartedApp> {
+export async function startApp(options: Omit<AppOptions, 'db' | 'photosDir'> & { db?: DatabaseSync, photosDir?: string }): Promise<StartedApp> {
   const db = options.db ?? openDatabase(':memory:')
-  const server = createServer(createApp({ setupCode: testSetupCode, ...options, db }))
+  const server = createServer(createApp({ setupCode: testSetupCode, photosDir: '/nonexistent', ...options, db }))
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   return {
     base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,

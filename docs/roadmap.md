@@ -4,7 +4,7 @@ Little of this is built yet. It's what Pawlaroid is heading toward, roughly in o
 
 ## Uploads
 
-The main feature: the iOS and iPadOS app uploads photos to the server. Every upload is auditable, so you can see which device uploaded a photo, and when. Where uploads are saved, and what they're named, is set in the [upload settings](#upload-settings).
+The main feature: the iOS and iPadOS app uploads photos to the server. The server stores photos sent through the [API](api.md) already. Every upload is auditable, so you can see which device uploaded a photo, and when. Where uploads are saved, and what they're named, is set in the [upload settings](#upload-settings).
 
 Optional:
 
@@ -15,13 +15,13 @@ Optional:
 
 Apart from the launch settings in `settings.json`, the server's settings are kept in the database. They can be listed and saved through the [API](api.md), and the web UI will get a settings page.
 
-The settings exist and can be saved, but only the largest file is enforced so far. The rest take effect once uploads are built. They are the Files settings, which only an admin changes and which apply to every account (the photo path and the largest file the server accepts), and the per-account Uploads and Sync settings.
+The settings exist and can be saved, but only the Files settings are used so far. They are the photo path and the largest file the server accepts, which only an admin changes and which apply to every account. The per-account Uploads and Sync settings aren't used yet.
 
 ### Upload settings
 
 #### Path
 
-The photo path setting exists: it's the path a photo will be saved to, including its filename, mixing text with variables such as `{USER_ID}`, `{YYYY}`, `{MM}`, `{DD}` (the capture date) and `{FILENAME}`. No photo is saved by it yet. Still planned:
+The photo path setting exists: it's the path a photo is saved to, including its filename, mixing text with variables such as `{USER_ID}`, `{YYYY}`, `{MM}`, `{DD}` (the capture date) and `{FILENAME}`. Still planned:
 
 * More variables, such as the upload date, the device that uploaded it and the media type
 * A settings page that sets the path by dragging and dropping variables

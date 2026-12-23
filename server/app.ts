@@ -27,6 +27,7 @@ const signedInPages = new Set(['/dashboard', '/settings'])
 export interface AppOptions {
   routes: Route[]
   db: DatabaseSync
+  photosDir: string
   webDir?: string
   setupCode?: string
   now?: () => number
@@ -34,9 +35,10 @@ export interface AppOptions {
 }
 
 export function createApp(options: AppOptions): (req: IncomingMessage, res: ServerResponse) => void {
-  const { db, setupCode, now = Date.now, settings = defaultSettings } = options
+  const { db, photosDir, setupCode, now = Date.now, settings = defaultSettings } = options
   const context: AppContext = {
     db,
+    photosDir,
     setupCode,
     now,
     settings,

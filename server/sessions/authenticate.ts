@@ -12,11 +12,13 @@ export function authenticate(route: Route, request: ApiRequest, context: AppCont
   const { db, now, cookies } = context
   const { via, token: credentialToken } = credentialFrom(request.req.headers, cookies)
   const current = currentSession(credentialToken, context)
+  const closing = auth === 'device' ? { Connection: 'close' } : {}
   if (current.session === undefined) {
-    throw new HttpError(401, 'Sign in first.', via === 'cookie' && current.token !== undefined ? { 'Set-Cookie': cookies.cleared } : {})
+    throw new HttpError(401, 'Sign in first.', { ...(via === 'cookie' && current.token !== undefined ? { 'Set-Cookie': cookies.cleared } : {}), ...closing })
   }
   const { token, session } = current
   if (auth === 'admin' && session.user.is_admin !== 1) throw new HttpError(403, 'Only an admin can do that.')
+  if (auth === 'device' && session.deviceId === null) throw new HttpError(403, 'Upload photos from the Pawlaroid app.', closing, 'device_token_required')
 
   request.user = session.user
   request.sessionId = session.sessionId

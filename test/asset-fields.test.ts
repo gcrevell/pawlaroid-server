@@ -57,6 +57,18 @@ test('a time keeps its offset, and its local date, on each side of midnight UTC'
   }
 })
 
+test('an offset with seconds, from before standard time, keeps the exact instant and a whole-minute offset', () => {
+  const dublin = assetFields({ ...full, takenAt: '1912-12-17T15:34:39-00:25:21' })
+  assert.equal(dublin.takenAt, Date.UTC(1912, 11, 17, 16))
+  assert.equal(dublin.takenOffsetMinutes, -25)
+  assert.equal(assetFields({ ...full, takenAt: '1912-12-17T15:34:39+00:00:20' }).takenOffsetMinutes, 0)
+  rejects({ takenAt: '1912-12-17T15:34:39-00:25:60' }, /^Send takenAt/)
+})
+
+test('a fraction of one digit is a number of tenths', () => {
+  assert.equal(assetFields({ ...full, takenAt: '2026-12-06T18:20:00.5Z' }).takenAt, Date.UTC(2026, 11, 6, 18, 20, 0, 500))
+})
+
 test('a sha256 in uppercase comes back in lowercase', () => {
   const [photo] = assetFields({ ...full, files: [{ ...file, sha256: 'AB'.repeat(16) + 'aB'.repeat(16) }] }).files
   assert.equal(photo.sha256, sha256)

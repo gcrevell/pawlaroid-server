@@ -18,18 +18,18 @@ const oneOf = <const T extends string>(options: readonly T[]) => field((value) =
 const range = (limit: number) => field((value) => (typeof value === 'number' && Math.abs(value) <= limit ? value : undefined), `a number from -${limit} to ${limit}`)
 const sha256 = field((value) => (typeof value === 'string' && /^[0-9a-f]{64}$/i.test(value) ? value.toLowerCase() : undefined), '64 hexadecimal digits')
 
-const isoTime = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?(?:Z|([+-])(\d\d):(\d\d))$/
+const isoTime = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.(\d+))?(?:Z|([+-])(\d\d):(\d\d)(?::(\d\d))?)$/
 const time = field((value) => {
   const match = typeof value === 'string' ? isoTime.exec(value) : null
   if (!match) return undefined
-  const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = [...match.slice(1, 7), match[9] ?? '0', match[10] ?? '0'].map(Number)
+  const [year, month, day, hour, minute, second, offsetHour, offsetMinute, offsetSecond] = [...match.slice(1, 7), match[9] ?? '0', match[10] ?? '0', match[11] ?? '0'].map(Number)
   const date = new Date(0)
   date.setUTCFullYear(year, month - 1, day)
-  const isReal = date.getUTCMonth() === month - 1 && date.getUTCDate() === day && hour < 24 && minute < 60 && second < 60 && offsetHour < 24 && offsetMinute < 60
+  const isReal = date.getUTCMonth() === month - 1 && date.getUTCDate() === day && hour < 24 && minute < 60 && second < 60 && offsetHour < 24 && offsetMinute < 60 && offsetSecond < 60
   if (!isReal) return undefined
   date.setUTCHours(hour, minute, second, Number((match[7] ?? '').slice(0, 3).padEnd(3, '0')))
-  const offsetMinutes = (match[8] === '-' ? -1 : 1) * (offsetHour * 60 + offsetMinute) || 0
-  return { at: date.getTime() - offsetMinutes * 60_000, offsetMinutes }
+  const offsetSeconds = (match[8] === '-' ? -1 : 1) * (offsetHour * 3600 + offsetMinute * 60 + offsetSecond)
+  return { at: date.getTime() - offsetSeconds * 1000, offsetMinutes: Math.round(offsetSeconds / 60) || 0 }
 }, 'an ISO 8601 time with an offset, like 2026-12-06T18:20:00-06:00')
 
 const location = field((value) => parseFields(value, { latitude: range(90), longitude: range(180) }, 'location'), 'an object with latitude and longitude')

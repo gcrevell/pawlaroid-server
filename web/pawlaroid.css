@@ -38,7 +38,7 @@ body {
   color: var(--text-primary);
 }
 .top-bar-home:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.top-bar-actions { display: none; gap: 8px; }
+.top-bar-main, .top-bar-actions { display: none; gap: 8px; }
 .top-bar-menu { position: relative; display: flex; }
 .top-bar-panel {
   position: absolute;
@@ -54,8 +54,8 @@ body {
   background: var(--surface-panel);
 }
 .top-bar-panel .button { justify-content: flex-start; }
-.top-bar-panel .button + .button { position: relative; }
-.top-bar-panel .button + .button::before {
+.top-bar-panel .button:last-child { position: relative; }
+.top-bar-panel .button:last-child::before {
   content: "";
   position: absolute;
   inset: -8px -7px auto;
@@ -68,7 +68,7 @@ body {
 }
 @media (min-width: 600px) {
   .top-bar { gap: 16px; }
-  .top-bar-actions { display: flex; }
+  .top-bar-main, .top-bar-actions { display: flex; }
   .top-bar-menu { display: none; }
 }
 

@@ -20,6 +20,8 @@ import { sessionCookies } from './sessions/session-cookie.ts'
 import { createSignInLimiter } from './sessions/sign-in-limiter.ts'
 import { listWebFiles, type WebFile } from './web-files.ts'
 
+const signedInPages = new Set(['/dashboard', '/settings'])
+
 export interface AppOptions {
   routes: Route[]
   db: DatabaseSync
@@ -58,9 +60,10 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
     res.writeHead(302, { Location: redirect })
     return void res.end()
   }
-  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/dashboard' && !signedInOrRedirect(req, res, context)) return
+  const signedInPage = signedInPages.has(pathname)
+  if ((req.method === 'GET' || req.method === 'HEAD') && signedInPage && !signedInOrRedirect(req, res, context)) return
   const webFile = webFiles.get(pathname)
-  if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile, pathname === '/dashboard' ? { 'Cache-Control': 'no-store' } : {})
+  if (webFile !== undefined) return sendWebFile(req, res, pathname, webFile, signedInPage ? { 'Cache-Control': 'no-store' } : {})
   if (isCrossSite(req)) return sendError(res, pathname, 403, 'Pawlaroid only accepts this from its own pages.')
 
   const matches = allRoutes

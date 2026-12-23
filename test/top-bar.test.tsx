@@ -1,6 +1,7 @@
 import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
+import type { Window as HappyWindow } from 'happy-dom'
 import { fireEvent, render, screen, within } from '@testing-library/preact'
 import { TopBar } from '../web/components/top-bar.tsx'
 
@@ -9,21 +10,48 @@ test('the TopBar has a home link named Pawlaroid that goes to /dashboard', () =>
   assert.equal(screen.getByRole('link', { name: 'Pawlaroid' }).getAttribute('href'), '/dashboard')
 })
 
-test('Settings is a link to /', () => {
+function openAt(path: string) {
+  (window as unknown as HappyWindow).happyDOM.setURL(`http://localhost:7875${path}`)
+}
+
+beforeEach(() => openAt('/dashboard'))
+
+test('Dashboard and Settings are links to /dashboard and /settings in a navigation named Main', () => {
   render(<TopBar />)
-  assert.equal(screen.getByRole('link', { name: 'Settings' }).getAttribute('href'), '/')
+  const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+  assert.equal(nav.getByRole('link', { name: 'Dashboard' }).getAttribute('href'), '/dashboard')
+  assert.equal(nav.getByRole('link', { name: 'Settings' }).getAttribute('href'), '/settings')
 })
 
-test('Sign out is a link to /auth/logout', () => {
-  render(<TopBar />)
-  assert.equal(screen.getByRole('link', { name: 'Sign out' }).getAttribute('href'), '/auth/logout')
-})
-
-test('Settings and Sign out are in a navigation landmark named Account', () => {
+test('Sign out is a link to /auth/logout, alone in a navigation named Account', () => {
   render(<TopBar />)
   const nav = within(screen.getByRole('navigation', { name: 'Account' }))
-  assert.ok(nav.queryByRole('link', { name: 'Settings' }) !== null)
-  assert.ok(nav.queryByRole('link', { name: 'Sign out' }) !== null)
+  assert.equal(nav.getByRole('link', { name: 'Sign out' }).getAttribute('href'), '/auth/logout')
+  assert.equal(nav.getAllByRole('link').length, 1)
+})
+
+function currentPages() {
+  return screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)
+}
+
+test('at /dashboard only Dashboard is marked as the open page', () => {
+  render(<TopBar />)
+  assert.deepEqual(currentPages(), ['Dashboard'])
+})
+
+test('at /settings and the pages under it only Settings is marked as the open page', () => {
+  for (const path of ['/settings', '/settings/devices']) {
+    openAt(path)
+    const { unmount } = render(<TopBar />)
+    assert.deepEqual(currentPages(), ['Settings'], path)
+    unmount()
+  }
+})
+
+test('at any other page nothing is marked as the open page', () => {
+  openAt('/settingsfoo')
+  render(<TopBar />)
+  assert.deepEqual(currentPages(), [])
 })
 
 function renderOpenable() {
@@ -33,7 +61,7 @@ function renderOpenable() {
 }
 
 function panel() {
-  return screen.queryAllByRole('navigation', { name: 'Account' }).find((nav) => nav.classList.contains('top-bar-panel'))
+  return screen.queryAllByRole('navigation', { name: 'Main' }).find((nav) => nav.classList.contains('top-bar-panel'))
 }
 
 test('the menu button is named Menu and starts collapsed, with no panel', () => {
@@ -42,7 +70,7 @@ test('the menu button is named Menu and starts collapsed, with no panel', () => 
   assert.equal(panel(), undefined)
 })
 
-test('pressing the menu button shows Settings and Sign out in a panel it controls', () => {
+test('pressing the menu button shows Dashboard, Settings and Sign out in a panel named Main that it controls', () => {
   const { menu } = renderOpenable()
   fireEvent.click(menu)
   assert.equal(menu.getAttribute('aria-expanded'), 'true')
@@ -51,8 +79,7 @@ test('pressing the menu button shows Settings and Sign out in a panel it control
   assert.equal(menu.getAttribute('aria-controls'), open.id)
   assert.notEqual(open.id, '')
   const links = within(open)
-  assert.equal(links.getByRole('link', { name: 'Settings' }).getAttribute('href'), '/')
-  assert.equal(links.getByRole('link', { name: 'Sign out' }).getAttribute('href'), '/auth/logout')
+  assert.deepEqual(links.getAllByRole('link').map((link) => link.getAttribute('href')), ['/dashboard', '/settings', '/auth/logout'])
 })
 
 test('pressing the menu button again closes the panel', () => {

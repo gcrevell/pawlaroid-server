@@ -70,6 +70,8 @@ All the other settings are kept in the database and set through the [API](docs/a
 
 Pawlaroid keeps its data in `pawlaroid.db`, a SQLite database beside `settings.json` in the config folder. The folder has to be writable, not just the file, because SQLite keeps `pawlaroid.db-wal` and `pawlaroid.db-shm` beside it while Pawlaroid runs.
 
+Only one Pawlaroid can use a config folder at a time, and a second one refuses to start. A running Pawlaroid holds a lock on `pawlaroid.lock` in that folder, and the system releases it when Pawlaroid stops, even if it crashes, so there's nothing to clean up. Give a second Pawlaroid its own config and photos folders. SQLite's locks aren't reliable on some network file systems, so keep the config folder on a local disk.
+
 To back it up, copy the config folder while Pawlaroid is stopped. While it runs, recent changes can still be in `pawlaroid.db-wal`.
 
 Pawlaroid won't start on a `pawlaroid.db` from a newer version than it knows, for example after going back to an older image. Run the newer image again.
@@ -97,7 +99,7 @@ docker run -d --name pawlaroid-check --read-only -v pawlaroid-check-config:/conf
 docker inspect -f '{{.State.Health.Status}}' pawlaroid-check   # healthy within about 10 s
 curl 127.0.0.1:17875/api/v1/info                             # {"version":"dev","setupNeeded":true,"publicUrl":null}
 docker stop pawlaroid-check
-docker run --rm -v pawlaroid-check-config:/config --entrypoint ls pawlaroid:check /config   # lists pawlaroid.db and settings.json, with no -wal left over
+docker run --rm -v pawlaroid-check-config:/config --entrypoint ls pawlaroid:check /config   # lists pawlaroid.db, pawlaroid.lock and settings.json, with no -wal left over
 docker rm -f pawlaroid-check && docker volume rm pawlaroid-check-config pawlaroid-check-photos
 ```
 

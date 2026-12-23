@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { checkSetting } from '../server/settings/check-setting.ts'
 import { settingDefinitions } from '../server/settings/setting-definitions.ts'
 
-const toggle = { scope: 'account', type: 'boolean', default: true } as const
-const days = { scope: 'account', type: 'number', default: 7, min: 1, max: 90 } as const
-const atLeastOne = { scope: 'server', type: 'number', default: 1, min: 1 } as const
+const toggle = { scope: 'account', type: 'boolean', name: 'Toggle', default: true } as const
+const days = { scope: 'account', type: 'number', name: 'Days', default: 7, min: 1, max: 90 } as const
+const atLeastOne = { scope: 'server', type: 'number', name: 'At least one', default: 1, min: 1 } as const
 const photoPath = settingDefinitions.photoPath
 
 function checkAll(definition: Parameters<typeof checkSetting>[0], allowed: unknown[], refused: unknown[]): void {

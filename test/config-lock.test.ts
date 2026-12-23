@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { chmodSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { runServer } from './helpers/run-server.ts'
 
@@ -38,13 +38,19 @@ test('a lock file that cannot really be locked is refused, and the message names
     const { config, start } = runServer(t)
     mkdirSync(config)
     prepare(join(config, 'pawlaroid.lock'))
-    const server = await start()
-    assert.equal(await server.exited(), 1)
-    return server.output().replace(config, '<config>')
+    try {
+      const server = await start()
+      assert.equal(await server.exited(), 1)
+      return server.output().replaceAll(config, '<config>')
+    } finally {
+      chmodSync(config, 0o700)
+    }
   }
   const message = /^Pawlaroid didn't start\. Couldn't lock <config>\/pawlaroid\.lock\. .* Move it away, and Pawlaroid will make a new one\.\n$/s
 
   assert.match(await refusal((file) => writeFileSync(file, '', { mode: 0o444 })), message)
   assert.match(await refusal((file) => writeFileSync(file, 'my own text '.repeat(100))), message)
   assert.match(await refusal((file) => mkdirSync(file)), message)
+  // Moving the lock file away takes a folder that can be written.
+  assert.match(await refusal((file) => { writeFileSync(file, ''); chmodSync(dirname(file), 0o500) }), /^Pawlaroid didn't start\. Couldn't open the config folder <config>\. .* let it write to <config>/s)
 })

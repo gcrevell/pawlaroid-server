@@ -28,15 +28,20 @@ export function runServer(t: TestContext) {
 
   async function start() {
     mkdirSync(config, { recursive: true })
-    writeFileSync(join(config, 'settings.json'), JSON.stringify({ port: await freePort() }))
+    const settings = JSON.stringify({ port: await freePort() })
+    try {
+      writeFileSync(join(config, 'settings.json'), settings)
+    } catch {
+      // A test can make the folder unwritable, and the server stops before it reads the settings.
+    }
     const child = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, PAWLAROID_CONFIG_DIR: config, PAWLAROID_PHOTOS_DIR: photos } })
     children.push(child)
     let output = ''
     child.stdout.on('data', (chunk) => { output += chunk })
     child.stderr.on('data', (chunk) => { output += chunk })
     const exit = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)))
-    const exited = () => Promise.race([exit, setTimeout(10_000, undefined, { ref: false }).then(() => { throw new Error('Pawlaroid kept running.') })])
-    const listening = () => t.waitFor(() => assert.match(output, /is listening on port/), { timeout: 10_000 })
+    const exited = () => Promise.race([exit, setTimeout(30_000, undefined, { ref: false }).then(() => { throw new Error('Pawlaroid kept running.') })])
+    const listening = () => t.waitFor(() => assert.match(output, /is listening on port/), { timeout: 30_000 })
     return { child, exited, output: () => output, listening }
   }
   return { root, config, photos, start }

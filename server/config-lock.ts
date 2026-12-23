@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync } from 'node:fs'
+import { accessSync, constants, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { writableFolderAdvice } from './config-dir.ts'
@@ -32,7 +32,7 @@ export function lockConfigDir(dir: string): void {
     if ((((err as { errcode?: number }).errcode ?? 0) & 0xff) === busyCode) {
       throw new ConfigLockError(`Another Pawlaroid is using ${dir}. Stop it, or give this one its own folders with PAWLAROID_CONFIG_DIR and PAWLAROID_PHOTOS_DIR.`)
     }
-    if (!isThere(file)) throw folderError(dir, err)
+    if (!canWrite(dir)) throw folderError(dir, err)
     throw new ConfigLockError(`Couldn't lock ${file}. ${messageOf(err)} Move it away, and Pawlaroid will make a new one.`)
   }
 }
@@ -41,9 +41,10 @@ function folderError(dir: string, err: unknown): ConfigLockError {
   return new ConfigLockError(`Couldn't open the config folder ${dir}. ${messageOf(err)} ${writableFolderAdvice(dir, 'PAWLAROID_CONFIG_DIR')}`)
 }
 
-function isThere(file: string): boolean {
+function canWrite(dir: string): boolean {
   try {
-    return lstatSync(file, { throwIfNoEntry: false }) !== undefined
+    accessSync(dir, constants.W_OK | constants.X_OK)
+    return true
   } catch {
     return false
   }

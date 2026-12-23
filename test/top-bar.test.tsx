@@ -82,6 +82,14 @@ test('pressing the menu button shows Dashboard, Settings and Sign out in a panel
   assert.deepEqual(links.getAllByRole('link').map((link) => link.getAttribute('href')), ['/dashboard', '/settings', '/auth/logout'])
 })
 
+test('Dashboard, Settings and Sign out are plain links, not buttons, in the bar and in the menu', () => {
+  const { menu } = renderOpenable()
+  fireEvent.click(menu)
+  const links = screen.getAllByRole('link', { name: /^(Dashboard|Settings|Sign out)$/ })
+  assert.equal(links.length, 6)
+  assert.deepEqual(links.filter((link) => link.classList.contains('button')).map((link) => link.textContent), [])
+})
+
 test('pressing the menu button again closes the panel', () => {
   const { menu } = renderOpenable()
   fireEvent.click(menu)

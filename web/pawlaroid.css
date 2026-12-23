@@ -38,7 +38,35 @@ body {
   color: var(--text-primary);
 }
 .top-bar-home:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.top-bar-main, .top-bar-actions { display: none; gap: 8px; }
+.top-bar-main, .top-bar-actions { display: none; gap: 4px; }
+.top-bar-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.top-bar-link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.top-bar-main .top-bar-link:focus-visible { outline-offset: -2px; }
+.top-bar-link[aria-current="page"] { color: var(--text-primary); }
+.top-bar-link[aria-current="page"] svg { color: var(--accent-primary); }
+.top-bar-main .top-bar-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 12px -1px;
+  height: 2px;
+  background: var(--accent-primary);
+}
+.top-bar-sign-out { color: var(--accent-primary); }
+@media (hover: hover) {
+  .top-bar-link:hover { color: var(--text-primary); }
+  .top-bar-sign-out:hover { background: color-mix(in srgb, var(--accent-primary) 12%, transparent); color: var(--accent-primary); }
+}
 .top-bar-menu { position: relative; display: flex; }
 .top-bar-panel {
   position: absolute;
@@ -46,19 +74,20 @@ body {
   right: 0;
   z-index: 10;
   display: grid;
-  gap: 13px;
+  gap: 2px;
   width: 220px;
   padding: 6px;
   border: 1px solid var(--border-default);
   border-radius: 12px;
   background: var(--surface-panel);
 }
-.top-bar-panel .button { justify-content: flex-start; }
-.top-bar-panel .button:last-child { position: relative; }
-.top-bar-panel .button:last-child::before {
+.top-bar-panel .top-bar-link { gap: 12px; }
+.top-bar-panel .top-bar-link[aria-current="page"] { background: color-mix(in srgb, var(--accent-primary) 10%, transparent); }
+.top-bar-panel .top-bar-sign-out { margin-top: 11px; }
+.top-bar-panel .top-bar-sign-out::before {
   content: "";
   position: absolute;
-  inset: -8px -7px auto;
+  inset: -7px -6px auto;
   height: 1px;
   background: var(--border-default);
 }
@@ -67,8 +96,11 @@ body {
   .top-bar-panel { animation: top-bar-panel-in 160ms ease-out; }
 }
 @media (min-width: 600px) {
-  .top-bar { gap: 16px; }
+  .top-bar { gap: 28px; }
+  .top-bar-home { margin-inline-end: 0; }
   .top-bar-main, .top-bar-actions { display: flex; }
+  .top-bar-main { align-self: stretch; }
+  .top-bar-actions { margin-inline-start: auto; }
   .top-bar-menu { display: none; }
 }
 

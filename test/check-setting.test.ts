@@ -24,6 +24,12 @@ test('a number must be a whole number inside its limits', () => {
   assert.equal(checkSetting(atLeastOne, 0), 'The value must be a whole number of at least 1.')
 })
 
+test('a number too large to store gets a message that names the upper limit', () => {
+  assert.equal(checkSetting(atLeastOne, 2 ** 53), 'The value must be a whole number from 1 to 9007199254740991.')
+  assert.equal(checkSetting(settingDefinitions.maxFileSizeBytes, 10_737_418_240_000_000), 'The value must be a whole number from 1073741824 to 9007199254740991.')
+  assert.equal(checkSetting(days, 1e300), 'The value must be a whole number from 1 to 90.')
+})
+
 test('a dropdown must be the value of one of its options', () => {
   const edits = settingDefinitions.edits
   checkAll(edits, ['both', 'edit', 'original'], ['', 'Both', 'edits', 'both ', 1, null])

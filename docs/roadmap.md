@@ -15,15 +15,15 @@ Optional:
 
 Apart from the launch settings in `settings.json`, the server's settings are kept in the database. They can be listed and saved through the [API](api.md), and the web UI will get a settings page.
 
-Built so far are the Files settings, which only an admin changes and which apply to every account, and the per-account Uploads and Sync settings. The Files settings are the photo path and the largest file the server accepts.
+The settings exist and can be saved, but nothing uses them yet: they take effect once uploads are built. They are the Files settings, which only an admin changes and which apply to every account (the photo path and the largest file the server accepts), and the per-account Uploads and Sync settings.
 
 ### Upload settings
 
 #### Path
 
-The photo path is built: it's the path a photo is saved to, including its filename, mixing text with variables such as `{USER_ID}`, `{YYYY}` and `{FILENAME}`. Still planned:
+The photo path setting exists: it's the path a photo will be saved to, including its filename, mixing text with variables such as `{USER_ID}`, `{YYYY}`, `{MM}`, `{DD}` (the capture date) and `{FILENAME}`. No photo is saved by it yet. Still planned:
 
-* More variables, such as the capture date (with options for its day, month and year), the upload date, the device that uploaded it and the media type
+* More variables, such as the upload date, the device that uploaded it and the media type
 * A settings page that sets the path by dragging and dropping variables
 * Optional parts of a path, such as a suffix for a duplicate that adds `-(2)` to the second file without putting `-(1)` on the first
 

@@ -147,7 +147,7 @@ test('one bad value among good ones saves nothing', () => withApp(async (app, co
   const res = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'sometimes' }] })
   assert.equal(res.status, 400)
   assert.deepEqual(await res.json(), {
-    error: "Edits wasn't saved. The value must be one of both, edit, original.",
+    error: 'Nothing was saved. Check Edits. The value must be one of both, edit, original.',
     code: 'invalid_setting',
   })
   assert.deepEqual(storedRows(app), [])
@@ -156,7 +156,18 @@ test('one bad value among good ones saves nothing', () => withApp(async (app, co
 test('a value checkSetting refuses is named by its shown name', () => withApp(async (app, cookie) => {
   const res = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 91 }] })
   assert.equal(res.status, 400)
-  assert.deepEqual(await res.json(), { error: "Full sync interval wasn't saved. The value must be a whole number from 1 to 90.", code: 'invalid_setting' })
+  assert.deepEqual(await res.json(), { error: 'Nothing was saved. Check Full sync interval. The value must be a whole number from 1 to 90.', code: 'invalid_setting' })
+}))
+
+test('a save that fails partway changes nothing, and the next save works', () => withApp(async (app, cookie) => {
+  app.db.exec(`CREATE TRIGGER refuse_edits BEFORE INSERT ON settings WHEN NEW.key = 'edits' BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+  const failed = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'original' }] })
+  assert.equal(failed.status, 500)
+  assert.deepEqual(storedRows(app), [])
+  app.db.exec('DROP TRIGGER refuse_edits')
+  const saved = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'original' }] })
+  assert.equal(saved.status, 200)
+  assert.equal(storedRows(app).length, 2)
 }))
 
 test('a key that is not a setting gets 400 invalid_setting, even one an object has', () => withApp(async (app, cookie) => {

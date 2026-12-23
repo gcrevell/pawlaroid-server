@@ -24,7 +24,7 @@ export async function saveSettings(request: ApiRequest, { db, now }: AppContext)
   if (adminOnly) throw new HttpError(403, `Only an admin can change ${adminOnly.definition.name}.`, {}, 'admin_required')
   for (const { definition, value } of changes) {
     const problem = checkSetting(definition, value)
-    if (problem) throw new HttpError(400, `${definition.name} wasn't saved. ${problem}`, {}, 'invalid_setting')
+    if (problem) throw new HttpError(400, `Nothing was saved. Check ${definition.name}. ${problem}`, {}, 'invalid_setting')
   }
   storeSettings(db, user.id, changes.map(({ key, value }) => ({ key, value: value as SettingValue })), now())
   return { body: settingsResponse(db, user.id) }

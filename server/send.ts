@@ -17,13 +17,13 @@ export function send(res: ServerResponse, status: number, headers: OutgoingHttpH
   res.flushHeaders()
   const stop = (): void => {
     clearTimeout(timer)
-    for (const event of ['end', 'close', 'error']) req.off(event, stop)
+    req.off('end', stop)
     res.off('close', stop)
     req.pause()
     res.end()
   }
   const timer = setTimeout(stop, lingerMs).unref()
-  for (const event of ['end', 'close', 'error']) req.on(event, stop)
+  req.on('end', stop)
   res.on('close', stop)
   req.resume()
 }

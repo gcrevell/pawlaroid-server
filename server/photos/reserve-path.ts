@@ -23,7 +23,7 @@ export function reservePath(db: DatabaseSync, photosDir: string, fileId: number)
 
 function claimPath(db: DatabaseSync, photosDir: string, fileId: number, file: FileRow): string {
   const asset = findAsset(db, file.assetId)
-  const { base, path } = asset.pathBase === null ? freeBase(db, photosDir, asset, file) : freePath(db, photosDir, asset.pathBase, file)
+  const { base, path } = asset.pathBase === null ? freeBase(db, photosDir, asset, file) : freePath(db, photosDir, asset.id, asset.pathBase, file)
   db.prepare('UPDATE assets SET path_base = ? WHERE id = ?').run(base, asset.id)
   db.prepare('UPDATE asset_files SET path = ? WHERE id = ?').run(path, fileId)
   return path
@@ -31,26 +31,36 @@ function claimPath(db: DatabaseSync, photosDir: string, fileId: number, file: Fi
 
 function freeBase(db: DatabaseSync, photosDir: string, asset: AssetRow, file: PathFile) {
   const filled = fillTemplate(serverSetting(db, 'photoPath'), asset, { id: asset.userId, username: asset.username })
-  const assetWithBase = db.prepare('SELECT 1 FROM assets WHERE path_base = ?')
-  const isFree = freePathCheck(db, photosDir)
+  const { isNameFree, isPathFree } = freeChecks(db, photosDir, asset.id)
   for (let number = 1; ; number += 1) {
     const base = numbered(filled, number)
     const path = filePath(base, file)
-    if (!assetWithBase.get(base) && isFree(path)) return { base, path }
+    if (isNameFree(base) && isPathFree(path)) return { base, path }
   }
 }
 
-function freePath(db: DatabaseSync, photosDir: string, base: string, file: PathFile) {
-  const isFree = freePathCheck(db, photosDir)
+function freePath(db: DatabaseSync, photosDir: string, assetId: number, base: string, file: PathFile) {
+  const { isPathFree } = freeChecks(db, photosDir, assetId)
   for (let number = 1; ; number += 1) {
     const path = filePath(base, file, number)
-    if (isFree(path)) return { base, path }
+    if (isPathFree(path)) return { base, path }
   }
 }
 
-function freePathCheck(db: DatabaseSync, photosDir: string): (path: string) => boolean {
+// A name is a path without its extension. Only one asset can use a name, so files with the same name always belong together.
+function freeChecks(db: DatabaseSync, photosDir: string, assetId: number) {
+  // The character after . is /, so the range is every path that starts with the name and a period.
+  const otherWithName = db.prepare(`
+    SELECT 1 FROM assets WHERE path_base = :name AND id != :assetId
+    UNION ALL
+    SELECT 1 FROM asset_files
+    WHERE path > :name || '.' AND path < :name || '/' AND instr(substr(path, length(:name) + 2), '.') = 0 AND asset_id != :assetId
+  `)
   const fileWithPath = db.prepare('SELECT 1 FROM asset_files WHERE path = ?')
-  return (path) => !fileWithPath.get(path) && !lstatSync(join(photosDir, path), { throwIfNoEntry: false })
+  const isNameFree = (name: string) => !otherWithName.get({ name, assetId })
+  const isPathFree = (path: string) =>
+    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !lstatSync(join(photosDir, path), { throwIfNoEntry: false })
+  return { isNameFree, isPathFree }
 }
 
 function findFile(db: DatabaseSync, id: number): FileRow {

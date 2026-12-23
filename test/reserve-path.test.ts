@@ -89,6 +89,41 @@ test("a first file whose path is another photo's later file moves its base", (t)
   assert.equal(pathBase(db, namedLikeAnEdit), `${month}/IMG_1234_edited-2`)
 })
 
+test("a later file never takes another photo's name, whatever its extension", (t) => {
+  const { addPhoto, reserve } = setUp(t)
+  const [photo, other] = [addPhoto(), addPhoto()]
+  assert.equal(reserve(photo, still), `${month}/IMG_1234.HEIC`)
+  assert.equal(reserve(other, still), `${month}/IMG_1234-2.HEIC`)
+  assert.equal(reserve(photo, edits), `${month}/IMG_1234.AAE`)
+  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234-3.AAE`)
+  assert.equal(reserve(other, edits), `${month}/IMG_1234-2.AAE`)
+})
+
+test("a new base is never the name of another photo's file, whatever its extension", (t) => {
+  const { db, addPhoto, reserve } = setUp(t)
+  const [photo, other] = [addPhoto(), addPhoto('img_1234.heic')]
+  reserve(photo, still)
+  reserve(photo, edits)
+  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234-2.AAE`)
+  assert.equal(reserve(other, still), `${month}/img_1234-3.HEIC`)
+  assert.equal(pathBase(db, other), `${month}/img_1234-3`)
+})
+
+test("a first file that is an edit takes neither another photo's name nor its base", (t) => {
+  const { db, addPhoto, reserve } = setUp(t)
+  reserve(addPhoto('IMG_1234_edited.MOV'), video)
+  const photo = addPhoto()
+  assert.equal(reserve(photo, edited), `${month}/IMG_1234-2_edited.HEIC`)
+  assert.equal(pathBase(db, photo), `${month}/IMG_1234-2`)
+  assert.equal(reserve(addPhoto('IMG_1234-2_edited.HEIC'), video), `${month}/IMG_1234-2_edited-2.MOV`)
+})
+
+test('a longer name with a period in it is another name', (t) => {
+  const { addPhoto, reserve } = setUp(t)
+  reserve(addPhoto('IMG_1234.old.HEIC'), still)
+  assert.equal(reserve(addPhoto(), still), `${month}/IMG_1234.HEIC`)
+})
+
 test("anything on disk that Pawlaroid doesn't know is stepped over", (t) => {
   const { db, dir, addPhoto, reserve } = setUp(t)
   writeFileSync(join(dir, month, 'IMG_1234.HEIC'), 'a file')

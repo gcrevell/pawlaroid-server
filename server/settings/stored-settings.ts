@@ -28,6 +28,30 @@ export function settingValue(db: DatabaseSync, userId: number, key: SettingKey):
   return savedOrDefault(key, definition.scope === 'server' ? serverRow(db, key) : accountRow(db, userId, key))
 }
 
+export function storeSettings(db: DatabaseSync, userId: number, changes: { key: SettingKey, value: SettingValue }[], now: number): void {
+  const saveServer = db.prepare(`
+    INSERT INTO settings (user_id, key, value, updated_at) VALUES (NULL, ?, ?, ?)
+    ON CONFLICT (key) WHERE user_id IS NULL DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+  `)
+  const saveAccount = db.prepare(`
+    INSERT INTO settings (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT (user_id, key) WHERE user_id IS NOT NULL DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+  `)
+  db.exec('BEGIN')
+  try {
+    for (const { key, value } of changes) {
+      const definition: SettingDefinition = settingDefinitions[key]
+      const json = JSON.stringify(value)
+      if (definition.scope === 'server') saveServer.run(storedKey(key), json, now)
+      else saveAccount.run(userId, storedKey(key), json, now)
+    }
+    db.exec('COMMIT')
+  } catch (err) {
+    if (db.isTransaction) db.exec('ROLLBACK')
+    throw err
+  }
+}
+
 function serverRow(db: DatabaseSync, key: SettingKey): unknown {
   return db.prepare('SELECT value FROM settings WHERE user_id IS NULL AND key = ?').get(storedKey(key))
 }

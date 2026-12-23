@@ -27,6 +27,6 @@ After 10 failed sign-ins for one username from one address within 15 minutes, si
 
 ## Errors
 
-An error under `/api` answers with its HTTP status and a body of `{ "error": "…" }`, where the message is a sentence that can be shown to the person.
+An error under `/api` answers with its HTTP status and a body of `{ "error": "…" }`, where the message is a sentence that can be shown to the person. An error the app may need to tell apart from others with the same status also has a `code`, a snake_case name such as `asset_not_found`, as in `{ "error": "…", "code": "asset_not_found" }`. Match on `code`, never on the message.
 
 A request that changes something (anything but `GET` or `HEAD`) is refused with a 403 when a browser sends it from another site's page. Requests with no `Sec-Fetch-Site` or `Origin` header, such as from curl, go through.

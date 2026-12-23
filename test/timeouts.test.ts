@@ -1,53 +1,61 @@
 import { strict as assert } from 'node:assert'
-import { createServer } from 'node:http'
-import { connect, type AddressInfo } from 'node:net'
+import { EventEmitter, once } from 'node:events'
+import { createServer, type Server } from 'node:http'
+import { connect, type AddressInfo, type Socket } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { test } from 'node:test'
 import { setTimeouts } from '../server/timeouts.ts'
 
-const quietMs = 800
-const chunkGapMs = 100
-const chunks = 12
+const quietMs = 1000
+const chunkGapMs = 50
+const chunks = 30
 
-async function withServer(run: (port: number) => Promise<void>): Promise<void> {
+function echoServer(): { server: Server, reads: EventEmitter } {
+  const reads = new EventEmitter()
   const server = createServer((req, res) => {
     let received = 0
-    req.on('data', (chunk: Buffer) => { received += chunk.length })
+    req.on('data', (chunk: Buffer) => {
+      received += chunk.length
+      reads.emit('read')
+    })
     req.on('end', () => res.end(`got ${received}`))
   })
-  setTimeouts(server, quietMs)
+  return { server, reads }
+}
+
+async function withUpload(server: Server, run: (socket: Socket, reply: Promise<string>) => Promise<void>): Promise<void> {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const socket = connect((server.address() as AddressInfo).port, '127.0.0.1')
+  socket.write('POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n')
+  let text = ''
+  socket.on('data', (data) => { text += data.toString() })
+  const reply = new Promise<string>((resolve) => socket.on('close', () => resolve(text)))
   try {
-    await run((server.address() as AddressInfo).port)
+    await run(socket, reply)
   } finally {
+    socket.destroy()
     server.closeAllConnections()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 }
 
-function startUpload(port: number): { socket: ReturnType<typeof connect>, reply: Promise<string>, closed: Promise<void> } {
-  const socket = connect(port, '127.0.0.1')
-  socket.write('POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n')
-  let text = ''
-  socket.on('data', (data) => { text += data.toString() })
-  const closed = new Promise<void>((resolve) => socket.on('close', () => resolve()))
-  return { socket, reply: closed.then(() => text), closed }
-}
-
 test('sets the timeouts on a server', () => {
-  const server = createServer()
+  const server = createServer({ requestTimeout: 5000, headersTimeout: 1000 })
   setTimeouts(server)
   assert.equal(server.requestTimeout, 0)
   assert.equal(server.headersTimeout, 60_000)
   assert.equal(server.timeout, 120_000)
 })
 
-test('lets a request run longer than the quiet time while it keeps sending', async () => {
-  await withServer(async (port) => {
-    const { socket, reply } = startUpload(port)
+test('lets a request outlast the quiet time while it keeps sending', async () => {
+  const { server, reads } = echoServer()
+  setTimeouts(server, quietMs)
+  await withUpload(server, async (socket, reply) => {
     const started = Date.now()
     for (let i = 0; i < chunks; i++) {
+      const read = once(reads, 'read')
       socket.write('4\r\nabcd\r\n')
+      await read
       await sleep(chunkGapMs)
     }
     socket.end('0\r\n\r\n')
@@ -58,11 +66,17 @@ test('lets a request run longer than the quiet time while it keeps sending', asy
   })
 })
 
-test('closes a request that stops sending', { timeout: 10_000 }, async () => {
-  await withServer(async (port) => {
-    const { socket, reply } = startUpload(port)
+test('closes a request that stops sending', async () => {
+  const { server, reads } = echoServer()
+  setTimeouts(server, 500)
+  await withUpload(server, async (socket, reply) => {
+    const read = once(reads, 'read')
     socket.write('4\r\nabcd\r\n')
-    const text = await reply
+    await read
+    const text = await Promise.race([
+      reply,
+      sleep(5000).then(() => { throw new Error('The connection was still open 5 seconds after it went quiet.') }),
+    ])
     assert.doesNotMatch(text, /200 OK/)
   })
 })

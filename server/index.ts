@@ -21,9 +21,9 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function lock(dir: string): ReturnType<typeof lockConfigDir> {
+function lock(dir: string): void {
   try {
-    return lockConfigDir(dir)
+    lockConfigDir(dir)
   } catch (err) {
     if (err instanceof ConfigLockError) fail(err.message)
     throw err
@@ -59,8 +59,8 @@ function openPhotos(dir: string): void {
 
 if (!existsSync(webDir)) fail("Pawlaroid's web UI isn't built. Run npm run build, then start it again.")
 
-// Nothing else touches the folders until this is held, and closing it on SIGTERM is what keeps it from being garbage collected.
-const configLock = lock(configDir())
+// Nothing else touches the folders until this is held. It lasts until the process ends.
+lock(configDir())
 
 const file = settingsFile()
 const { settings, created } = load(file)
@@ -93,6 +93,5 @@ process.on('SIGTERM', () => {
   server.close()
   server.closeAllConnections()
   db.close()
-  configLock.close()
   process.exit(0)
 })

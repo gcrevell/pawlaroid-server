@@ -46,7 +46,7 @@ test('a lock file that cannot really be locked is refused, and the message names
       chmodSync(config, 0o700)
     }
   }
-  const message = /^Pawlaroid didn't start\. Couldn't lock <config>\/pawlaroid\.lock\. .* Move it away, and Pawlaroid will make a new one\.\n$/s
+  const message = /^Pawlaroid didn't start\. Couldn't lock <config>\/pawlaroid\.lock\. .* If the disk is full, free some space\. Otherwise, move pawlaroid\.lock away, and Pawlaroid will make a new one\.\n$/s
 
   assert.match(await refusal((file) => writeFileSync(file, '', { mode: 0o444 })), message)
   assert.match(await refusal((file) => writeFileSync(file, 'my own text '.repeat(100))), message)

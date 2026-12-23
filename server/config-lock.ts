@@ -33,7 +33,7 @@ export function lockConfigDir(dir: string): void {
       throw new ConfigLockError(`Another Pawlaroid is using ${dir}. Stop it, or give this one its own folders with PAWLAROID_CONFIG_DIR and PAWLAROID_PHOTOS_DIR.`)
     }
     if (!canWrite(dir)) throw folderError(dir, err)
-    throw new ConfigLockError(`Couldn't lock ${file}. ${messageOf(err)} Move it away, and Pawlaroid will make a new one.`)
+    throw new ConfigLockError(`Couldn't lock ${file}. ${messageOf(err)} If the disk is full, free some space. Otherwise, move pawlaroid.lock away, and Pawlaroid will make a new one.`)
   }
 }
 

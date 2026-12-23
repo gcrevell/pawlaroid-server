@@ -1,5 +1,4 @@
-import { closeSync, fsyncSync, mkdirSync, openSync, renameSync, rmSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { mkdir, open, rename, rm } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import { dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -30,27 +29,32 @@ export async function storeFile(req: IncomingMessage, wanted: WantedFile, contex
   reservePath(db, photosDir, id)
   const received = await receiveFile(req, photosDir, { size, sha256: wanted.sha256 })
   try {
-    return placeFile(received, size, wanted, context)
+    return await inTurn(() => placeFile(received, size, wanted, context))
   } finally {
     await rm(received, { force: true })
   }
 }
 
-// Other requests can change the rows while the body arrives, so this looks again.
-// It never awaits, so nothing can change between that look, the rename and stored_at.
-function placeFile(received: string, size: number, wanted: WantedFile, { db, photosDir, now }: StoreContext): { isNew: boolean } {
+let lastTurn: Promise<unknown> = Promise.resolve()
+
+// Files are placed one at a time, so two uploads with the same bytes never both take the same missing file.
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const turn = lastTurn.then(run)
+  lastTurn = turn.catch(() => {})
+  return turn
+}
+
+async function placeFile(received: string, size: number, wanted: WantedFile, { db, photosDir, now }: StoreContext): Promise<{ isNew: boolean }> {
   const { id, storedAt } = findFile(db, wanted)
   if (storedAt !== null) return { isNew: false }
   const path = join(photosDir, reservePath(db, photosDir, id))
-  mkdirSync(dirname(path), { recursive: true })
-  renameSync(received, path)
-  try {
-    syncFolder(dirname(path))
-    db.prepare('UPDATE asset_files SET size = ?, stored_at = ? WHERE id = ?').run(size, now(), id)
-  } catch (err) {
-    rmSync(path, { force: true })
-    throw err
-  }
+  const folder = dirname(path)
+  const firstMade = await mkdir(folder, { recursive: true })
+  await rename(received, path)
+  await syncFolder(folder)
+  if (firstMade !== undefined) await syncParents(folder, firstMade)
+  // If this fails, the file stays: SQLite can report an error for a change that it still has after a crash.
+  db.prepare('UPDATE asset_files SET size = ?, stored_at = ? WHERE id = ?').run(size, now(), id)
   return { isNew: true }
 }
 
@@ -78,11 +82,19 @@ function refusal(status: number, message: string, code: string): HttpError {
   return new HttpError(status, message, { Connection: 'close' }, code)
 }
 
-function syncFolder(path: string): void {
-  const folder = openSync(path, 'r')
+// A new folder can be lost in a power cut until its parent is synced.
+async function syncParents(lastMade: string, firstMade: string): Promise<void> {
+  for (let made = lastMade; made.length >= firstMade.length; made = dirname(made)) await syncFolder(dirname(made))
+}
+
+async function syncFolder(path: string): Promise<void> {
+  const folder = await open(path, 'r')
   try {
-    fsyncSync(folder)
+    await folder.sync()
+  } catch (err) {
+    // Linux answers with one of these when a file system can't sync folders.
+    if (!['EINVAL', 'EBADF'].includes((err as NodeJS.ErrnoException).code ?? '')) throw err
   } finally {
-    closeSync(folder)
+    await folder.close()
   }
 }

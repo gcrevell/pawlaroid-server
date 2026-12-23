@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { createHash, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { open, type FileHandle } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import { connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,6 +11,7 @@ import { setImmediate } from 'node:timers/promises'
 import { after, before, beforeEach, test, type TestContext } from 'node:test'
 import { incomingDir, openPhotosDir } from '../server/photos/photos-dir.ts'
 import { receiveFile, type DeclaredFile } from '../server/photos/receive-file.ts'
+import { fileHandlePrototype } from './helpers/file-handle.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
 interface Settled {
@@ -80,12 +81,6 @@ function startUpload(contentLength: number, firstBytes: Buffer): Socket {
   socket.write(`PUT /api/test/file HTTP/1.1\r\nHost: localhost\r\nContent-Length: ${contentLength}\r\n\r\n`)
   socket.write(firstBytes)
   return socket
-}
-
-async function fileHandlePrototype(): Promise<FileHandle> {
-  const probe = await open(import.meta.filename)
-  await probe.close()
-  return Object.getPrototypeOf(probe) as FileHandle
 }
 
 async function assertRefused(res: Response, status: number, error: string, code: string): Promise<void> {

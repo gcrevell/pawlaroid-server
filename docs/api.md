@@ -35,7 +35,7 @@ Send `takenAt` with the offset of the place the photo was taken, because Pawlaro
 
 ## Storing an edit
 
-Storing an edit deletes the photo's older edits when `keepOlderEdits` is off, and its original when `edits` is `edit`. By default it deletes nothing. A file replaces only files of its own `type`, or the original it's the edited version of.
+Storing an edit deletes the photo's older edits when `keepOlderEdits` is off, and its original when `edits` is `edit`. By default it deletes nothing, and `keepOlderEdits` has no effect while `edits` is `original`. A file replaces only files of its own `type`, or the original it's the edited version of.
 
 Uploads can finish in any order, because a newer edit is one described later, not one uploaded later. Only an edit in the photo's newest description replaces anything, so one described before a revert leaves the original alone. With `keepOlderEdits` off, an edit that arrives after a newer one is stored gets 201 but isn't kept, unless it was first described with an older `modifiedAt`. That one stays until the next edit is stored.
 

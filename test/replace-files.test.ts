@@ -191,6 +191,17 @@ test('an edit that arrives late replaces no other edit until the newest one is s
   assert.deepEqual(kept(), ['edit 5', 'original'])
 })
 
+test('with just the original, an edit that still arrives replaces nothing and is kept', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await describe([photo, edit1])
+  await store([photo, edit2])
+  await describe([photo, edit3])
+  save('edits', 'original')
+  assert.deepEqual([await put(edit1), await put(edit3)], [201, 201])
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'edit 3', 'original'])
+})
+
 test('two edits in one description do not replace each other', async (t) => {
   const { save, store, kept } = await setUp(t)
   save('keepOlderEdits', false)

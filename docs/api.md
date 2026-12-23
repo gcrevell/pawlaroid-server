@@ -21,7 +21,9 @@ An image gets `PAWLAROID_VERSION` from the build argument of the same name: `doc
 
 ## Describing a photo
 
-In `POST /api/v1/assets`, `cloudId`, `burstId`, `takenAt`, `modifiedAt`, `location`, `width`, `height` and `durationMs` can be null. `mediaType` is `image`, `video` or `audio`. The times are ISO 8601 with an offset, and `location` is `{ "latitude", "longitude" }`.
+In `POST /api/v1/assets`, `cloudId`, `burstId`, `takenAt`, `modifiedAt`, `location`, `width`, `height` and `durationMs` can be null. `mediaType` is `image`, `video` or `audio`. The times are ISO 8601 with an offset, like `2026-12-06T18:20:00-06:00` (`-0600` is refused), and `location` is `{ "latitude", "longitude" }`.
+
+Send `takenAt` with the offset of the place the photo was taken, because Pawlaroid files the photo under its local date. A time in UTC, with `Z`, is accepted too, but can put a photo taken near midnight under the wrong day. `modifiedAt` can use any offset. `mediaSubtypes` and `burstSelection` are PhotoKit's raw values, and they, `width`, `height` and `durationMs` are whole numbers, 0 or more. An empty string is refused, so send null for a photo with no cloud ID, and so is a `size` of 0.
 
 `files` needs at least one file, and can't list the same `type` and `sha256` twice. `size` is in bytes and `sha256` is 64 hexadecimal digits. A file's `type` is one of:
 

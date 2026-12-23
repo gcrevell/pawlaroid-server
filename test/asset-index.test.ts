@@ -42,8 +42,8 @@ async function listedIds(res: Response): Promise<number[]> {
   return ((await res.json()) as { assets: { id: number }[] }).assets.map(({ id }) => id)
 }
 
-async function withStream(stream: () => AsyncIterable<string>, run: (app: StartedApp, logged: () => string) => Promise<void>): Promise<void> {
-  const routes: Route[] = [{ method: 'GET', path: '/api/stream', auth: 'public', handle: () => ({ stream: stream() }) }]
+async function withStream(stream: (req: IncomingMessage) => AsyncIterable<string> | Promise<AsyncIterable<string>>, run: (app: StartedApp, logged: () => string) => Promise<void>): Promise<void> {
+  const routes: Route[] = [{ method: 'GET', path: '/api/stream', auth: 'public', handle: async ({ req }) => ({ stream: await stream(req) }) }]
   const app = await startApp({ routes })
   const write = mock.method(process.stderr, 'write', () => true)
   try {
@@ -124,7 +124,34 @@ for (const encoding of ['identity', 'gzip']) {
     })
   })
 
-  test(`a list that fails partway is cut off and logged (${encoding})`, { timeout: 10_000 }, async () => {
+  test(`a client that has left before the stream starts reads nothing and logs nothing (${encoding})`, { timeout: 10_000 }, async () => {
+    const arrived = Promise.withResolvers<void>()
+    const left = Promise.withResolvers<void>()
+    let read = false
+    async function* unwanted(): AsyncGenerator<string> {
+      read = true
+      yield 'more'
+      await setImmediate()
+    }
+    const late = async (req: IncomingMessage): Promise<AsyncIterable<string>> => {
+      arrived.resolve()
+      await once(req.socket, 'close')
+      left.resolve()
+      return unwanted()
+    }
+    await withStream(late, async (app, logged) => {
+      const req = get(`${app.base}/api/stream`, { headers: { 'Accept-Encoding': encoding } })
+      req.on('error', () => {})
+      await arrived.promise
+      req.destroy()
+      await left.promise
+      await fetch(`${app.base}/api/other`)
+      assert.equal(logged(), '')
+      assert.equal(read, false)
+    })
+  })
+
+  test(`a list that fails partway is cut off and logged (${encoding})`,{ timeout: 10_000 }, async () => {
     async function* failing(): AsyncGenerator<string> {
       yield '{"assets":['
       await setImmediate()

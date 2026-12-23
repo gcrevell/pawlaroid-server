@@ -13,14 +13,27 @@ type ValueOf<Definition extends SettingDefinition> =
   : Definition extends { type: 'boolean' } ? boolean
   : string
 
+export type SettingValue = boolean | number | string
+
 export function serverSetting<Key extends KeyInScope<'server'>>(db: DatabaseSync, key: Key): ValueOf<Definitions[Key]> {
-  const row = db.prepare('SELECT value FROM settings WHERE user_id IS NULL AND key = ?').get(storedKey(key))
-  return savedOrDefault(key, row)
+  return savedOrDefault(key, serverRow(db, key))
 }
 
 export function accountSetting<Key extends KeyInScope<'account'>>(db: DatabaseSync, userId: number, key: Key): ValueOf<Definitions[Key]> {
-  const row = db.prepare('SELECT value FROM settings WHERE user_id = ? AND key = ?').get(userId, storedKey(key))
-  return savedOrDefault(key, row)
+  return savedOrDefault(key, accountRow(db, userId, key))
+}
+
+export function settingValue(db: DatabaseSync, userId: number, key: SettingKey): SettingValue {
+  const definition: SettingDefinition = settingDefinitions[key]
+  return savedOrDefault(key, definition.scope === 'server' ? serverRow(db, key) : accountRow(db, userId, key))
+}
+
+function serverRow(db: DatabaseSync, key: SettingKey): unknown {
+  return db.prepare('SELECT value FROM settings WHERE user_id IS NULL AND key = ?').get(storedKey(key))
+}
+
+function accountRow(db: DatabaseSync, userId: number, key: SettingKey): unknown {
+  return db.prepare('SELECT value FROM settings WHERE user_id = ? AND key = ?').get(userId, storedKey(key))
 }
 
 function storedKey(key: SettingKey): string {

@@ -1,20 +1,23 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { settingDefinitions, settingSections } from '../../settings/setting-definitions.ts'
 import type { SettingDefinition, SettingKey } from '../../settings/setting-definitions.ts'
-import { accountSetting, serverSetting } from '../../settings/stored-settings.ts'
+import { settingValue, type SettingValue } from '../../settings/stored-settings.ts'
+
+type Sent<Definition> = Definition extends unknown ? Omit<Definition, 'scope' | 'default'> : never
+
+export type SettingResponse = Sent<SettingDefinition> & { key: SettingKey, value: SettingValue }
+
+export type SectionResponse = Omit<(typeof settingSections)[number], 'settings'> & { settings: SettingResponse[] }
 
 export interface SettingsResponse {
-  settings: { id: string, name: string, icon: string, sections: object[] }[]
+  settings: { id: string, name: string, icon: string, sections: SectionResponse[] }[]
 }
 
 export function settingsResponse(db: DatabaseSync, userId: number): SettingsResponse {
-  const settingOf = (key: SettingKey): object => {
-    const definition: SettingDefinition = settingDefinitions[key]
-    const sent: Record<string, unknown> = { ...definition }
-    delete sent.scope
-    delete sent.default
-    const value = definition.scope === 'server' ? serverSetting(db, key as 'photoPath') : accountSetting(db, userId, key as 'edits')
-    return { key, ...sent, value }
+  const settingOf = (key: SettingKey): SettingResponse => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { scope, default: _default, ...sent }: SettingDefinition = settingDefinitions[key]
+    return { key, ...sent, value: settingValue(db, userId, key) }
   }
   return {
     settings: [{

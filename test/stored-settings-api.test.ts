@@ -1,11 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { v1Routes } from '../server/api/v1/routes.ts'
+import type { SectionResponse, SettingsResponse } from '../server/api/v1/settings-response.ts'
 import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
-interface Setting { key: string, value: unknown }
-interface Section { id: string, adminOnly?: true, settings: Setting[] }
 
 async function withApp(run: (app: StartedApp, cookie: string) => Promise<void>): Promise<void> {
   const app = await startApp({ routes: v1Routes })
@@ -17,15 +16,15 @@ async function withApp(run: (app: StartedApp, cookie: string) => Promise<void>):
   }
 }
 
-async function sectionsOf(app: StartedApp, cookie: string): Promise<Section[]> {
+async function sectionsOf(app: StartedApp, cookie: string): Promise<SectionResponse[]> {
   const res = await fetch(`${app.base}/api/v1/settings`, { headers: { Cookie: cookie } })
   assert.equal(res.status, 200)
-  const { settings } = await res.json() as { settings: { id: string, name: string, icon: string, sections: Section[] }[] }
+  const { settings } = await res.json() as SettingsResponse
   assert.deepEqual(settings.map(({ id, name, icon }) => ({ id, name, icon })), [{ id: 'backup', name: 'Backup settings', icon: 'upload' }])
   return settings[0].sections
 }
 
-function valuesOf(sections: Section[]): Record<string, unknown> {
+function valuesOf(sections: SectionResponse[]): Record<string, unknown> {
   return Object.fromEntries(sections.flatMap((section) => section.settings).map(({ key, value }) => [key, value]))
 }
 
@@ -86,7 +85,8 @@ test('a setting has what a client needs to show it, and nothing it lacks', () =>
     value: true,
     disabledWhen: { key: 'videos', is: false, message: 'Skipped while Videos is off.' },
   })
-  const edits = uploads.settings.find(({ key }) => key === 'edits') as Setting & { options: { value: string, warning?: string }[] }
+  const edits = uploads.settings.find(({ key }) => key === 'edits')
+  assert.ok(edits && 'options' in edits)
   assert.deepEqual(edits.options.map(({ value, warning }) => [value, warning !== undefined]), [['both', false], ['edit', true], ['original', false]])
   assert.equal(JSON.stringify(uploads).includes('"scope"'), false)
   assert.equal(JSON.stringify(uploads).includes('"default"'), false)
@@ -108,4 +108,12 @@ test('someone who is not an admin gets the files section too', () => withApp(asy
 test('a request with no session gets 401', () => withApp(async (app) => {
   const res = await fetch(`${app.base}/api/v1/settings`)
   assert.equal(res.status, 401)
+}))
+
+test('a saved server setting shows for every account, whatever another account saved under its key', () => withApp(async (app, cookie) => {
+  const sam = await signInAsSam(app)
+  const alex = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
+  app.db.prepare(`INSERT INTO settings (user_id, key, value, updated_at) VALUES (NULL, 'max_file_size_bytes', '2147483648', 0), (?, 'max_file_size_bytes', '3221225472', 0)`).run(alex.id)
+  assert.equal(valuesOf(await sectionsOf(app, cookie)).maxFileSizeBytes, 2 * 1024 ** 3)
+  assert.equal(valuesOf(await sectionsOf(app, sam)).maxFileSizeBytes, 2 * 1024 ** 3)
 }))

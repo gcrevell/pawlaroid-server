@@ -1,8 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import type { FileHandle } from 'node:fs/promises'
+import fsPromises, { type FileHandle } from 'node:fs/promises'
 import { request } from 'node:http'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -25,7 +26,12 @@ async function setUp(t: TestContext) {
   const photosDir = mkdtempSync(join(tmpdir(), 'pawlaroid-upload-'))
   openPhotosDir(photosDir)
   const clock = { t: 5 }
-  const app = await startApp({ routes: v1Routes, photosDir, now: () => clock.t })
+  const space = { free: Infinity, asked: [] as string[] }
+  const freeBytes = (dir: string) => {
+    space.asked.push(dir)
+    return Promise.resolve(space.free)
+  }
+  const app = await startApp({ routes: v1Routes, photosDir, now: () => clock.t, freeBytes })
   t.after(async () => {
     await app.close()
     rmSync(photosDir, { recursive: true, force: true })
@@ -62,7 +68,8 @@ async function setUp(t: TestContext) {
       return answer.promise
     }
   }
-  return { base: app.base, db, photosDir, clock, headers, declare, urlOf, put, startPut, files, rows }
+  const incoming = () => readdirSync(incomingDir(photosDir))
+  return { base: app.base, db, photosDir, clock, space, headers, declare, urlOf, put, startPut, files, incoming, rows }
 }
 
 // Runs sync in place of each folder's fsync, and gives it the folder's inode.
@@ -211,4 +218,58 @@ test('a file system that cannot sync folders still stores files, and any other e
   assert.equal((await put()).status, 201)
   assert.deepEqual(rows().map(({ storedAt }) => storedAt), [5, 5])
   assert.ok(syncs.calls.every((call) => (call.this as FileHandle).fd === -1))
+})
+
+test('a file is refused without room for it plus 1 GiB, and stored once there is', async (t) => {
+  const { db, photosDir, space, declare, put, files, incoming, rows } = await setUp(t)
+  declare()
+  space.free = photo.length + 1024 ** 3 - 1
+  const res = await put()
+  assert.deepEqual([res.status, (await res.json() as { code: string }).code, res.headers.get('connection')], [507, 'not_enough_space', 'close'])
+  assert.deepEqual([space.asked, files(), incoming(), rows()[0].storedAt], [[photosDir], [], [], null])
+  assert.deepEqual({ ...db.prepare('SELECT path FROM asset_files').get() }, { path: null })
+  space.free++
+  assert.equal((await put()).status, 201)
+  assert.deepEqual([files(), rows()[0].storedAt], [[photoPath], 5])
+})
+
+const diskFull = Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })
+const failures = [
+  ['opening the temporary file', () => fsPromises, 'open'],
+  ['writing', fileHandlePrototype, 'appendFile'],
+  ['syncing the file', fileHandlePrototype, 'sync'],
+  ['making the folder', () => fsPromises, 'mkdir'],
+  ['moving it into place', () => fsPromises, 'rename'],
+] as const
+
+for (const [where, target, name] of failures) {
+  test(`a disk that fills up while ${where} gets 507 and leaves nothing incoming, and the next try stores the file`, async (t) => {
+    const { declare, put, incoming, rows } = await setUp(t)
+    declare()
+    // Only the first call fails: a mock that ran out of times would leave the wrapper behind in the module's exports.
+    t.mock.method(await target() as unknown as Record<string, () => unknown>, name).mock.mockImplementationOnce(() => Promise.reject(diskFull))
+    syncBuiltinESMExports()
+    t.after(() => {
+      t.mock.restoreAll()
+      syncBuiltinESMExports()
+    })
+    const res = await put()
+    assert.deepEqual([res.status, (await res.json() as { code: string }).code, res.headers.get('connection')], [507, 'disk_full', 'close'])
+    assert.deepEqual([incoming(), rows()[0].storedAt], [[], null])
+    assert.equal((await put()).status, 201)
+  })
+}
+
+test('a disk that fills up while syncing the folder gets 507 too', async (t) => {
+  const { declare, put, incoming, rows } = await setUp(t)
+  declare()
+  let fails = true
+  await mockFolderSync(t, () => {
+    if (fails) throw diskFull
+  })
+  const res = await put()
+  assert.deepEqual([res.status, (await res.json() as { code: string }).code, res.headers.get('connection')], [507, 'disk_full', 'close'])
+  assert.deepEqual([incoming(), rows()[0].storedAt], [[], null])
+  fails = false
+  assert.equal((await put()).status, 201)
 })

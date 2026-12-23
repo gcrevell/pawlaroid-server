@@ -9,6 +9,7 @@ export interface AppContext {
   photosDir: string
   setupCode: string | undefined
   now: () => number
+  freeBytes: (dir: string) => Promise<number>
   settings: Settings
   cookies: SessionCookies
   signInLimiter: SignInLimiter

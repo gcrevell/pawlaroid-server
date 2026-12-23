@@ -4,6 +4,8 @@ import { hasAccounts } from './accounts/has-accounts.ts'
 import { newSetupCode } from './accounts/setup-code.ts'
 import { v1Routes } from './api/v1/routes.ts'
 import { createApp } from './app.ts'
+import { configDir } from './config-dir.ts'
+import { ConfigLockError, lockConfigDir } from './config-lock.ts'
 import { DatabaseError } from './db/database-error.ts'
 import { databaseFile, openDatabase } from './db/open-database.ts'
 import { openPhotosDir, photosDir } from './photos/photos-dir.ts'
@@ -17,6 +19,15 @@ import { webDir } from './web-files.ts'
 function fail(message: string): never {
   process.stderr.write(`Pawlaroid didn't start. ${message}\n`)
   process.exit(1)
+}
+
+function lock(dir: string): ReturnType<typeof lockConfigDir> {
+  try {
+    return lockConfigDir(dir)
+  } catch (err) {
+    if (err instanceof ConfigLockError) fail(err.message)
+    throw err
+  }
 }
 
 function load(file: string): ReturnType<typeof loadSettings> {
@@ -47,6 +58,9 @@ function openPhotos(dir: string): void {
 }
 
 if (!existsSync(webDir)) fail("Pawlaroid's web UI isn't built. Run npm run build, then start it again.")
+
+// Nothing else touches the folders until this is held, and closing it on SIGTERM is what keeps it from being garbage collected.
+const configLock = lock(configDir())
 
 const file = settingsFile()
 const { settings, created } = load(file)
@@ -79,5 +93,6 @@ process.on('SIGTERM', () => {
   server.close()
   server.closeAllConnections()
   db.close()
+  configLock.close()
   process.exit(0)
 })

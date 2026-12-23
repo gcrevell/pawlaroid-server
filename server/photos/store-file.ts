@@ -92,7 +92,7 @@ async function syncFolder(path: string): Promise<void> {
   try {
     await folder.sync()
   } catch (err) {
-    // Linux answers with one of these when a file system can't sync folders.
+    // A system answers with one of these when its file system can't sync folders.
     if (!['EINVAL', 'EBADF'].includes((err as NodeJS.ErrnoException).code ?? '')) throw err
   } finally {
     await folder.close()

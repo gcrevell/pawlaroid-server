@@ -58,7 +58,7 @@ function updateAsset(db: DatabaseSync, id: number, fields: AssetFields, now: num
       represents_burst = :representsBurst,
       taken_at = :takenAt,
       taken_offset_minutes = :takenOffsetMinutes,
-      modified_at = :modifiedAt,
+      modified_at = coalesce(:modifiedAt, modified_at),
       latitude = :latitude,
       longitude = :longitude,
       width = :width,

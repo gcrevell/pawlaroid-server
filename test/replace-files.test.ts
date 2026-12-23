@@ -43,21 +43,21 @@ async function setUp(t: TestContext) {
   const headers = { Authorization: `Bearer ${addDeviceSession(db, alex, addDevice(db, alex), 0)}` }
   const save = (key: SettingKey, value: SettingValue, userId = alex) => storeSettings(db, userId, [{ key, value }], 0)
 
-  // Every description is of the same photo, a second after the one before.
-  const describe = async (files: SentFile[], modifiedAt: string | null = null) => {
+  // Each description comes a second after the one before, and the first photo described has to be photo 1.
+  const describe = async (files: SentFile[], modifiedAt: string | null = null, id = 1) => {
     clock.t += 1000
     const res = await fetch(`${app.base}/api/v1/assets`, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        cloudId: 'cloud-1', localId: 'local-1', originalFilename: 'IMG_0001.HEIC', mediaType: 'image', mediaSubtypes: 0,
+        cloudId: `cloud-${id}`, localId: `local-${id}`, originalFilename: 'IMG_0001.HEIC', mediaType: 'image', mediaSubtypes: 0,
         burstId: null, burstSelection: 0, representsBurst: false, takenAt: null, modifiedAt, location: null,
         width: null, height: null, durationMs: null, favorite: false, hidden: false, files,
       }),
     })
     assert.ok(res.ok)
   }
-  const put = async ({ sha256, content }: SentFile, body = content) =>
-    (await fetch(`${app.base}/api/v1/assets/1/files/${sha256}`, { method: 'PUT', headers, body })).status
+  const put = async ({ sha256, content }: SentFile, body = content, id = 1) =>
+    (await fetch(`${app.base}/api/v1/assets/${id}/files/${sha256}`, { method: 'PUT', headers, body })).status
   const store = async (files: SentFile[], modifiedAt?: string) => {
     await describe(files, modifiedAt)
     for (const file of files) await put(file)
@@ -129,13 +129,30 @@ test('nothing is deleted when a setting changes, or when an edit fails its check
   assert.deepEqual(kept(), ['edit 2'])
 })
 
-test('when an older edit arrives after a newer one, the newer one stays', async (t) => {
-  const { save, describe, put, kept } = await setUp(t)
+test("a photo's edit leaves the files of another photo alone", async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  await store([photo])
+  await describe([edit1])
+  const others = [sentFile('photo', 'other original'), sentFile('fullSizePhoto', 'other edit')]
+  await describe(others, null, 2)
+  for (const other of others) assert.equal(await put(other, other.content, 2), 201)
   save('keepOlderEdits', false)
-  await describe([photo, edit1])
-  await describe([photo, edit2])
-  assert.deepEqual([await put(edit2), await put(edit1)], [201, 201])
-  assert.deepEqual(kept(), ['edit 2'])
+  save('edits', 'edit')
+  assert.equal(await put(edit1), 201)
+  assert.deepEqual(kept(), ['edit 1', 'other edit', 'other original'])
+  await store([edit2])
+  assert.deepEqual(kept(), ['edit 2', 'other edit', 'other original'])
+})
+
+test('when an older edit arrives after a newer one, the newer one stays, and the older one only with older edits kept', async (t) => {
+  for (const keepsOlder of [true, false]) {
+    const { save, describe, put, kept } = await setUp(t)
+    save('keepOlderEdits', keepsOlder)
+    await describe([photo, edit1])
+    await describe([photo, edit2])
+    assert.deepEqual([await put(edit2), await put(edit1)], [201, 201])
+    assert.deepEqual(kept(), keepsOlder ? ['edit 1', 'edit 2'] : ['edit 2'])
+  }
 })
 
 test('an older edit is kept while the newer one is still missing', async (t) => {
@@ -157,6 +174,21 @@ test('an edit that arrives after the photo was reverted leaves the original alon
   await store([photo])
   assert.equal(await put(edit1), 201)
   assert.deepEqual(kept(), ['edit 1', 'original'])
+})
+
+test('an edit that arrives late replaces no other edit until the newest one is stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  const [day1, day2, day3, day5] = [1, 2, 3, 5].map((day) => `2026-12-0${day}T00:00:00Z`)
+  await store([photo, edit1], day1)
+  await describe([photo, edit2], day2)
+  const edit5 = sentFile('fullSizePhoto', 'edit 5')
+  await describe([edit5], day5)
+  await store([photo, edit3], day3)
+  assert.equal(await put(edit2), 201)
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'edit 3', 'original'])
+  assert.equal(await put(edit5), 201)
+  assert.deepEqual(kept(), ['edit 5', 'original'])
 })
 
 test('two edits in one description do not replace each other', async (t) => {
@@ -247,7 +279,7 @@ test('an edit sent again while its old file is being deleted is stored', async (
     syncBuiltinESMExports()
   })
   const second = put(edit2)
-  await deleting.promise
+  await Promise.race([deleting.promise, second])
   await describe([edit1])
   const first = put(edit1)
   await Promise.race([first, setTimeout(200)])

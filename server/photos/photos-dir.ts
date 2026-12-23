@@ -8,8 +8,10 @@ export function photosDir(env: NodeJS.ProcessEnv = process.env): string {
   return resolve(env.PAWLAROID_PHOTOS_DIR || 'photos')
 }
 
+export const incomingName = '.incoming'
+
 export function incomingDir(dir: string): string {
-  return join(dir, '.incoming')
+  return join(dir, incomingName)
 }
 
 export function openPhotosDir(dir: string): void {

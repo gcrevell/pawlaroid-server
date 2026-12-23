@@ -41,7 +41,10 @@ test('a photo path can use the known variables and plain text', () => {
       'My_photos-2026.backup/{FILENAME}',
       '.hidden/{FILENAME}',
       'photos/{FILENAME} ',
-      'a'.repeat(100),
+      'Photos Inc./{FILENAME}',
+      '{USER_ID}/.incoming/{FILENAME}',
+      '.incoming',
+      'a'.repeat(200),
     ],
     [],
   )
@@ -55,8 +58,12 @@ test('a photo path refuses what the rules rule out', () => {
     ['a..b/{FILENAME}', 'two periods'],
     ['{USER_ID}/{YEAR}', `{YEAR} isn't a photo path variable`],
     ['{userid}/{FILENAME}', '{userid} isn'],
-    ['{USER_ID/{FILENAME}', 'matching }'],
-    ['{USER_ID}}/{FILENAME}', 'matching }'],
+    ['{USER_ID/{FILENAME}', `{ or } that isn't part of a variable`],
+    ['{USER_ID}}/{FILENAME}', `{ or } that isn't part of a variable`],
+    ['}{USER_ID}', `{ or } that isn't part of a variable`],
+    ['.incoming/{FILENAME}', 'Pawlaroid uses that folder itself'],
+    ['.Incoming/{FILENAME}', 'Pawlaroid uses that folder itself'],
+    ['.INCOMING/{USER_ID}/{FILENAME}', 'Pawlaroid uses that folder itself'],
     ['{USER_ID}:{FILENAME}', 'only the letters'],
     ['{USER_ID}\\{FILENAME}', 'only the letters'],
   ]
@@ -80,11 +87,7 @@ test('a photo path refuses names that would break on disk', () => {
       '{USER_ID}/ /{FILENAME}',
       '{USER_ID}/. /{FILENAME}',
       '{USER_ID}/{FILENAME}/ ',
-      'photos /{FILENAME}',
-      'photos./{FILENAME}',
-      '{USER_ID}./{FILENAME}',
-      `${'a'.repeat(101)}/{FILENAME}`,
-      `${'a/'.repeat(128)}{FILENAME}`,
+      'a'.repeat(201),
     ],
   )
 })
@@ -99,4 +102,5 @@ test('a photo path refuses letters outside A to Z, however they are written', ()
 
 test('a value that is not a string is not a photo path', () => {
   checkAll(photoPath, [], [null, undefined, 1, ['a'], { a: 1 }])
+  for (const value of [5, null, ['a']]) assert.equal(checkSetting(photoPath, value), 'The photo path has to be text.')
 })

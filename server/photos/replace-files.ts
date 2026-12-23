@@ -60,8 +60,9 @@ function replacedBy(db: DatabaseSync, fileId: number): StoredFile[] {
   const edit = stored.find(({ id }) => id === fileId)
   if (!edit || !originalOf.has(edit.type) || edit.declaredAt === outdated) return []
 
-  const replacesEdits = !accountSetting(db, userId, 'keepOlderEdits')
-  const replacesOriginal = accountSetting(db, userId, 'edits') === 'edit'
+  const edits = accountSetting(db, userId, 'edits')
+  const replacesEdits = edits !== 'original' && !accountSetting(db, userId, 'keepOlderEdits')
+  const replacesOriginal = edits === 'edit'
   // Uploads finish in any order, so an edit that isn't in the newest description replaces nothing, and may be replaced already.
   if (edit.declaredAt < newest) {
     const isReplaced = stored.some(({ type, declaredAt }) => type === edit.type && declaredAt > edit.declaredAt)

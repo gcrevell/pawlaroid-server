@@ -48,3 +48,64 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+
+  # An open PR's branch as an image, for a deploy to run before it merges. PRs
+  # from forks get a read-only token, so they skip it.
+  branch-image:
+    name: Push branch image
+    needs: [test, typecheck, lint]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    # It runs on a Raspberry Pi, so the image is built natively on arm64.
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+      packages: write
+      # To check the PR is still open before leaving an image for it.
+      pull-requests: read
+    # Shared with branch-cleanup.yml, so a close waits for an in-flight publish
+    # instead of racing it and leaving an image behind.
+    concurrency:
+      group: branch-build-${{ github.head_ref }}
+      cancel-in-progress: true
+    steps:
+      # The branch itself, not the PR's test merge: the image is what the branch
+      # holds, whatever main has moved on to.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # No provenance attestation: it would add untagged versions, which deleting
+      # the tag leaves behind.
+      - name: Build and push
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          BRANCH: ${{ github.head_ref }}
+          RUN: ${{ github.run_number }}
+        run: |
+          tag="$(node scripts/branch-build.ts --image-tag --branch "$BRANCH" --run "$RUN")"
+          docker build --platform linux/arm64 --provenance=false \
+            --build-arg "PAWLAROID_VERSION=$tag" \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label "org.opencontainers.image.version=$tag" \
+            -t "$IMAGE:$tag" .
+          docker push "$IMAGE:$tag"
+
+      - name: Delete the branch's older images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          RUN: ${{ github.run_number }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/branch-build.ts --prune --branch "$BRANCH" --run "$RUN" --pr "$PR"

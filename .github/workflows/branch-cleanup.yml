@@ -1,0 +1,40 @@
+# Deletes a branch's images when its pull request closes, merged or not. ci.yml
+# pushes them while the PR is open. Nothing else removes them, and an image that
+# outlives its branch is something a deploy can run from code nobody can find.
+name: Branch cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    name: Delete branch images
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # Shared with ci.yml's branch-image job. Not cancel-in-progress: a publish
+    # still running when the PR closes finishes first, then gets deleted here.
+    concurrency:
+      group: branch-build-${{ github.head_ref }}
+      cancel-in-progress: false
+    steps:
+      # The base branch, not the PR: a closed-without-merging PR's merge ref may
+      # be gone. No npm ci either -- the script needs only node and gh.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.base_ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Delete this branch's images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/branch-build.ts --delete --branch "$BRANCH"

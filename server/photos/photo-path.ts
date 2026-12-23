@@ -14,7 +14,7 @@ interface PathUser {
   username: string
 }
 
-type PathFile = Pick<AssetFields['files'][number], 'type' | 'originalFilename' | 'uti'>
+export type PathFile = Pick<AssetFields['files'][number], 'type' | 'originalFilename' | 'uti'>
 
 // A name on disk can be 255 bytes. The rest is room for a number, _edited and an extension.
 const maxNameLength = 200

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { addAsset, addAssetFile } from './helpers/add-asset.ts'
 import { addDevice, addDeviceSession } from './helpers/add-device.ts'
-import { createAccount } from './helpers/sign-in.ts'
+import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
 
 const alex = 1
@@ -79,6 +79,31 @@ test('only stored files are listed, as lowercase hex, and the time as ISO 8601',
   assert.deepEqual(await found(await lookup({ cloudIds: [], localIds: ['local-1'] })), [
     { cloudId: null, localId: 'local-1', id, modifiedAt: '2026-12-06T18:20:00.000Z', files: [{ type: 'photo', sha256: 'ab'.repeat(32) }] },
   ])
+}))
+
+test('each asset gets its own files, in order of id', () => withApp(async (app, deviceId, lookup) => {
+  const first = addAsset(app.db, alex, { deviceId, localId: 'local-1' })
+  const second = addAsset(app.db, alex, { deviceId, localId: 'local-2' })
+  const third = addAsset(app.db, alex, { deviceId, localId: 'local-3' })
+  addAssetFile(app.db, third, { type: 'photo', sha256: Buffer.alloc(32, 3), storedAt: 5 })
+  addAssetFile(app.db, first, { type: 'photo', sha256: Buffer.alloc(32, 1), storedAt: 5 })
+  addAssetFile(app.db, first, { type: 'pairedVideo', sha256: Buffer.alloc(32, 2), storedAt: 5 })
+  assert.deepEqual(await found(await lookup({ cloudIds: [], localIds: ['local-3', 'local-2', 'local-1'] })), [
+    { cloudId: null, localId: 'local-1', id: first, modifiedAt: null, files: [{ type: 'photo', sha256: '01'.repeat(32) }, { type: 'pairedVideo', sha256: '02'.repeat(32) }] },
+    { cloudId: null, localId: 'local-2', id: second, modifiedAt: null, files: [] },
+    { cloudId: null, localId: 'local-3', id: third, modifiedAt: null, files: [{ type: 'photo', sha256: '03'.repeat(32) }] },
+  ])
+}))
+
+test('a cookie session gets 403 device_token_required', () => withApp(async (app) => {
+  const cookie = sessionToken(await signIn(app))
+  const res = await fetch(`${app.base}/api/v1/assets/lookup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: `pawlaroid_session=${cookie}` },
+    body: JSON.stringify({ cloudIds: [], localIds: [] }),
+  })
+  assert.equal(res.status, 403)
+  assert.equal(((await res.json()) as { code: string }).code, 'device_token_required')
 }))
 
 test('500 IDs are fine and 501 get too_many_ids', () => withApp(async (_app, _deviceId, lookup) => {

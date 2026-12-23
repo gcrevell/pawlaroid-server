@@ -35,6 +35,11 @@ test('GET /settings sends someone who isn\'t signed in to the sign-in page, with
   }
 })
 
+test('without JavaScript the Settings page says it needs it', async () => {
+  const html = await (await fetch(`${app.base}/settings`, { headers })).text()
+  assert.match(html, /<noscript>Changing your settings needs JavaScript\. Turn it on, then reload this page\.<\/noscript>/)
+})
+
 test('every file the Settings page loads is served', async () => {
   const html = await (await fetch(`${app.base}/settings`, { headers })).text()
   const links = [...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(([, link]) => link)

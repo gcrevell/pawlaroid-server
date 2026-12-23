@@ -1,14 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import type { FileHandle } from 'node:fs/promises'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { incomingDir, openPhotosDir } from '../server/photos/photos-dir.ts'
 import { addAsset, addAssetFile, type AssetFileOptions } from './helpers/add-asset.ts'
 import { addDevice, addDeviceSession } from './helpers/add-device.ts'
+import { fileHandlePrototype } from './helpers/file-handle.ts'
 import { startApp } from './helpers/start-app.ts'
 
 const alex = 1
@@ -62,6 +65,14 @@ async function setUp(t: TestContext) {
   return { base: app.base, db, photosDir, clock, headers, declare, urlOf, put, startPut, files, rows }
 }
 
+// Runs sync in place of each folder's fsync, and gives it the folder's inode.
+async function mockFolderSync(t: TestContext, sync: (ino: number) => void | Promise<void>) {
+  return t.mock.method(await fileHandlePrototype(), 'sync', async function (this: FileHandle) {
+    const stats = await this.stat()
+    if (stats.isDirectory()) await sync(stats.ino)
+  }).mock
+}
+
 test('a declared photo is stored at its path, and the lookup lists it', async (t) => {
   const { base, photosDir, headers, declare, put, files, rows } = await setUp(t)
   declare()
@@ -77,14 +88,15 @@ test('a declared photo is stored at its path, and the lookup lists it', async (t
   assert.deepEqual(assets.map((asset) => asset.files), [[{ type: 'photo', sha256 }]])
 })
 
-test('sending a stored photo again gets 200 and leaves it alone, with the hash in either case', async (t) => {
+test('sending to a stored photo gets 200 without receiving the body, with the hash in either case', async (t) => {
   const { photosDir, clock, declare, urlOf, put, files, rows } = await setUp(t)
   declare()
   await put()
   const { ino, mtimeMs } = statSync(join(photosDir, photoPath))
   clock.t = 9
-  const res = await put(photo, urlOf(undefined, sha256.toUpperCase()))
+  const res = await put(Buffer.from('a phony'), urlOf(undefined, sha256.toUpperCase()))
   assert.deepEqual([res.status, res.headers.get('connection')], [200, 'close'])
+  assert.ok(readFileSync(join(photosDir, photoPath)).equals(photo))
   const after = statSync(join(photosDir, photoPath))
   assert.deepEqual([after.ino, after.mtimeMs, rows()[0].storedAt, files()], [ino, mtimeMs, 5, [photoPath]])
 })
@@ -125,6 +137,7 @@ test('two uploads of one file at once both succeed and leave one file', async (t
 })
 
 test('two types with the same hash are both stored, one after the other or at once', async (t) => {
+  await mockFolderSync(t, () => setTimeout(50))
   for (const atOnce of [false, true]) {
     const { declare, put, startPut, files, rows } = await setUp(t)
     declare()
@@ -158,14 +171,44 @@ test('a file described with another size while it uploads keeps the size that wa
   assert.deepEqual(rows(), [{ type: 'photo', size: photo.length, storedAt: 5 }])
 })
 
-test('a file whose row cannot be updated is deleted, and the next try stores it', async (t) => {
+test('a file whose row cannot be updated is not stored but stays on disk, and the next try stores it', async (t) => {
   t.mock.method(process.stderr, 'write', () => true)
-  const { db, declare, put, files } = await setUp(t)
+  const { db, declare, put, files, rows } = await setUp(t)
   declare()
   db.exec(`CREATE TRIGGER refuse BEFORE UPDATE OF stored_at ON asset_files BEGIN SELECT RAISE(ABORT, 'refused'); END`)
   assert.equal((await put()).status, 500)
-  assert.deepEqual(files(), [])
+  assert.deepEqual([files(), rows()[0].storedAt], [[photoPath], null])
   db.exec('DROP TRIGGER refuse')
   assert.equal((await put()).status, 201)
-  assert.deepEqual(files(), [photoPath])
+  assert.deepEqual([files(), rows()[0].storedAt], [[photoPath], 5])
+})
+
+test("the file's folder is synced, and so are the parents of new folders", async (t) => {
+  const { photosDir, declare, put } = await setUp(t)
+  const synced: number[] = []
+  await mockFolderSync(t, (ino) => { synced.push(ino) })
+  const inodes = (...folders: string[]) => folders.map((folder) => statSync(join(photosDir, folder)).ino)
+  declare()
+  await put()
+  assert.deepEqual(synced.splice(0), inodes('1/1970/01', '1/1970', '1', ''))
+  declare({ type: 'fullSizePhoto' })
+  await put()
+  assert.deepEqual(synced, inodes('1/1970/01'))
+})
+
+test('a file system that cannot sync folders still stores files, and any other error does not', async (t) => {
+  t.mock.method(process.stderr, 'write', () => true)
+  const { declare, put, rows } = await setUp(t)
+  let code = 'EIO'
+  const syncs = await mockFolderSync(t, () => { throw Object.assign(new Error(code), { code }) })
+  declare()
+  assert.equal((await put()).status, 500)
+  assert.equal(rows()[0].storedAt, null)
+  code = 'EINVAL'
+  assert.equal((await put()).status, 201)
+  code = 'EBADF'
+  declare({ type: 'fullSizePhoto' })
+  assert.equal((await put()).status, 201)
+  assert.deepEqual(rows().map(({ storedAt }) => storedAt), [5, 5])
+  assert.ok(syncs.calls.every((call) => (call.this as FileHandle).fd === -1))
 })

@@ -19,7 +19,7 @@ An image gets `PAWLAROID_VERSION` from the build argument of the same name: `doc
 
 ## Signing in
 
-Everything under the API needs the session cookie or a bearer token (`Authorization: Bearer <token>`, where the token is a session token like the cookie's), except `info`, setup and sign-in. A request with an `Authorization` header is judged by it alone, even if it also has a cookie, and any scheme but `Bearer` gets 401. Without a valid credential the API answers 401, and clears a cookie that no longer matches a session; a request that used a bearer token never gets `Set-Cookie`. A person who isn't an admin gets 403 from an endpoint that is for admins only.
+Everything under the API needs the session cookie or a bearer token (`Authorization: Bearer <token>`, where the token is a session token like the cookie's), except `info`, setup and sign-in. A request with an `Authorization` header is judged by it alone, even if it also has a cookie, and any scheme but `Bearer` gets 401. Without a valid credential the API answers 401, and clears a cookie that no longer matches a session; a request that used a bearer token never gets `Set-Cookie`. A person who isn't an admin gets 403 from an endpoint that is for admins only. An endpoint that is for the app only, such as a photo upload, answers 403 with the code `device_token_required` to a cookie, or to a bearer token that isn't a paired device's. It sends `Connection: close` with that 403 and with its 401. The server then reads and drops what the client is still sending for up to 2 seconds, so the client gets the answer, before it hangs up.
 
 Pawlaroid clears expired sessions when it starts.
 

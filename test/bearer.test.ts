@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { signedIn } from '../server/api/api-request.ts'
+import { signedIn, signedInDevice } from '../server/api/api-request.ts'
 import type { Route } from '../server/api/route.ts'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { createSession, sessionLifetime } from '../server/sessions/sessions.ts'
@@ -12,10 +12,13 @@ const minute = 60 * 1000
 const hour = 60 * minute
 const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 const deviceIdRoute: Route = { method: 'GET', path: '/test/device-id', handle: (request) => ({ body: { deviceId: signedIn(request).deviceId } }) }
+const deviceOnlyRoute: Route = { method: 'GET', path: '/api/test/device-only', auth: 'device', handle: (request) => ({ body: { deviceId: signedInDevice(request).deviceId } }) }
+
+const deviceUploadRoutes: Route[] = ['POST', 'PUT'].map((method) => ({ method, path: '/api/test/device-upload', auth: 'device', handle: () => ({ status: 204 }) }))
 
 async function withApp(run: (app: StartedApp, bearerToken: string, cookieToken: string, clock: { t: number }) => Promise<void>): Promise<void> {
   const clock = { t: 0 }
-  const app = await startApp({ routes: [...v1Routes, deviceIdRoute], now: () => clock.t })
+  const app = await startApp({ routes: [...v1Routes, deviceIdRoute, deviceOnlyRoute, ...deviceUploadRoutes], now: () => clock.t })
   try {
     await createAccount(app)
     const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
@@ -161,4 +164,53 @@ test('a request knows its session’s device, or null for a browser session', ()
   assert.equal(await deviceId({ Authorization: `Bearer ${token}` }), id)
   assert.equal(await deviceId({ Authorization: `Bearer ${bearer}` }), null)
   assert.equal(await deviceId({ Cookie: `pawlaroid_session=${cookie}` }), null)
+}))
+
+const notDevice = { error: 'Upload photos from the Pawlaroid app.', code: 'device_token_required' }
+
+test('a route for devices lets a device’s token through and shows its device', () => withApp(async (app) => {
+  const token = addSession(app)
+  const { id } = app.db.prepare('SELECT id FROM devices').get() as { id: number }
+  const res = await get(app, '/api/test/device-only', { Authorization: `Bearer ${token}` })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { deviceId: id })
+}))
+
+test('a route for devices refuses a cookie, and a cookie’s token as a bearer token, and closes the connection', () => withApp(async (app, bearer, cookie) => {
+  const credentials: Record<string, string>[] = [{ Cookie: `pawlaroid_session=${cookie}` }, { Authorization: `Bearer ${bearer}` }]
+  for (const headers of credentials) {
+    const res = await get(app, '/api/test/device-only', headers)
+    assert.equal(res.status, 403)
+    assert.deepEqual(await res.json(), notDevice)
+    assert.equal(res.headers.get('connection'), 'close')
+  }
+}))
+
+test('a route for devices answers 401 and closes the connection with no session, and still clears a dead cookie', () => withApp(async (app) => {
+  const none = await get(app, '/api/test/device-only', {})
+  assert.equal(none.status, 401)
+  assert.equal(none.headers.get('connection'), 'close')
+  assert.deepEqual(none.headers.getSetCookie(), [])
+  const dead = await get(app, '/api/test/device-only', { Cookie: 'pawlaroid_session=not-a-session' })
+  assert.equal(dead.status, 401)
+  assert.equal(dead.headers.get('connection'), 'close')
+  assert.deepEqual(dead.headers.getSetCookie(), [cleared])
+}))
+
+test('a client sending a large body to a route for devices gets its 401 and its 403 every time', () => withApp(async (app, bearer, cookie) => {
+  const body = Buffer.alloc(5 * 1024 * 1024)
+  const attempts: [Record<string, string>, number, unknown][] = [
+    [{}, 401, { error: 'Sign in first.' }],
+    [{ Cookie: `pawlaroid_session=${cookie}` }, 403, notDevice],
+    [{ Authorization: `Bearer ${bearer}` }, 403, notDevice],
+  ]
+  for (const method of ['POST', 'PUT']) {
+    for (const [headers, status, expected] of attempts) {
+      for (let i = 0; i < 10; i++) {
+        const res = await fetch(`${app.base}/api/test/device-upload`, { method, headers, body })
+        assert.equal(res.status, status)
+        assert.deepEqual(await res.json(), expected)
+      }
+    }
+  }
 }))

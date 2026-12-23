@@ -15,8 +15,7 @@ export function declareAsset(db: DatabaseSync, userId: number, deviceId: number,
   db.exec('BEGIN')
   try {
     const asset = saveAsset(db, userId, deviceId, fields, now)
-    const isOutdated = fields.modifiedAt !== null && asset.lastModifiedAt !== null && fields.modifiedAt < asset.lastModifiedAt
-    const declaredAt = isOutdated ? outdated : nextDeclaredAt(db, asset.id, now)
+    const declaredAt = asset.isOlder ? outdated : nextDeclaredAt(db, asset.id, now)
     const missing: DeclaredFile[] = []
     for (const file of fields.files) {
       const isStored = declareFile(db, asset.id, file, declaredAt)

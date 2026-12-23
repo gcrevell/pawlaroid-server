@@ -4,7 +4,9 @@ import type { AssetFields } from '../api/asset-fields.ts'
 export interface SavedAsset {
   id: number
   isNew: boolean
-  lastModifiedAt: number | null
+  // How this description's modifiedAt compares with the asset's. Both are false when either time is null.
+  isNewer: boolean
+  isOlder: boolean
 }
 
 interface KnownAsset {
@@ -14,9 +16,12 @@ interface KnownAsset {
 
 export function saveAsset(db: DatabaseSync, userId: number, deviceId: number, fields: AssetFields, now: number): SavedAsset {
   const known = findAsset(db, userId, deviceId, fields)
-  if (known === undefined) return { id: insertAsset(db, userId, deviceId, fields, now), isNew: true, lastModifiedAt: null }
-  updateAsset(db, known.id, fields, now)
-  return { id: known.id, isNew: false, lastModifiedAt: known.modifiedAt }
+  if (known === undefined) return { id: insertAsset(db, userId, deviceId, fields, now), isNew: true, isNewer: false, isOlder: false }
+  const { id } = known
+  const change = fields.modifiedAt === null || known.modifiedAt === null ? 0 : fields.modifiedAt - known.modifiedAt
+  if (change < 0) db.prepare('UPDATE assets SET cloud_id = ? WHERE id = ? AND cloud_id IS NULL').run(fields.cloudId, id)
+  else updateAsset(db, id, fields, now)
+  return { id, isNew: false, isNewer: change > 0, isOlder: change < 0 }
 }
 
 function findAsset(db: DatabaseSync, userId: number, deviceId: number, { cloudId, localId }: AssetFields): KnownAsset | undefined {
@@ -53,7 +58,7 @@ function updateAsset(db: DatabaseSync, id: number, fields: AssetFields, now: num
       represents_burst = :representsBurst,
       taken_at = :takenAt,
       taken_offset_minutes = :takenOffsetMinutes,
-      modified_at = iif(:modifiedAt < modified_at, modified_at, :modifiedAt),
+      modified_at = :modifiedAt,
       latitude = :latitude,
       longitude = :longitude,
       width = :width,

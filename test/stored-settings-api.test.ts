@@ -174,7 +174,9 @@ test('a key that is not a setting gets 400 invalid_setting, even one an object h
   for (const key of ['nope', '__proto__', 'toString', 'full_sync_days']) {
     const res = await put(app, cookie, { settings: [{ key, value: 14 }] })
     assert.equal(res.status, 400, key)
-    assert.equal(((await res.json()) as { code: string }).code, 'invalid_setting', key)
+    const { error, code } = await res.json() as { error: string, code: string }
+    assert.equal(code, 'invalid_setting', key)
+    assert.ok(error.startsWith(`Nothing was saved. Pawlaroid has no setting called "${key}". The settings are: photoPath, `), error)
   }
   assert.deepEqual(storedRows(app), [])
 }))

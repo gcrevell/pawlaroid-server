@@ -39,7 +39,7 @@ function changesIn({ settings }: Record<string, unknown>): Change[] {
   return entries.map((entry, index) => {
     const key = keys[index] as string
     if (!Object.hasOwn(settingDefinitions, key)) {
-      throw new HttpError(400, `Pawlaroid has no setting called "${key}". The settings are: ${Object.keys(settingDefinitions).join(', ')}.`, {}, 'invalid_setting')
+      throw new HttpError(400, `Nothing was saved. Pawlaroid has no setting called "${key}". The settings are: ${Object.keys(settingDefinitions).join(', ')}.`, {}, 'invalid_setting')
     }
     return { key: key as SettingKey, definition: settingDefinitions[key as SettingKey], value: (entry as { value?: unknown }).value }
   })

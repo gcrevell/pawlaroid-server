@@ -73,6 +73,7 @@ openPhotos(photos)
 const dbFile = databaseFile()
 const db = open(dbFile)
 deleteExpiredSessions(db, Date.now())
+cleanUpUploads(db, photos)
 let setupCode: string | undefined
 if (!hasAccounts(db)) {
   setupCode = newSetupCode()
@@ -87,8 +88,6 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   fail(err.stack ?? err.message)
 })
 server.listen(port, () => {
-  // Only the process that holds the port may delete files. Nothing is answered until this synchronous call is done.
-  cleanUpUploads(db, photos)
   process.stdout.write(`Pawlaroid is listening on port ${port}, with its settings in ${file} and its data in ${dbFile}.\n`)
 })
 

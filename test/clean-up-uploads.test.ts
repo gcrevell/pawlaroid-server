@@ -104,23 +104,26 @@ test("something at a reserved path that isn't a regular file of the row's size i
   assert.ok(lstatSync(join(photosDir, 'theirs/link.jpg')).isSymbolicLink())
 })
 
-test('a file that cannot be deleted is logged, and the others are still deleted', { skip: process.getuid?.() === 0 && 'root can delete anywhere' }, (t) => {
+test('a file that cannot be deleted or checked is logged as that, and the others are still deleted', { skip: process.getuid?.() === 0 && 'root can delete anywhere' }, (t) => {
   const log = t.mock.method(process.stderr, 'write', () => true)
   const { db, photosDir, write, addFile } = setUp(t)
-  addFile('first/stuck.jpg')
+  addFile('locked/stuck.jpg')
+  addFile('hidden/unchecked.jpg')
   addFile('second/other.jpg')
-  write('first/stuck.jpg', 'a photo')
-  write('second/other.jpg', 'a photo')
-  chmodSync(join(photosDir, 'first'), 0o500)
+  for (const path of ['locked/stuck.jpg', 'hidden/unchecked.jpg', 'second/other.jpg']) write(path, 'a photo')
+  chmodSync(join(photosDir, 'locked'), 0o500)
+  chmodSync(join(photosDir, 'hidden'), 0o000)
   try {
     cleanUpUploads(db, photosDir)
   } finally {
-    chmodSync(join(photosDir, 'first'), 0o700)
+    chmodSync(join(photosDir, 'locked'), 0o700)
+    chmodSync(join(photosDir, 'hidden'), 0o700)
   }
-  assert.equal(existsSync(join(photosDir, 'second/other.jpg')), false)
-  assert.equal(existsSync(join(photosDir, 'first/stuck.jpg')), true)
-  const [line] = log.mock.calls.map((call) => String(call.arguments[0]))
-  assert.equal(log.mock.callCount(), 1)
-  assert.ok(line.includes(`Couldn't remove ${join(photosDir, 'first/stuck.jpg')}`))
-  assert.ok(line.includes(`let Pawlaroid write to ${join(photosDir, 'first')}`))
+  assert.deepEqual(['locked/stuck.jpg', 'hidden/unchecked.jpg', 'second/other.jpg'].map((path) => existsSync(join(photosDir, path))), [true, true, false])
+  const [deleting, checking, ...more] = log.mock.calls.map((call) => String(call.arguments[0]))
+  assert.equal(more.length, 0)
+  assert.ok(deleting.startsWith(`Couldn't delete ${join(photosDir, 'locked/stuck.jpg')},`))
+  assert.ok(deleting.includes('Delete it yourself.'))
+  assert.ok(checking.startsWith(`Couldn't check ${join(photosDir, 'hidden/unchecked.jpg')},`))
+  assert.ok(!checking.includes('Delete it yourself'))
 })

@@ -10,6 +10,7 @@ import { cleanUpUploads } from '../server/photos/clean-up-uploads.ts'
 import { openPhotosDir } from '../server/photos/photos-dir.ts'
 import { addAsset, addAssetFile, type AssetFileOptions } from './helpers/add-asset.ts'
 import { addDevice, addDeviceSession } from './helpers/add-device.ts'
+import { runServer } from './helpers/run-server.ts'
 import { startApp } from './helpers/start-app.ts'
 
 const alex = 1
@@ -126,4 +127,19 @@ test('a file that cannot be deleted or checked is logged as that, and the others
   assert.ok(deleting.includes('Delete it yourself.'))
   assert.ok(checking.startsWith(`Couldn't check ${join(photosDir, 'hidden/unchecked.jpg')},`))
   assert.ok(!checking.includes('Delete it yourself'))
+})
+
+test('the server cleans up before it listens', async (t) => {
+  const { config, photos, start } = runServer(t)
+  mkdirSync(config)
+  const db = openDatabase(join(config, 'pawlaroid.db'))
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (${alex}, 'alex', 0)`)
+  addAssetFile(db, addAsset(db, alex), { size: photo.length, path: photoPath })
+  db.close()
+  mkdirSync(dirname(join(photos, photoPath)), { recursive: true })
+  writeFileSync(join(photos, photoPath), 'cut off')
+
+  const server = await start()
+  await server.listening()
+  assert.equal(existsSync(join(photos, photoPath)), false)
 })

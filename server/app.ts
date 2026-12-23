@@ -16,6 +16,7 @@ import type { Settings } from './settings/settings.ts'
 import { authenticate } from './sessions/authenticate.ts'
 import { currentSession } from './sessions/current-session.ts'
 import { createPairingCodes } from './sessions/pairing-codes.ts'
+import { send } from './send.ts'
 import { sessionCookies } from './sessions/session-cookie.ts'
 import { createSignInLimiter } from './sessions/sign-in-limiter.ts'
 import { listWebFiles, type WebFile } from './web-files.ts'
@@ -47,7 +48,7 @@ export function createApp(options: AppOptions): (req: IncomingMessage, res: Serv
     respond(options.routes, webFiles, context, req, res).catch((err: unknown) => {
       process.stderr.write(`${req.method} ${req.url} failed. ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
       if (res.headersSent) res.destroy()
-      else sendError(res, pathnameOf(req), 500, 'Something went wrong on the server. Its log has the details.')
+      else sendError(res, pathnameOf(req), 500, 'Something went wrong on the server. Its log has the details.', { Connection: 'close' })
     })
   }
 }
@@ -57,8 +58,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   if (req.method === 'GET' && pathname === '/') return sendHome(req, res, context)
   const redirect = req.method === 'GET' || req.method === 'HEAD' ? accountPageRedirect(pathname, context.db) : undefined
   if (redirect !== undefined) {
-    res.writeHead(302, { Location: redirect })
-    return void res.end()
+    return send(res, 302, { Location: redirect })
   }
   const signedInPage = signedInPages.has(pathname)
   if ((req.method === 'GET' || req.method === 'HEAD') && signedInPage && !signedInOrRedirect(req, res, context)) return
@@ -96,8 +96,7 @@ function sendHome(req: IncomingMessage, res: ServerResponse, context: AppContext
 function signedInOrRedirect(req: IncomingMessage, res: ServerResponse, context: AppContext): boolean {
   const { token, session } = currentSession(context.cookies.tokenFrom(req.headers.cookie), context)
   if (session !== undefined) return true
-  res.writeHead(302, { Location: '/auth/login', ...(token === undefined ? {} : { 'Set-Cookie': context.cookies.cleared }) })
-  res.end()
+  send(res, 302, { Location: '/auth/login', ...(token === undefined ? {} : { 'Set-Cookie': context.cookies.cleared }) })
   return false
 }
 
@@ -142,30 +141,26 @@ function sendError(res: ServerResponse, pathname: string, status: number, messag
 
 function sendResponse(res: ServerResponse, { status = 200, headers = {}, body }: ApiResponse): void {
   if (body === undefined) {
-    res.writeHead(status, headers)
-    res.end()
+    send(res, status, headers)
   } else sendJson(res, status, body, headers)
 }
 
 async function sendWebFile(req: IncomingMessage, res: ServerResponse, pathname: string, { file, contentType }: WebFile, headers: OutgoingHttpHeaders = {}): Promise<void> {
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendError(res, pathname, 405, `${pathname} only answers GET and HEAD.`, { Allow: 'GET, HEAD' })
   const body = await readFile(file)
-  res.writeHead(200, {
+  send(res, 200, {
     'Content-Type': contentType,
     'Content-Length': body.length,
     'X-Content-Type-Options': 'nosniff',
     'Content-Security-Policy': "frame-ancestors 'none'",
     ...headers,
-  })
-  res.end(body)
+  }, body)
 }
 
 function sendText(res: ServerResponse, status: number, text: string, headers: OutgoingHttpHeaders = {}): void {
-  res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', ...headers })
-  res.end(text)
+  send(res, status, { 'Content-Type': 'text/plain; charset=utf-8', ...headers }, text)
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown, headers: OutgoingHttpHeaders = {}): void {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers })
-  res.end(`${JSON.stringify(body)}\n`)
+  send(res, status, { 'Content-Type': 'application/json; charset=utf-8', ...headers }, `${JSON.stringify(body)}\n`)
 }

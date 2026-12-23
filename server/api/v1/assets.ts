@@ -1,5 +1,5 @@
 import { declareAsset } from '../../photos/declare-asset.ts'
-import { storeFile } from '../../photos/store-file.ts'
+import { deleteInTurn, storeFile } from '../../photos/store-file.ts'
 import { settingDefinitions } from '../../settings/setting-definitions.ts'
 import { serverSetting } from '../../settings/stored-settings.ts'
 import { signedInDevice, type ApiRequest } from '../api-request.ts'
@@ -8,7 +8,7 @@ import type { AppContext } from '../app-context.ts'
 import { assetFields } from '../asset-fields.ts'
 import { HttpError } from '../http-error.ts'
 
-export async function describeAsset(request: ApiRequest, { db, now }: AppContext): Promise<ApiResponse> {
+export async function describeAsset(request: ApiRequest, { db, photosDir, now }: AppContext): Promise<ApiResponse> {
   const { user, deviceId } = signedInDevice(request)
   const fields = assetFields(await request.json())
   const limit = serverSetting(db, 'maxFileSizeBytes')
@@ -16,7 +16,8 @@ export async function describeAsset(request: ApiRequest, { db, now }: AppContext
   if (tooLarge) {
     throw new HttpError(413, `${tooLarge.originalFilename} is bigger than this server allows. An admin can raise the limit with the ${settingDefinitions.maxFileSizeBytes.name} setting.`, {}, 'file_too_large')
   }
-  const { id, isNew, missing } = declareAsset(db, user.id, deviceId, fields, now())
+  const { id, isNew, missing, removed } = declareAsset(db, user.id, deviceId, fields, now())
+  await deleteInTurn({ db, photosDir }, removed)
   return {
     status: isNew ? 201 : 200,
     body: { asset: { id }, missing: missing.map(({ type, sha256 }) => ({ type, sha256 })) },

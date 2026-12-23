@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppContext } from '../api/app-context.ts'
 import { HttpError } from '../api/http-error.ts'
 import { receiveFile } from './receive-file.ts'
-import { deleteReplaced, markStored } from './replace-files.ts'
+import { deleteRemoved, markStored } from './replace-files.ts'
 import { reservePath } from './reserve-path.ts'
 
 export interface WantedFile {
@@ -50,9 +50,14 @@ async function storeWantedFile(req: IncomingMessage, wanted: WantedFile, context
   }
 }
 
+// Never call this from inside a turn, which would wait for itself.
+export async function deleteInTurn({ db, photosDir }: Pick<AppContext, 'db' | 'photosDir'>, paths: string[]): Promise<void> {
+  if (paths.length > 0) await inTurn(() => deleteRemoved(db, photosDir, paths))
+}
+
 let lastTurn: Promise<unknown> = Promise.resolve()
 
-// Files are placed one at a time, so two uploads with the same bytes never both take the same missing file.
+// Files are placed and deleted one at a time, so two uploads with the same bytes never both take the same missing file.
 function inTurn<T>(run: () => Promise<T>): Promise<T> {
   const turn = lastTurn.then(run)
   lastTurn = turn.catch(() => {})
@@ -69,8 +74,8 @@ async function placeFile(received: string, size: number, wanted: WantedFile, { d
   await syncFolder(folder)
   if (firstMade !== undefined) await syncParents(folder, firstMade)
   // If this fails, the file stays: SQLite can report an error for a change that it still has after a crash.
-  const replaced = markStored(db, id, size, now())
-  await deleteReplaced(photosDir, replaced)
+  const removed = markStored(db, wanted, id, size, now())
+  await deleteRemoved(db, photosDir, removed)
   return { isNew: true }
 }
 

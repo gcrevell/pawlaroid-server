@@ -118,6 +118,14 @@ test("a first file that is an edit takes neither another photo's name nor its ba
   assert.equal(reserve(addPhoto('IMG_1234-2_edited.HEIC'), video), `${month}/IMG_1234-2_edited-2.MOV`)
 })
 
+test('a base is taken whether its photo or its edit came first', (t) => {
+  const { addPhoto, reserve } = setUp(t)
+  reserve(addPhoto(), still)
+  assert.equal(reserve(addPhoto(), edited), `${month}/IMG_1234-2_edited.HEIC`)
+  reserve(addPhoto('IMG_5678.HEIC'), edited)
+  assert.equal(reserve(addPhoto('IMG_5678.HEIC'), still), `${month}/IMG_5678-2.HEIC`)
+})
+
 test('a longer name with a period in it is another name', (t) => {
   const { addPhoto, reserve } = setUp(t)
   reserve(addPhoto('IMG_1234.old.HEIC'), still)

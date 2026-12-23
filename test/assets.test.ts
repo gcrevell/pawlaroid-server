@@ -98,24 +98,26 @@ test('a new edit is missing while the original is not, and the last edit keeps i
   assert.equal(app.db.prepare('SELECT updated_at FROM assets').get()?.updated_at, 1000)
 }))
 
-test('a removed file is missing again, in the same row and with the same path', () => withPhone(async ({ app, clock, describe }) => {
-  await describe([photo])
+test('a removed file is missing again, in the same row and with the same path, and one left out stays removed', () => withPhone(async ({ app, clock, describe }) => {
+  await describe([photo, edit])
   setFile(app, photo, 5, 6, '1/IMG_1234.HEIC')
+  setFile(app, edit, 5, 6, '1/IMG_1234_edited.heic')
   clock.t = 1000
   assert.deepEqual((await describe([photo])).body.missing, named(photo))
   assert.deepEqual(fileRows(app), [
     { sha256: photo.sha256, original_filename: 'IMG_1234.HEIC', size: 9, path: '1/IMG_1234.HEIC', declared_at: 1000, stored_at: null, removed_at: null },
+    { sha256: edit.sha256, original_filename: 'FullSizeRender.heic', size: 8, path: '1/IMG_1234_edited.heic', declared_at: 0, stored_at: 5, removed_at: 6 },
   ])
 }))
 
-test('a file described differently takes the new name, and the new size only until it is stored', () => withPhone(async ({ app, describe }) => {
-  const nameAndSize = () => fileRows(app).map(({ original_filename, size }) => [original_filename, size])
+test('a file described differently takes the new name and uti, and the new size only until it is stored', () => withPhone(async ({ app, describe }) => {
+  const details = () => ({ ...app.db.prepare('SELECT original_filename, uti, size FROM asset_files').get() })
   await describe([photo])
   await describe([{ ...photo, size: 10 }])
-  assert.deepEqual(nameAndSize(), [['IMG_1234.HEIC', 10]])
+  assert.deepEqual(details(), { original_filename: 'IMG_1234.HEIC', uti: 'public.heic', size: 10 })
   setFile(app, photo, 5, null, '1/IMG_1234.HEIC')
-  await describe([{ ...photo, originalFilename: 'Beach.HEIC', size: 11 }])
-  assert.deepEqual(nameAndSize(), [['Beach.HEIC', 10]])
+  await describe([{ ...photo, originalFilename: 'Beach.JPG', uti: 'public.jpeg', size: 11 }])
+  assert.deepEqual(details(), { original_filename: 'Beach.JPG', uti: 'public.jpeg', size: 10 })
 }))
 
 test('a file over the limit gets 413 and saves nothing, and one exactly at the limit is allowed', () => withPhone(async ({ app, send, describe }) => {

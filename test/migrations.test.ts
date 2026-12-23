@@ -8,6 +8,8 @@ import { DatabaseError } from '../server/db/database-error.ts'
 import { loadMigrations, migrationsFolder } from '../server/db/load-migrations.ts'
 import { migrate } from '../server/db/migrate.ts'
 import { openDatabase } from '../server/db/open-database.ts'
+import { addAsset, addAssetFile } from './helpers/add-asset.ts'
+import { addDevice } from './helpers/add-device.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'pawlaroid-migrations-'))
 after(() => rmSync(dir, { recursive: true, force: true }))
@@ -162,5 +164,68 @@ test('a second owner is refused, and so is an owner who is not an admin', () => 
   assert.throws(() => db.exec(`INSERT INTO users (id, username, is_admin, is_owner, created_at) VALUES (3, 'robin', 0, 1, 0)`), /CHECK constraint failed/)
   assert.throws(() => db.exec('UPDATE users SET is_admin = 0 WHERE id = 1'), /CHECK constraint failed/)
   assert.deepEqual(ownerIds(db), [1])
+  db.close()
+})
+
+function databaseWithDevices(): DatabaseSync {
+  const db = openDatabase(':memory:')
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0), (2, 'sam', 0)`)
+  addDevice(db, 1)
+  addDevice(db, 1)
+  return db
+}
+
+test('an account can not have one cloud ID twice, and two accounts can have the same one', () => {
+  const db = databaseWithDevices()
+  addAsset(db, 1, { cloudId: 'c1' })
+  addAsset(db, 2, { cloudId: 'c1' })
+  assert.throws(() => addAsset(db, 1, { cloudId: 'c1' }), /UNIQUE constraint failed/)
+  db.close()
+})
+
+test('a device can not have one local ID twice while there is no cloud ID', () => {
+  const db = databaseWithDevices()
+  addAsset(db, 1, { deviceId: 1, localId: 'l1' })
+  addAsset(db, 1, { deviceId: 2, localId: 'l1' })
+  addAsset(db, 1, { deviceId: 1, localId: 'l1', cloudId: 'c1' })
+  assert.throws(() => addAsset(db, 1, { deviceId: 1, localId: 'l1' }), /UNIQUE constraint failed/)
+  db.close()
+})
+
+test('two paths that differ only in case are refused, for the asset and for its files', () => {
+  const db = databaseWithDevices()
+  const first = addAsset(db, 1, { pathBase: '1/2026/12/IMG_1234' })
+  assert.throws(() => addAsset(db, 1, { pathBase: '1/2026/12/img_1234' }), /UNIQUE constraint failed/)
+  addAssetFile(db, first, { path: '1/2026/12/IMG_1234.HEIC' })
+  assert.throws(() => addAssetFile(db, first, { type: 'pairedVideo', path: '1/2026/12/img_1234.heic' }), /UNIQUE constraint failed/)
+  db.close()
+})
+
+test('an asset can not have the same file type and hash twice, and a hash has to be 32 bytes', () => {
+  const db = databaseWithDevices()
+  const asset = addAsset(db, 1)
+  addAssetFile(db, asset)
+  addAssetFile(db, asset, { sha256: Buffer.alloc(32, 2) })
+  addAssetFile(db, asset, { type: 'pairedVideo' })
+  assert.throws(() => addAssetFile(db, asset), /UNIQUE constraint failed/)
+  assert.throws(() => addAssetFile(db, asset, { sha256: Buffer.alloc(31) }), /CHECK constraint failed/)
+  db.close()
+})
+
+test('deleting a user or a device that has photos fails and removes nothing', () => {
+  const db = databaseWithDevices()
+  addAsset(db, 1, { deviceId: 1 })
+  assert.throws(() => db.exec('DELETE FROM devices WHERE id = 1'), /FOREIGN KEY constraint failed/)
+  assert.throws(() => db.exec('DELETE FROM users WHERE id = 1'), /FOREIGN KEY constraint failed/)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM devices WHERE user_id = 1').get()?.n, 2)
+  db.close()
+})
+
+test('deleting a user whose photos have no device fails, and an asset with files can not be deleted', () => {
+  const db = databaseWithDevices()
+  const asset = addAsset(db, 2)
+  addAssetFile(db, asset)
+  assert.throws(() => db.exec('DELETE FROM users WHERE id = 2'), /FOREIGN KEY constraint failed/)
+  assert.throws(() => db.exec('DELETE FROM assets'), /FOREIGN KEY constraint failed/)
   db.close()
 })

@@ -8,6 +8,7 @@ import { configDir } from './config-dir.ts'
 import { ConfigLockError, lockConfigDir } from './config-lock.ts'
 import { DatabaseError } from './db/database-error.ts'
 import { databaseFile, openDatabase } from './db/open-database.ts'
+import { cleanUpUploads } from './photos/clean-up-uploads.ts'
 import { openPhotosDir, photosDir } from './photos/photos-dir.ts'
 import { PhotosDirError } from './photos/photos-dir-error.ts'
 import { deleteExpiredSessions } from './sessions/sessions.ts'
@@ -86,6 +87,8 @@ server.on('error', (err: NodeJS.ErrnoException) => {
   fail(err.stack ?? err.message)
 })
 server.listen(port, () => {
+  // Only the process that holds the port may delete files. Nothing is answered until this synchronous call is done.
+  cleanUpUploads(db, photos)
   process.stdout.write(`Pawlaroid is listening on port ${port}, with its settings in ${file} and its data in ${dbFile}.\n`)
 })
 

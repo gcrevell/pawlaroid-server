@@ -151,7 +151,7 @@ for (const encoding of ['identity', 'gzip']) {
     })
   })
 
-  test(`a list that fails partway is cut off and logged (${encoding})`,{ timeout: 10_000 }, async () => {
+  test(`a list that fails partway is cut off and logged (${encoding})`, { timeout: 10_000 }, async () => {
     async function* failing(): AsyncGenerator<string> {
       yield '{"assets":['
       await setImmediate()

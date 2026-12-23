@@ -14,9 +14,11 @@ const cleared = 'pawlaroid_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0'
 const deviceIdRoute: Route = { method: 'GET', path: '/test/device-id', handle: (request) => ({ body: { deviceId: signedIn(request).deviceId } }) }
 const deviceOnlyRoute: Route = { method: 'GET', path: '/api/test/device-only', auth: 'device', handle: (request) => ({ body: { deviceId: signedInDevice(request).deviceId } }) }
 
+const deviceUploadRoutes: Route[] = ['POST', 'PUT'].map((method) => ({ method, path: '/api/test/device-upload', auth: 'device', handle: () => ({ status: 204 }) }))
+
 async function withApp(run: (app: StartedApp, bearerToken: string, cookieToken: string, clock: { t: number }) => Promise<void>): Promise<void> {
   const clock = { t: 0 }
-  const app = await startApp({ routes: [...v1Routes, deviceIdRoute, deviceOnlyRoute], now: () => clock.t })
+  const app = await startApp({ routes: [...v1Routes, deviceIdRoute, deviceOnlyRoute, ...deviceUploadRoutes], now: () => clock.t })
   try {
     await createAccount(app)
     const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
@@ -193,4 +195,22 @@ test('a route for devices answers 401 and closes the connection with no session,
   assert.equal(dead.status, 401)
   assert.equal(dead.headers.get('connection'), 'close')
   assert.deepEqual(dead.headers.getSetCookie(), [cleared])
+}))
+
+test('a client sending a large body to a route for devices gets its 401 and its 403 every time', () => withApp(async (app, bearer, cookie) => {
+  const body = Buffer.alloc(5 * 1024 * 1024)
+  const attempts: [Record<string, string>, number, unknown][] = [
+    [{}, 401, { error: 'Sign in first.' }],
+    [{ Cookie: `pawlaroid_session=${cookie}` }, 403, notDevice],
+    [{ Authorization: `Bearer ${bearer}` }, 403, notDevice],
+  ]
+  for (const method of ['POST', 'PUT']) {
+    for (const [headers, status, expected] of attempts) {
+      for (let i = 0; i < 10; i++) {
+        const res = await fetch(`${app.base}/api/test/device-upload`, { method, headers, body })
+        assert.equal(res.status, status)
+        assert.deepEqual(await res.json(), expected)
+      }
+    }
+  }
 }))

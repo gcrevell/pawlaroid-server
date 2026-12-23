@@ -1,4 +1,4 @@
-import { incomingName } from '../photos/photos-dir.ts'
+import { incomingName, isInIncoming } from '../photos/photos-dir.ts'
 import type { SettingDefinition } from './setting-definitions.ts'
 
 export const photoPathVariables = ['{USER_ID}', '{USER_NAME}', '{YYYY}', '{MM}', '{DD}', '{FILENAME}', '{ASSET_ID}']
@@ -47,7 +47,7 @@ function checkPhotoPath(path: unknown): string | undefined {
   if (names.some((name) => name.replace(/[ .]/g, '') === '')) {
     return `Every folder and file name in the photo path needs more than periods and spaces, so it can't have // or end with a /.`
   }
-  if (names.length > 1 && names[0].toLowerCase() === incomingName) {
-    return `The photo path can't start with the folder ${incomingName}, because Pawlaroid uses that folder itself.`
+  if (isInIncoming(path)) {
+    return `The photo path can't start with the folder ${incomingName}, even with periods or spaces after it, because Pawlaroid uses that folder itself.`
   }
 }

@@ -64,6 +64,8 @@ test('a photo path refuses what the rules rule out', () => {
     ['.incoming/{FILENAME}', 'Pawlaroid uses that folder itself'],
     ['.Incoming/{FILENAME}', 'Pawlaroid uses that folder itself'],
     ['.INCOMING/{USER_ID}/{FILENAME}', 'Pawlaroid uses that folder itself'],
+    ['.incoming./{FILENAME}', 'Pawlaroid uses that folder itself'],
+    ['.incoming /{FILENAME}', 'Pawlaroid uses that folder itself'],
     ['{USER_ID}:{FILENAME}', 'only the letters'],
     ['{USER_ID}\\{FILENAME}', 'only the letters'],
   ]

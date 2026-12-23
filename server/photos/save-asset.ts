@@ -4,19 +4,26 @@ import type { AssetFields } from '../api/asset-fields.ts'
 export interface SavedAsset {
   id: number
   isNew: boolean
+  lastModifiedAt: number | null
+}
+
+interface KnownAsset {
+  id: number
+  modifiedAt: number | null
 }
 
 export function saveAsset(db: DatabaseSync, userId: number, deviceId: number, fields: AssetFields, now: number): SavedAsset {
   const known = findAsset(db, userId, deviceId, fields)
-  if (known === undefined) return { id: insertAsset(db, userId, deviceId, fields, now), isNew: true }
-  updateAsset(db, known, fields, now)
-  return { id: known, isNew: false }
+  if (known === undefined) return { id: insertAsset(db, userId, deviceId, fields, now), isNew: true, lastModifiedAt: null }
+  updateAsset(db, known.id, fields, now)
+  return { id: known.id, isNew: false, lastModifiedAt: known.modifiedAt }
 }
 
-function findAsset(db: DatabaseSync, userId: number, deviceId: number, { cloudId, localId }: AssetFields): number | undefined {
-  const byCloudId = db.prepare('SELECT id FROM assets WHERE user_id = ? AND cloud_id = ?').get(userId, cloudId)
-  const row = byCloudId ?? db.prepare('SELECT id FROM assets WHERE user_id = ? AND device_id = ? AND local_id = ? AND cloud_id IS NULL').get(userId, deviceId, localId)
-  return (row as { id: number } | undefined)?.id
+function findAsset(db: DatabaseSync, userId: number, deviceId: number, { cloudId, localId }: AssetFields): KnownAsset | undefined {
+  const columns = 'id, modified_at AS modifiedAt'
+  const byCloudId = db.prepare(`SELECT ${columns} FROM assets WHERE user_id = ? AND cloud_id = ?`).get(userId, cloudId)
+  const row = byCloudId ?? db.prepare(`SELECT ${columns} FROM assets WHERE user_id = ? AND device_id = ? AND local_id = ? AND cloud_id IS NULL`).get(userId, deviceId, localId)
+  return row as KnownAsset | undefined
 }
 
 function insertAsset(db: DatabaseSync, userId: number, deviceId: number, fields: AssetFields, now: number): number {
@@ -46,7 +53,7 @@ function updateAsset(db: DatabaseSync, id: number, fields: AssetFields, now: num
       represents_burst = :representsBurst,
       taken_at = :takenAt,
       taken_offset_minutes = :takenOffsetMinutes,
-      modified_at = :modifiedAt,
+      modified_at = iif(:modifiedAt < modified_at, modified_at, :modifiedAt),
       latitude = :latitude,
       longitude = :longitude,
       width = :width,

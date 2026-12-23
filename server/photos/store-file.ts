@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AppContext } from '../api/app-context.ts'
 import { HttpError } from '../api/http-error.ts'
 import { receiveFile } from './receive-file.ts'
+import { deleteReplaced, markStored } from './replace-files.ts'
 import { reservePath } from './reserve-path.ts'
 
 export interface WantedFile {
@@ -68,7 +69,8 @@ async function placeFile(received: string, size: number, wanted: WantedFile, { d
   await syncFolder(folder)
   if (firstMade !== undefined) await syncParents(folder, firstMade)
   // If this fails, the file stays: SQLite can report an error for a change that it still has after a crash.
-  db.prepare('UPDATE asset_files SET size = ?, stored_at = ? WHERE id = ?').run(size, now(), id)
+  const replaced = markStored(db, id, size, now())
+  await deleteReplaced(photosDir, replaced)
   return { isNew: true }
 }
 

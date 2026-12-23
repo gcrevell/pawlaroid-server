@@ -4,6 +4,9 @@ import { saveAsset, type SavedAsset } from './save-asset.ts'
 
 type DeclaredFile = AssetFields['files'][number]
 
+// The declared_at of a file that only a device behind the others has described. It ranks below every real time.
+export const outdated = 0
+
 export interface DeclaredAsset extends SavedAsset {
   missing: DeclaredFile[]
 }
@@ -12,9 +15,11 @@ export function declareAsset(db: DatabaseSync, userId: number, deviceId: number,
   db.exec('BEGIN')
   try {
     const asset = saveAsset(db, userId, deviceId, fields, now)
+    const isOutdated = fields.modifiedAt !== null && asset.lastModifiedAt !== null && fields.modifiedAt < asset.lastModifiedAt
+    const declaredAt = isOutdated ? outdated : nextDeclaredAt(db, asset.id, now)
     const missing: DeclaredFile[] = []
     for (const file of fields.files) {
-      const isStored = declareFile(db, asset.id, file, now)
+      const isStored = declareFile(db, asset.id, file, declaredAt)
       if (!isStored) missing.push(file)
     }
     db.exec('COMMIT')
@@ -25,7 +30,13 @@ export function declareAsset(db: DatabaseSync, userId: number, deviceId: number,
   }
 }
 
-function declareFile(db: DatabaseSync, assetId: number, { type, originalFilename, uti, size, sha256 }: DeclaredFile, now: number): boolean {
+// Each description ranks above the ones before it, even when the clock was set back in between.
+function nextDeclaredAt(db: DatabaseSync, assetId: number, now: number): number {
+  const { next } = db.prepare('SELECT max(declared_at) + 1 AS next FROM asset_files WHERE asset_id = ?').get(assetId) as { next: number | null }
+  return Math.max(now, next ?? 0)
+}
+
+function declareFile(db: DatabaseSync, assetId: number, { type, originalFilename, uti, size, sha256 }: DeclaredFile, declaredAt: number): boolean {
   const file = { assetId, type, sha256: Buffer.from(sha256, 'hex') }
   db.prepare(`
     UPDATE asset_files SET stored_at = NULL, removed_at = NULL
@@ -34,13 +45,13 @@ function declareFile(db: DatabaseSync, assetId: number, { type, originalFilename
   // A stored file keeps its size, which was checked against the bytes on disk.
   const { stored_at: storedAt } = db.prepare(`
     INSERT INTO asset_files (asset_id, type, original_filename, uti, size, sha256, declared_at)
-    VALUES (:assetId, :type, :originalFilename, :uti, :size, :sha256, :now)
+    VALUES (:assetId, :type, :originalFilename, :uti, :size, :sha256, :declaredAt)
     ON CONFLICT (asset_id, type, sha256) DO UPDATE SET
       original_filename = excluded.original_filename,
       uti = excluded.uti,
       size = iif(stored_at IS NULL, excluded.size, size),
-      declared_at = excluded.declared_at
+      declared_at = max(declared_at, excluded.declared_at)
     RETURNING stored_at
-  `).get({ ...file, originalFilename, uti, size, now }) as { stored_at: number | null }
+  `).get({ ...file, originalFilename, uti, size, declaredAt }) as { stored_at: number | null }
   return storedAt !== null
 }

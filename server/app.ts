@@ -17,6 +17,7 @@ import { authenticate } from './sessions/authenticate.ts'
 import { currentSession } from './sessions/current-session.ts'
 import { createPairingCodes } from './sessions/pairing-codes.ts'
 import { send } from './send.ts'
+import { sendStream } from './send-stream.ts'
 import { sessionCookies } from './sessions/session-cookie.ts'
 import { createSignInLimiter } from './sessions/sign-in-limiter.ts'
 import { listWebFiles, type WebFile } from './web-files.ts'
@@ -82,7 +83,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   try {
     const request = apiRequest(req, context, params)
     const refreshedCookie = authenticate(route, request, context)
-    sendResponse(res, withCookie(await route.handle(request, context), refreshedCookie))
+    await sendResponse(res, withCookie(await route.handle(request, context), refreshedCookie))
   } catch (err) {
     if (err instanceof HttpError) return sendError(res, pathname, err.status, err.message, err.headers, err.code)
     throw err
@@ -139,7 +140,8 @@ function sendError(res: ServerResponse, pathname: string, status: number, messag
   else sendText(res, status, `${message}\n`, headers)
 }
 
-function sendResponse(res: ServerResponse, { status = 200, headers = {}, body }: ApiResponse): void {
+async function sendResponse(res: ServerResponse, { status = 200, headers = {}, body, stream }: ApiResponse): Promise<void> {
+  if (stream !== undefined) return sendStream(res, status, headers, stream)
   if (body === undefined) {
     send(res, status, headers)
   } else sendJson(res, status, body, headers)

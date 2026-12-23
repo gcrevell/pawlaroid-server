@@ -17,14 +17,26 @@ test('under 600px the bar shows the menu and hides the actions, and from 600px u
   assert.match(wide, /\.top-bar-menu \{ display: none; \}/)
 })
 
-test('the bar\'s parts sit 8px apart under 600px and 16px apart from 600px up', () => {
+test('the bar\'s parts sit 8px apart under 600px and 28px apart from 600px up', () => {
   assert.match(narrow, /\.top-bar \{[^}]*gap: 8px;/)
-  assert.match(wide, /\.top-bar \{ gap: 16px; \}/)
+  assert.match(wide, /\.top-bar \{ gap: 28px; \}/)
 })
 
-test('the panel draws its line above the last link only', () => {
-  assert.match(css, /\.top-bar-panel \.button:last-child::before \{[^}]*height: 1px;/)
-  assert.doesNotMatch(css, /\.top-bar-panel \.button \+ \.button/)
+test('under 600px the wordmark pushes the menu right, and from 600px up only the Account navigation pushes right', () => {
+  assert.match(narrow, /\.top-bar-home \{[^}]*margin-inline-end: auto;/)
+  assert.match(wide, /\.top-bar-home \{ margin-inline-end: 0; \}/)
+  const pushers = wide.match(/[^{}]+\{[^}]*margin[^}]*auto[^}]*\}/g)?.map((rule) => rule.slice(0, rule.indexOf('{')).trim())
+  assert.deepEqual(pushers, ['.top-bar-actions'])
+})
+
+test('the open page draws a line on the bar\'s border and a tint in the menu', () => {
+  assert.match(css, /\.top-bar-main \.top-bar-link\[aria-current="page"\]::after \{[^}]*inset: auto 12px -1px;[^}]*height: 2px;/)
+  assert.match(css, /\.top-bar-panel \.top-bar-link\[aria-current="page"\] \{ background: color-mix\(in srgb, var\(--accent-primary\)/)
+})
+
+test('the panel draws its line above Sign out across its full width, and no button rules are left', () => {
+  assert.match(css, /\.top-bar-panel \.top-bar-sign-out::before \{[^}]*inset: -7px -6px auto;[^}]*height: 1px;/)
+  assert.doesNotMatch(css, /\.top-bar-panel \.button/)
 })
 
 test('the panel fades in only when reduced motion is not requested', () => {

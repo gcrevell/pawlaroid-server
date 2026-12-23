@@ -4,19 +4,19 @@ import type { TargetedFocusEvent, TargetedKeyboardEvent } from 'preact'
 import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { Paw } from './paw.tsx'
 
-function PageLinks({ block = false }) {
+function PageLinks() {
   const { pathname } = location
   const inSettings = pathname === '/settings' || pathname.startsWith('/settings/')
   return (
     <>
-      <Button variant="tertiary" color="neutral" icon={LayoutDashboard} block={block} href="/dashboard" aria-current={pathname === '/dashboard' ? 'page' : undefined}>Dashboard</Button>
-      <Button variant="tertiary" color="neutral" icon={Settings} block={block} href="/settings" aria-current={inSettings ? 'page' : undefined}>Settings</Button>
+      <a class="top-bar-link" href="/dashboard" aria-current={pathname === '/dashboard' ? 'page' : undefined}><LayoutDashboard size={18} />Dashboard</a>
+      <a class="top-bar-link" href="/settings" aria-current={inSettings ? 'page' : undefined}><Settings size={18} />Settings</a>
     </>
   )
 }
 
-function SignOutLink({ block = false }) {
-  return <Button variant="tertiary" icon={LogOut} block={block} href="/auth/logout">Sign out</Button>
+function SignOutLink() {
+  return <a class="top-bar-link top-bar-sign-out" href="/auth/logout"><LogOut size={18} />Sign out</a>
 }
 
 export function TopBar() {
@@ -61,8 +61,8 @@ export function TopBar() {
         <Button variant="tertiary" color="neutral" icon={open ? X : Menu} aria-label="Menu" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} />
         {open && (
           <nav class="top-bar-panel" id={panelId} aria-label="Main">
-            <PageLinks block />
-            <SignOutLink block />
+            <PageLinks />
+            <SignOutLink />
           </nav>
         )}
       </div>

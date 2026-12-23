@@ -1,5 +1,5 @@
-import { lstatSync, unlinkSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { lstatSync, unlinkSync, type Stats } from 'node:fs'
+import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { messageOf } from '../message-of.ts'
 
@@ -8,7 +8,7 @@ interface LeftoverRow {
   size: number
 }
 
-// Call this before the server answers a request, so no upload is placing a file.
+// Call this before the server listens, with the config folder locked, so no upload is placing a file.
 export function cleanUpUploads(db: DatabaseSync, photosDir: string): void {
   // A path is reserved for as long as its row exists, so anyone's file could be there later. Only a regular file of the row's size is Pawlaroid's.
   const rows = db.prepare(`
@@ -16,13 +16,27 @@ export function cleanUpUploads(db: DatabaseSync, photosDir: string): void {
   `).all() as unknown as LeftoverRow[]
   for (const { path, size } of rows) {
     const file = join(photosDir, path)
+    const found = check(file)
+    if (!found?.isFile() || found.size !== size) continue
     try {
-      const found = lstatSync(file, { throwIfNoEntry: false })
-      if (found?.isFile() && found.size === size) unlinkSync(file)
+      unlinkSync(file)
     } catch (err) {
-      // A file where a folder should be means nothing is at this path.
-      if ((err as NodeJS.ErrnoException).code === 'ENOTDIR') continue
-      process.stderr.write(`Couldn't remove ${file}, which an upload or delete that was cut off may have left. ${messageOf(err)} Delete it yourself, or let Pawlaroid write to ${dirname(file)}. Pawlaroid tries again each time it starts.\n`)
+      log(`Couldn't delete ${file}, which an upload or delete that was cut off left behind. ${messageOf(err)} Delete it yourself. Pawlaroid tries again each time it starts.`)
     }
   }
+}
+
+function check(file: string): Stats | undefined {
+  try {
+    return lstatSync(file, { throwIfNoEntry: false })
+  } catch (err) {
+    // A file where a folder should be means nothing is at this path.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOTDIR') {
+      log(`Couldn't check ${file}, a path Pawlaroid keeps for a photo, so it left it alone. ${messageOf(err)} Pawlaroid needs access to the folders on that path.`)
+    }
+  }
+}
+
+function log(line: string): void {
+  process.stderr.write(`${line}\n`)
 }

@@ -11,6 +11,7 @@ import { PhotosDirError } from './photos/photos-dir-error.ts'
 import { deleteExpiredSessions } from './sessions/sessions.ts'
 import { loadSettings, settingsFile } from './settings/load-settings.ts'
 import { SettingsError } from './settings/settings-error.ts'
+import { setTimeouts } from './timeouts.ts'
 import { webDir } from './web-files.ts'
 
 function fail(message: string): never {
@@ -64,6 +65,7 @@ if (!hasAccounts(db)) {
 
 const { port } = settings
 const server = createServer(createApp({ routes: v1Routes, db, webDir, setupCode, settings }))
+setTimeouts(server)
 server.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'EADDRINUSE') fail(`Port ${port} is already in use. Stop whatever is using it, or change "port" in ${file}.`)
   fail(err.stack ?? err.message)

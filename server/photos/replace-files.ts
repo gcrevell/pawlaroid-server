@@ -50,9 +50,10 @@ export async function deleteReplaced(photosDir: string, paths: string[]): Promis
 }
 
 function replacedBy(db: DatabaseSync, fileId: number): StoredFile[] {
-  const { userId, assetId } = db.prepare(`
-    SELECT user_id AS userId, asset_id AS assetId FROM asset_files JOIN assets ON assets.id = asset_id WHERE asset_files.id = ?
-  `).get(fileId) as { userId: number, assetId: number }
+  const { userId, assetId, newest } = db.prepare(`
+    SELECT user_id AS userId, assets.id AS assetId, (SELECT max(declared_at) FROM asset_files WHERE asset_id = assets.id) AS newest
+    FROM asset_files JOIN assets ON assets.id = asset_id WHERE asset_files.id = ?
+  `).get(fileId) as { userId: number, assetId: number, newest: number }
   const stored = db.prepare(`
     SELECT id, type, path, declared_at AS declaredAt FROM asset_files WHERE asset_id = ? AND stored_at IS NOT NULL AND removed_at IS NULL
   `).all(assetId) as unknown as StoredFile[]
@@ -61,11 +62,12 @@ function replacedBy(db: DatabaseSync, fileId: number): StoredFile[] {
 
   const replacesEdits = !accountSetting(db, userId, 'keepOlderEdits')
   const replacesOriginal = accountSetting(db, userId, 'edits') === 'edit'
-  const versions = stored.filter(({ type }) => type === edit.type)
-  // An older edit can arrive after a newer one, and then it's the one to remove.
-  if (replacesEdits && versions.some(({ declaredAt }) => declaredAt > edit.declaredAt)) return [edit]
-  return [
-    ...versions.filter(({ declaredAt }) => replacesEdits && declaredAt < edit.declaredAt),
-    ...stored.filter(({ type, declaredAt }) => replacesOriginal && type === originalOf.get(edit.type) && declaredAt <= edit.declaredAt),
-  ]
+  // Uploads finish in any order, so an edit that isn't in the newest description replaces nothing, and may be replaced already.
+  if (edit.declaredAt < newest) {
+    const isReplaced = stored.some(({ type, declaredAt }) => type === edit.type && declaredAt > edit.declaredAt)
+    return replacesEdits && isReplaced ? [edit] : []
+  }
+  return stored.filter(({ type, declaredAt }) => (
+    type === edit.type ? replacesEdits && declaredAt < edit.declaredAt : replacesOriginal && type === originalOf.get(edit.type)
+  ))
 }

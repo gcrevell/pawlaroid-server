@@ -119,12 +119,20 @@ test('an older description changes no details, but still gives the asset a cloud
   }
 })
 
-test('a description is newer or older only when both times are known', (t) => {
+test('a description without a time is neither newer nor older, and leaves the last known time in place', (t) => {
   const { db, phone } = databaseWithDevices(t)
-  const { id } = saveAsset(db, alex, phone, described, 5000)
-  for (const [modifiedAt, isNewer] of [[3000, true], [3000, false], [null, false], [1000, false]] as const) {
-    assert.deepEqual(saveAsset(db, alex, phone, { ...described, modifiedAt }, 6000), { id, isNew: false, isNewer, isOlder: false })
-    assert.equal(assetRow(db, id).modified_at, modifiedAt)
+  const { id } = saveAsset(db, alex, phone, { ...described, modifiedAt: null }, 5000)
+  const steps = [
+    { modifiedAt: 2000, isNewer: false, isOlder: false, kept: 2000 },
+    { modifiedAt: 3000, isNewer: true, isOlder: false, kept: 3000 },
+    { modifiedAt: 3000, isNewer: false, isOlder: false, kept: 3000 },
+    { modifiedAt: null, isNewer: false, isOlder: false, kept: 3000 },
+    { modifiedAt: 2000, isNewer: false, isOlder: true, kept: 3000 },
+  ]
+  for (const [index, { modifiedAt, isNewer, isOlder, kept }] of steps.entries()) {
+    assert.deepEqual(saveAsset(db, alex, phone, { ...described, modifiedAt, width: index }, 6000), { id, isNew: false, isNewer, isOlder })
+    assert.equal(assetRow(db, id).modified_at, kept)
+    assert.equal(assetRow(db, id).width, isOlder ? index - 1 : index)
   }
 })
 

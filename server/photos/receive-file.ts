@@ -42,10 +42,10 @@ async function writeBody(req: IncomingMessage, file: FileHandle, { size, sha256 
 
 async function* bodyOf(req: IncomingMessage): AsyncGenerator<Buffer, void> {
   try {
-    // Stopping early for a 413 leaves the request open, so the answer can still be sent on its connection.
+    // Stopping early has to leave the request open, because send reads the rest of the body so that the client gets its answer.
     yield* req.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>
   } catch {
     // Nobody is left to read this answer, but createApp logs any error that isn't an HttpError.
-    throw new HttpError(400, 'The connection closed before the whole file arrived.', { Connection: 'close' })
+    throw new HttpError(400, 'The connection closed before the whole file arrived.')
   }
 }

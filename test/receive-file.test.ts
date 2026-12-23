@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { once } from 'node:events'
+import { mkdtempSync,readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import { connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -21,6 +22,7 @@ interface Settled {
 const photosDir = mkdtempSync(join(tmpdir(), 'pawlaroid-receive-'))
 const incoming = incomingDir(photosDir)
 const photo = Buffer.from('a photo')
+const diskFull = Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' })
 
 let app: StartedApp
 let declared: DeclaredFile
@@ -80,6 +82,12 @@ function startUpload(contentLength: number, firstBytes: Buffer): Socket {
   return socket
 }
 
+async function fileHandlePrototype(): Promise<FileHandle> {
+  const probe = await open(import.meta.filename)
+  await probe.close()
+  return Object.getPrototypeOf(probe) as FileHandle
+}
+
 async function assertRefused(res: Response, status: number, error: string, code: string): Promise<void> {
   assert.equal(res.status, status)
   assert.deepEqual(await res.json(), { error, code })
@@ -106,8 +114,13 @@ test('a file of a few megabytes, sent in pieces, lands in .incoming/ with the sa
   assert.ok(readFileSync(path).equals(video))
 })
 
-test('a body longer than declared gets a 413 and a closed connection without waiting for the rest', async () => {
-  const answer = await text(startUpload(1_000_000, Buffer.concat([photo, Buffer.from('!')])))
+test('a body longer than declared gets a 413 before the rest is sent, and can still send it', async () => {
+  const start = Buffer.concat([photo, Buffer.from('!')])
+  const rest = Buffer.alloc(10_000_000)
+  const socket = startUpload(start.length + rest.length, start)
+  await once(socket, 'readable')
+  socket.write(rest)
+  const answer = await text(socket)
   assert.match(answer, /^HTTP\/1\.1 413 /)
   assert.match(answer, /\r\nConnection: close\r\n/)
   assert.ok(answer.includes('{"error":"The file is larger than its declared size.","code":"body_too_long"}'))
@@ -131,20 +144,29 @@ test('a connection closed politely partway leaves no file and nothing in the log
   await assertDropIsQuiet(t, (socket) => socket.end())
 })
 
-test('a disk error reaches the caller as it is, with the file closed and deleted', async (t) => {
-  const diskFull = Object.assign(new Error('ENOSPC: no space left on device, fsync'), { code: 'ENOSPC' })
-  const probe = await open(import.meta.filename)
-  const handles: FileHandle[] = []
-  t.mock.method(Object.getPrototypeOf(probe) as FileHandle, 'sync', function (this: FileHandle) {
-    handles.push(this)
-    return Promise.reject(diskFull)
-  })
-  await probe.close()
+test('a write that fails partway stops the upload with its own error and leaves no file', async (t) => {
+  const writes = t.mock.method(await fileHandlePrototype(), 'appendFile').mock
+  writes.mockImplementationOnce(() => Promise.reject(diskFull), 2)
+  t.mock.method(process.stderr, 'write', () => true)
+
+  const video = randomBytes(5_000_000)
+  declared = declare(video)
+  const res = await put(video)
+  assert.equal(res.status, 500)
+  assert.equal(res.headers.get('connection'), 'close')
+  const { error, files } = await settled.promise
+  assert.equal(error, diskFull)
+  assert.deepEqual(files, [])
+  assert.equal(writes.callCount(), 3)
+})
+
+test('a failed fsync reaches the caller as it is, with the file closed and deleted', async (t) => {
+  const syncs = t.mock.method(await fileHandlePrototype(), 'sync', () => Promise.reject(diskFull)).mock
   t.mock.method(process.stderr, 'write', () => true)
 
   assert.equal((await put(photo)).status, 500)
   const { error, files } = await settled.promise
   assert.equal(error, diskFull)
   assert.deepEqual(files, [])
-  assert.deepEqual(handles.map((handle) => handle.fd), [-1])
+  assert.deepEqual(syncs.calls.map((call) => (call.this as FileHandle).fd), [-1])
 })

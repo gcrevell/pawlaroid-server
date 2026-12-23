@@ -1,5 +1,10 @@
 # Tags every push to main with a CalVer version (vYYYY.M.N).
 # The logic lives in gcrevell/workflows.
+#
+# The jobs after it publish that version: the image as ghcr.io/<repo>:YYYY.M.N
+# (no v) and :latest, then a GitHub release of the tag. They have to live in
+# this workflow: a tag pushed with the automatic GITHUB_TOKEN deliberately does
+# not start other workflows.
 
 name: Version
 
@@ -12,3 +17,69 @@ jobs:
     uses: gcrevell/workflows/.github/workflows/calver.yml@main
     permissions:
       contents: write
+
+  verify:
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.version }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  image:
+    needs: [tag, verify]
+    # It runs on a Raspberry Pi, so the image is built natively on arm64.
+    runs-on: ubuntu-26.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.version }}
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          TAG: ${{ needs.tag.outputs.version }}
+        run: |
+          version="${TAG#v}"
+          docker build --platform linux/arm64 \
+            --build-arg "PAWLAROID_VERSION=$version" \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label "org.opencontainers.image.version=$version" \
+            -t "$IMAGE:$version" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$version"
+          docker push "$IMAGE:latest"
+
+  # home-ansible's Renovate tracks these releases, since a tag alone exists
+  # before the image does, or without it.
+  release:
+    needs: [tag, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.version }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

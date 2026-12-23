@@ -8,8 +8,15 @@ export function photosDir(env: NodeJS.ProcessEnv = process.env): string {
   return resolve(env.PAWLAROID_PHOTOS_DIR || 'photos')
 }
 
+export const incomingName = '.incoming'
+
+export function isInIncoming(path: string): boolean {
+  const [folder, ...rest] = path.split('/')
+  return rest.length > 0 && folder.replace(/[. ]+$/, '').toLowerCase() === incomingName
+}
+
 export function incomingDir(dir: string): string {
-  return join(dir, '.incoming')
+  return join(dir, incomingName)
 }
 
 export function openPhotosDir(dir: string): void {

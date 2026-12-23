@@ -69,14 +69,18 @@ export async function deleteRemoved(db: DatabaseSync, photosDir: string, paths: 
 
 function removeReverted(db: DatabaseSync, { userId, assetId }: Photo, now: number): string[] {
   if (!replacesEdits(db, userId)) return []
+  // The newest description can leave out an original, so an edit stays while it may be the only copy.
   const removed = db.prepare(`
     UPDATE asset_files SET removed_at = :now
     WHERE asset_id = :assetId AND reverted_at IS NOT NULL AND stored_at IS NOT NULL AND removed_at IS NULL AND NOT EXISTS (
       SELECT 1 FROM asset_files AS wanted WHERE wanted.asset_id = :assetId AND wanted.stored_at IS NULL
         AND wanted.declared_at = (SELECT max(declared_at) FROM asset_files WHERE asset_id = :assetId)
-    )
+    ) AND (type = 'adjustmentData' OR EXISTS (
+      SELECT 1 FROM asset_files AS original WHERE original.asset_id = :assetId AND original.type = :originalOf ->> asset_files.type
+        AND original.stored_at IS NOT NULL AND original.removed_at IS NULL
+    ))
     RETURNING path
-  `).all({ assetId, now }) as { path: string }[]
+  `).all({ assetId, now, originalOf: JSON.stringify(Object.fromEntries(originalOf)) }) as { path: string }[]
   return removed.map(({ path }) => path)
 }
 

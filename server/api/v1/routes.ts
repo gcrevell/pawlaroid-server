@@ -1,4 +1,5 @@
 import type { Route } from '../route.ts'
+import { lookupAssets } from './asset-lookup.ts'
 import { listDevices } from './devices.ts'
 import { info } from './info.ts'
 import { me } from './me.ts'
@@ -16,6 +17,7 @@ export const v1Routes: Route[] = [
   { method: 'GET', path: '/api/v1/devices', handle: listDevices },
   { method: 'GET', path: '/api/v1/settings', handle: listSettings },
   { method: 'PUT', path: '/api/v1/settings', handle: saveSettings },
+  { method: 'POST', path: '/api/v1/assets/lookup', auth: 'device', handle: lookupAssets },
   { method: 'POST', path: '/api/v1/pairing-codes', handle: createPairingCode },
   { method: 'GET', path: '/api/v1/pairing-codes/{id}', handle: pairingCodeStatus },
 ]

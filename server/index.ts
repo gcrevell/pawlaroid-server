@@ -52,7 +52,8 @@ const file = settingsFile()
 const { settings, created } = load(file)
 if (created) process.stdout.write(`Wrote the default settings to ${file}.\n`)
 
-openPhotos(photosDir())
+const photos = photosDir()
+openPhotos(photos)
 
 const dbFile = databaseFile()
 const db = open(dbFile)
@@ -64,7 +65,7 @@ if (!hasAccounts(db)) {
 }
 
 const { port } = settings
-const server = createServer(createApp({ routes: v1Routes, db, webDir, setupCode, settings }))
+const server = createServer(createApp({ routes: v1Routes, db, photosDir: photos, webDir, setupCode, settings }))
 setTimeouts(server)
 server.on('error', (err: NodeJS.ErrnoException) => {
   if (err.code === 'EADDRINUSE') fail(`Port ${port} is already in use. Stop whatever is using it, or change "port" in ${file}.`)

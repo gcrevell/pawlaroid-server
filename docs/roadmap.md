@@ -15,7 +15,7 @@ Optional:
 
 Apart from the launch settings in `settings.json`, the server's settings are kept in the database. They can be listed and saved through the [API](api.md), and the web UI will get a settings page.
 
-The settings exist and can be saved, but only the Files settings are used so far. They are the photo path and the largest file the server accepts, which only an admin changes and which apply to every account. The per-account Uploads and Sync settings aren't used yet.
+The settings exist and can be saved, but only some are used so far. The Files settings are the photo path and the largest file the server accepts, which only an admin changes and which apply to every account. Of the per-account ones, Edits and Keep older edits decide what the server deletes once a new edit is stored. The other Uploads settings and the Sync ones aren't used yet.
 
 ### Upload settings
 

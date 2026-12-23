@@ -79,7 +79,7 @@ test('a new asset is saved with its device and every detail', (t) => {
 test('the same cloud ID from a second device updates every detail, and keeps the first device and its local ID', (t) => {
   const { db, phone, tablet } = databaseWithDevices(t)
   const id = addAsset(db, alex, { deviceId: phone, cloudId: 'cloud-1', localId: 'phone-local', originalFilename: 'old.mov', mediaType: 'video', pathBase: '1/2026/12/old' })
-  assert.deepEqual(saveAsset(db, alex, tablet, described, 5000), { id, isNew: false })
+  assert.deepEqual(saveAsset(db, alex, tablet, described, 5000), { id, isNew: false, isNewer: false, isOlder: false })
   assert.deepEqual(assetRow(db, id), { ...describedRow, id, user_id: alex, device_id: phone, local_id: 'phone-local', path_base: '1/2026/12/old', created_at: 0, updated_at: 5000 })
 
   saveAsset(db, alex, tablet, { ...described, location: null, favorite: false, hidden: true }, 6000)
@@ -90,9 +90,9 @@ test('the same cloud ID from a second device updates every detail, and keeps the
 test('a local ID finds its asset again without a cloud ID, and gives it the cloud ID that arrives later', (t) => {
   const { db, phone } = databaseWithDevices(t)
   const { id } = saveAsset(db, alex, phone, { ...described, cloudId: null }, 5000)
-  assert.deepEqual(saveAsset(db, alex, phone, { ...described, cloudId: null }, 6000), { id, isNew: false })
+  assert.deepEqual(saveAsset(db, alex, phone, { ...described, cloudId: null }, 6000), { id, isNew: false, isNewer: false, isOlder: false })
   assert.equal(assetRow(db, id).cloud_id, null)
-  assert.deepEqual(saveAsset(db, alex, phone, described, 7000), { id, isNew: false })
+  assert.deepEqual(saveAsset(db, alex, phone, described, 7000), { id, isNew: false, isNewer: false, isOlder: false })
   assert.equal(assetRow(db, id).cloud_id, 'cloud-1')
   assert.equal(assetCount(db), 1)
 })
@@ -102,8 +102,38 @@ test('when a cloud ID and a local ID match different assets, the cloud ID wins a
   const byLocalId = addAsset(db, alex, { deviceId: phone, localId: 'local-1' })
   const byCloudId = addAsset(db, alex, { deviceId: tablet, cloudId: 'cloud-1' })
   const before = assetRow(db, byLocalId)
-  assert.deepEqual(saveAsset(db, alex, phone, described, 5000), { id: byCloudId, isNew: false })
+  assert.deepEqual(saveAsset(db, alex, phone, described, 5000), { id: byCloudId, isNew: false, isNewer: false, isOlder: false })
   assert.deepEqual(assetRow(db, byLocalId), before)
+})
+
+test('an older description changes no details, but still gives the asset a cloud ID it lacks', (t) => {
+  const { db, phone } = databaseWithDevices(t)
+  const { id } = saveAsset(db, alex, phone, { ...described, cloudId: null }, 5000)
+  const before = assetRow(db, id)
+  const older = { ...described, modifiedAt: 1000, originalFilename: 'old.HEIC', takenAt: 500, width: 1, favorite: false, hidden: true }
+  saveAsset(db, alex, phone, { ...older, cloudId: null }, 6000)
+  assert.deepEqual(assetRow(db, id), before)
+  for (const now of [7000, 8000]) {
+    assert.deepEqual(saveAsset(db, alex, phone, older, now), { id, isNew: false, isNewer: false, isOlder: true })
+    assert.deepEqual(assetRow(db, id), { ...before, cloud_id: 'cloud-1' })
+  }
+})
+
+test('a description without a time is neither newer nor older, and leaves the last known time in place', (t) => {
+  const { db, phone } = databaseWithDevices(t)
+  const { id } = saveAsset(db, alex, phone, { ...described, modifiedAt: null }, 5000)
+  const steps = [
+    { modifiedAt: 2000, isNewer: false, isOlder: false, kept: 2000 },
+    { modifiedAt: 3000, isNewer: true, isOlder: false, kept: 3000 },
+    { modifiedAt: 3000, isNewer: false, isOlder: false, kept: 3000 },
+    { modifiedAt: null, isNewer: false, isOlder: false, kept: 3000 },
+    { modifiedAt: 2000, isNewer: false, isOlder: true, kept: 3000 },
+  ]
+  for (const [index, { modifiedAt, isNewer, isOlder, kept }] of steps.entries()) {
+    assert.deepEqual(saveAsset(db, alex, phone, { ...described, modifiedAt, width: index }, 6000), { id, isNew: false, isNewer, isOlder })
+    assert.equal(assetRow(db, id).modified_at, kept)
+    assert.equal(assetRow(db, id).width, isOlder ? index - 1 : index)
+  }
 })
 
 test('a local ID does not find an asset that has a cloud ID', (t) => {

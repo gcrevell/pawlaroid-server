@@ -1,0 +1,300 @@
+import { strict as assert } from 'node:assert'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import fs from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
+import type { AssetFields } from '../server/api/asset-fields.ts'
+import { v1Routes } from '../server/api/v1/routes.ts'
+import { incomingDir, incomingName, openPhotosDir } from '../server/photos/photos-dir.ts'
+import { storeSettings, type SettingValue } from '../server/settings/stored-settings.ts'
+import type { SettingKey } from '../server/settings/setting-definitions.ts'
+import { addDevice, addDeviceSession } from './helpers/add-device.ts'
+import { startApp } from './helpers/start-app.ts'
+
+const alex = 1
+const sam = 2
+
+type SentFile = AssetFields['files'][number] & { content: string }
+
+function sentFile(type: SentFile['type'], content: string): SentFile {
+  return { type, originalFilename: 'IMG_0001.HEIC', uti: 'public.heic', size: content.length, sha256: createHash('sha256').update(content).digest('hex'), content }
+}
+
+const photo = sentFile('photo', 'original')
+const edit1 = sentFile('fullSizePhoto', 'edit 1')
+const edit2 = sentFile('fullSizePhoto', 'edit 2')
+const edit3 = sentFile('fullSizePhoto', 'edit 3')
+
+async function setUp(t: TestContext) {
+  const photosDir = mkdtempSync(join(tmpdir(), 'pawlaroid-replace-'))
+  openPhotosDir(photosDir)
+  const clock = { t: 1000 }
+  const app = await startApp({ routes: v1Routes, photosDir, now: () => clock.t })
+  t.after(async () => {
+    await app.close()
+    rmSync(photosDir, { recursive: true, force: true })
+  })
+  const { db } = app
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (${alex}, 'alex', 0), (${sam}, 'sam', 0)`)
+  const headers = { Authorization: `Bearer ${addDeviceSession(db, alex, addDevice(db, alex), 0)}` }
+  const save = (key: SettingKey, value: SettingValue, userId = alex) => storeSettings(db, userId, [{ key, value }], 0)
+
+  // Each description comes a second after the one before, and the first photo described has to be photo 1.
+  const describe = async (files: SentFile[], modifiedAt: string | null = null, id = 1) => {
+    clock.t += 1000
+    const res = await fetch(`${app.base}/api/v1/assets`, {
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cloudId: `cloud-${id}`, localId: `local-${id}`, originalFilename: 'IMG_0001.HEIC', mediaType: 'image', mediaSubtypes: 0,
+        burstId: null, burstSelection: 0, representsBurst: false, takenAt: null, modifiedAt, location: null,
+        width: null, height: null, durationMs: null, favorite: false, hidden: false, files,
+      }),
+    })
+    assert.ok(res.ok)
+  }
+  const put = async ({ sha256, content }: SentFile, body = content, id = 1) =>
+    (await fetch(`${app.base}/api/v1/assets/${id}/files/${sha256}`, { method: 'PUT', headers, body })).status
+  const store = async (files: SentFile[], modifiedAt?: string) => {
+    await describe(files, modifiedAt)
+    for (const file of files) await put(file)
+  }
+
+  const kept = () => {
+    const contents = readdirSync(photosDir, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && !entry.parentPath.endsWith(incomingName))
+      .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8')).sort()
+    const stored = db.prepare('SELECT path FROM asset_files WHERE stored_at IS NOT NULL AND removed_at IS NULL').all()
+      .map(({ path }) => readFileSync(join(photosDir, path as string), 'utf8')).sort()
+    assert.deepEqual(contents, stored)
+    return contents
+  }
+  return { db, photosDir, clock, save, describe, put, store, kept }
+}
+
+test("by default a new edit replaces nothing, whatever another account's settings are", async (t) => {
+  const { save, store, kept } = await setUp(t)
+  save('keepOlderEdits', false, sam)
+  save('edits', 'edit', sam)
+  await store([photo, edit1])
+  await store([photo, edit2])
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'original'])
+})
+
+test('without older edits, a new edit replaces every earlier one and its .AAE, and their rows stay', async (t) => {
+  const { db, save, store, kept } = await setUp(t)
+  await store([photo, edit1, sentFile('adjustmentData', 'changes 1')])
+  await store([photo, edit2, sentFile('adjustmentData', 'changes 2')])
+  save('keepOlderEdits', false)
+  await store([photo, edit3, sentFile('adjustmentData', 'changes 3')])
+  assert.deepEqual(kept(), ['changes 3', 'edit 3', 'original'])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM asset_files WHERE removed_at = 4000').get()?.n, 4)
+})
+
+test('with just the edit, an edit replaces the original of its own type, and no older edit', async (t) => {
+  const pairs = [
+    [photo, edit1],
+    [sentFile('video', 'video'), sentFile('fullSizeVideo', 'edited video')],
+    [sentFile('pairedVideo', 'paired'), sentFile('fullSizePairedVideo', 'edited paired')],
+  ]
+  for (const [original, edit] of pairs) {
+    const { save, store, kept } = await setUp(t)
+    save('edits', 'edit')
+    await store(pairs.map(([each]) => each))
+    await store([edit])
+    assert.deepEqual(kept(), [...pairs.map(([each]) => each).filter((each) => each !== original), edit].map(({ content }) => content).sort())
+  }
+
+  const { save, store, kept } = await setUp(t)
+  save('edits', 'edit')
+  await store([photo, edit1, sentFile('alternatePhoto', 'raw')])
+  assert.deepEqual(kept(), ['edit 1', 'raw'])
+  await store([edit2])
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'raw'])
+})
+
+test('nothing is deleted when a setting changes, or when an edit fails its checksum, until an edit is stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  await store([photo, edit1])
+  save('keepOlderEdits', false)
+  save('edits', 'edit')
+  await describe([photo, edit2])
+  assert.equal(await put(edit2, 'edit !'), 422)
+  assert.equal(await put(photo), 200)
+  assert.deepEqual(kept(), ['edit 1', 'original'])
+  assert.equal(await put(edit2), 201)
+  assert.deepEqual(kept(), ['edit 2'])
+})
+
+test("a photo's edit leaves the files of another photo alone", async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  await store([photo])
+  await describe([edit1])
+  const others = [sentFile('photo', 'other original'), sentFile('fullSizePhoto', 'other edit')]
+  await describe(others, null, 2)
+  for (const other of others) assert.equal(await put(other, other.content, 2), 201)
+  save('keepOlderEdits', false)
+  save('edits', 'edit')
+  assert.equal(await put(edit1), 201)
+  assert.deepEqual(kept(), ['edit 1', 'other edit', 'other original'])
+  await store([edit2])
+  assert.deepEqual(kept(), ['edit 2', 'other edit', 'other original'])
+})
+
+test('when an older edit arrives after a newer one, the newer one stays, and the older one only with older edits kept', async (t) => {
+  for (const keepsOlder of [true, false]) {
+    const { save, describe, put, kept } = await setUp(t)
+    save('keepOlderEdits', keepsOlder)
+    await describe([photo, edit1])
+    await describe([photo, edit2])
+    assert.deepEqual([await put(edit2), await put(edit1)], [201, 201])
+    assert.deepEqual(kept(), keepsOlder ? ['edit 1', 'edit 2'] : ['edit 2'])
+  }
+})
+
+test('an older edit is kept while the newer one is still missing', async (t) => {
+  const { save, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await describe([edit1])
+  await describe([edit2])
+  assert.equal(await put(edit2, 'edit !'), 422)
+  assert.equal(await put(edit1), 201)
+  assert.deepEqual(kept(), ['edit 1'])
+  assert.equal(await put(edit2), 201)
+  assert.deepEqual(kept(), ['edit 2'])
+})
+
+test('an edit that arrives after the photo was reverted leaves the original alone', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('edits', 'edit')
+  await describe([photo, edit1])
+  await store([photo])
+  assert.equal(await put(edit1), 201)
+  assert.deepEqual(kept(), ['edit 1', 'original'])
+})
+
+test('an edit that arrives late replaces no other edit until the newest one is stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  const [day1, day2, day3, day5] = [1, 2, 3, 5].map((day) => `2026-12-0${day}T00:00:00Z`)
+  await store([photo, edit1], day1)
+  await describe([photo, edit2], day2)
+  const edit5 = sentFile('fullSizePhoto', 'edit 5')
+  await describe([edit5], day5)
+  await store([photo, edit3], day3)
+  assert.equal(await put(edit2), 201)
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'edit 3', 'original'])
+  assert.equal(await put(edit5), 201)
+  assert.deepEqual(kept(), ['edit 5', 'original'])
+})
+
+test('with just the original, an edit that still arrives replaces nothing and is kept', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await describe([photo, edit1])
+  await store([photo, edit2])
+  await describe([photo, edit3])
+  save('edits', 'original')
+  assert.deepEqual([await put(edit1), await put(edit3)], [201, 201])
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'edit 3', 'original'])
+})
+
+test('two edits in one description do not replace each other', async (t) => {
+  const { save, store, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([edit1, edit2])
+  assert.deepEqual(kept(), ['edit 1', 'edit 2'])
+})
+
+test('a new edit still replaces the last one after the clock was set back', async (t) => {
+  const { clock, save, store, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  clock.t = 900_000
+  await store([edit1])
+  clock.t = 1000
+  await store([edit2])
+  assert.deepEqual(kept(), ['edit 2'])
+})
+
+test('an edit from a device that is behind replaces nothing, and goes when the next edit is stored', async (t) => {
+  const { db, save, store, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  save('edits', 'edit')
+  await store([edit2], '2026-12-02T00:00:00Z')
+  for (const behind of ['2026-12-01T00:00:00Z', '2026-12-01T12:00:00Z']) await store([photo, edit1], behind)
+  assert.deepEqual(kept(), ['edit 1', 'edit 2', 'original'])
+  assert.equal(db.prepare('SELECT modified_at FROM assets').get()?.modified_at, Date.parse('2026-12-02T00:00:00Z'))
+  await store([edit3], '2026-12-03T00:00:00Z')
+  assert.deepEqual(kept(), ['edit 3'])
+})
+
+test('a replaced edit that a device behind the others sends again does not replace the newer one', async (t) => {
+  const { save, store, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([edit1], '2026-12-01T00:00:00Z')
+  await store([edit2], '2026-12-02T00:00:00Z')
+  await store([edit1], '2026-12-01T00:00:00Z')
+  assert.deepEqual(kept(), ['edit 2'])
+  await store([edit1], '2026-12-03T00:00:00Z')
+  assert.deepEqual(kept(), ['edit 1'])
+})
+
+test('a file that cannot be deleted is logged, and the new edit is stored', async (t) => {
+  const { db, photosDir, save, store, describe, put } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([edit1])
+  const path = join(photosDir, db.prepare('SELECT path FROM asset_files').get()?.path as string)
+  rmSync(path)
+  mkdirSync(path)
+  const log = t.mock.method(process.stderr, 'write', () => true)
+  await describe([edit2])
+  assert.equal(await put(edit2), 201)
+  assert.ok(String(log.mock.calls[0].arguments[0]).startsWith(`Couldn't delete ${path}, which an edit replaced. `))
+  assert.deepEqual(db.prepare('SELECT removed_at FROM asset_files ORDER BY id').all().map((row) => row.removed_at), [3000, null])
+})
+
+test('when the old edit cannot be marked as removed, it stays and the new one is not stored', async (t) => {
+  t.mock.method(process.stderr, 'write', () => true)
+  const { db, photosDir, save, store, describe, put } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([edit1])
+  db.exec(`CREATE TRIGGER refuse BEFORE UPDATE OF removed_at ON asset_files WHEN NEW.removed_at > 0 BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+  await describe([edit2])
+  assert.equal(await put(edit2), 500)
+  const [first, second] = db.prepare('SELECT path, stored_at, removed_at FROM asset_files ORDER BY id').all()
+  assert.deepEqual([first.removed_at, second.stored_at], [null, null])
+  assert.equal(readFileSync(join(photosDir, first.path as string), 'utf8'), 'edit 1')
+})
+
+test('an edit sent again while its old file is being deleted is stored', async (t) => {
+  const { photosDir, save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([edit1])
+  await describe([edit2])
+  const { rm } = fs
+  const deleting = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  t.mock.method(fs, 'rm', async (...args: Parameters<typeof rm>) => {
+    if (!String(args[0]).startsWith(incomingDir(photosDir))) {
+      deleting.resolve()
+      await resume.promise
+    }
+    await rm(...args)
+  })
+  syncBuiltinESMExports()
+  t.after(() => {
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  })
+  const second = put(edit2)
+  await Promise.race([deleting.promise, second])
+  await describe([edit1])
+  const first = put(edit1)
+  await Promise.race([first, setTimeout(200)])
+  resume.resolve()
+  assert.deepEqual(await Promise.all([second, first]), [201, 201])
+  assert.deepEqual(kept(), ['edit 1'])
+})

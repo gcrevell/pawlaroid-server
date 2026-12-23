@@ -25,9 +25,12 @@ export function checkSetting(definition: SettingDefinition, value: unknown): str
 function checkNumber(min: number | undefined, max: number | undefined, value: unknown): string | undefined {
   const range =
     min !== undefined && max !== undefined ? ` from ${min} to ${max}` : min !== undefined ? ` of at least ${min}` : max !== undefined ? ` of at most ${max}` : ''
-  if (!Number.isSafeInteger(value) || (min !== undefined && (value as number) < min) || (max !== undefined && (value as number) > max)) {
-    return `The value must be a whole number${range}.`
+  const outOfRange = (min !== undefined && (value as number) < min) || (max !== undefined && (value as number) > max)
+  if (Number.isSafeInteger(value) && !outOfRange) return
+  if (Number.isInteger(value) && !outOfRange) {
+    return `The value must be a whole number from ${min ?? Number.MIN_SAFE_INTEGER} to ${max ?? Number.MAX_SAFE_INTEGER}.`
   }
+  return `The value must be a whole number${range}.`
 }
 
 function checkPhotoPath(path: unknown): string | undefined {

@@ -117,3 +117,113 @@ test('a saved server setting shows for every account, whatever another account s
   assert.equal(valuesOf(await sectionsOf(app, cookie)).maxFileSizeBytes, 2 * 1024 ** 3)
   assert.equal(valuesOf(await sectionsOf(app, sam)).maxFileSizeBytes, 2 * 1024 ** 3)
 }))
+
+function put(app: StartedApp, cookie: string | undefined, body: unknown): Promise<Response> {
+  return fetch(`${app.base}/api/v1/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(cookie === undefined ? {} : { Cookie: cookie }) },
+    body: JSON.stringify(body),
+  })
+}
+
+function storedRows(app: StartedApp): unknown[] {
+  return app.db.prepare('SELECT user_id, key, value FROM settings ORDER BY key, user_id').all().map((row) => ({ ...row }))
+}
+
+test('saving a setting changes only that one, and answers with every setting', () => withApp(async (app, cookie) => {
+  const res = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'original' }] })
+  assert.equal(res.status, 200)
+  const answered: Record<string, unknown> = valuesOf(((await res.json()) as SettingsResponse).settings[0].sections)
+  assert.equal(answered.videos, true)
+  assert.deepEqual(answered, { ...valuesOf(await sectionsOf(app, cookie)), fullSyncDays: 14, edits: 'original' })
+  const alex = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
+  assert.deepEqual(storedRows(app), [
+    { user_id: alex.id, key: 'edits', value: '"original"' },
+    { user_id: alex.id, key: 'full_sync_days', value: '14' },
+  ])
+}))
+
+test('one bad value among good ones saves nothing', () => withApp(async (app, cookie) => {
+  const res = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'sometimes' }] })
+  assert.equal(res.status, 400)
+  assert.deepEqual(await res.json(), {
+    error: 'Nothing was saved. Check Edits. The value must be one of both, edit, original.',
+    code: 'invalid_setting',
+  })
+  assert.deepEqual(storedRows(app), [])
+}))
+
+test('a value checkSetting refuses is named by its shown name', () => withApp(async (app, cookie) => {
+  const res = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 91 }] })
+  assert.equal(res.status, 400)
+  assert.deepEqual(await res.json(), { error: 'Nothing was saved. Check Full sync interval. The value must be a whole number from 1 to 90.', code: 'invalid_setting' })
+}))
+
+test('a save that fails partway changes nothing, and the next save works', () => withApp(async (app, cookie) => {
+  app.db.exec(`CREATE TRIGGER refuse_edits BEFORE INSERT ON settings WHEN NEW.key = 'edits' BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+  const failed = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'original' }] })
+  assert.equal(failed.status, 500)
+  assert.deepEqual(storedRows(app), [])
+  app.db.exec('DROP TRIGGER refuse_edits')
+  const saved = await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'edits', value: 'original' }] })
+  assert.equal(saved.status, 200)
+  assert.equal(storedRows(app).length, 2)
+}))
+
+test('a key that is not a setting gets 400 invalid_setting, even one an object has', () => withApp(async (app, cookie) => {
+  for (const key of ['nope', '__proto__', 'toString', 'full_sync_days']) {
+    const res = await put(app, cookie, { settings: [{ key, value: 14 }] })
+    assert.equal(res.status, 400, key)
+    const { error, code } = await res.json() as { error: string, code: string }
+    assert.equal(code, 'invalid_setting', key)
+    assert.ok(error.startsWith(`Nothing was saved. Pawlaroid has no setting called "${key}". The settings are: photoPath, `), error)
+  }
+  assert.deepEqual(storedRows(app), [])
+}))
+
+test('a body that is not a list of settings gets 400 and saves nothing', () => withApp(async (app, cookie) => {
+  const twice = { key: 'videos', value: false }
+  for (const body of [{}, { settings: 'videos' }, { settings: {} }, { settings: [] }, { settings: [null] }, { settings: ['videos'] }, { settings: [[]] },
+    { settings: [{ value: 14 }] }, { settings: [{ key: 7, value: 14 }] }, { settings: [twice, twice] }, { settings: [{ key: 'videos' }] }]) {
+    const res = await put(app, cookie, body)
+    assert.equal(res.status, 400, JSON.stringify(body))
+  }
+  assert.equal((await put(app, cookie, [])).status, 400)
+  assert.deepEqual(storedRows(app), [])
+}))
+
+test('someone who is not an admin gets 403 admin_required for a files setting, beside ones they can change, and nothing is saved', () => withApp(async (app) => {
+  const sam = await signInAsSam(app)
+  const res = await put(app, sam, { settings: [{ key: 'fullSyncDays', value: 14 }, { key: 'maxFileSizeBytes', value: 2 * 1024 ** 3 }] })
+  assert.equal(res.status, 403)
+  assert.deepEqual(await res.json(), { error: 'Only an admin can change Largest file.', code: 'admin_required' })
+  assert.deepEqual(storedRows(app), [])
+}))
+
+test('the admin error wins over a bad value for someone who is not an admin', () => withApp(async (app) => {
+  const sam = await signInAsSam(app)
+  const res = await put(app, sam, { settings: [{ key: 'fullSyncDays', value: 0 }, { key: 'photoPath', value: '/' }] })
+  assert.equal(res.status, 403)
+}))
+
+test('an admin saves a server-wide setting with no user, and saving it twice keeps one row', () => withApp(async (app, cookie) => {
+  assert.equal((await put(app, cookie, { settings: [{ key: 'maxFileSizeBytes', value: 2 * 1024 ** 3 }] })).status, 200)
+  assert.equal((await put(app, cookie, { settings: [{ key: 'maxFileSizeBytes', value: 3 * 1024 ** 3 }] })).status, 200)
+  assert.deepEqual(storedRows(app), [{ user_id: null, key: 'max_file_size_bytes', value: String(3 * 1024 ** 3) }])
+  assert.equal(valuesOf(await sectionsOf(app, await signInAsSam(app))).maxFileSizeBytes, 3 * 1024 ** 3)
+}))
+
+test('two accounts can save different values for the same setting', () => withApp(async (app, cookie) => {
+  const sam = await signInAsSam(app)
+  await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }] })
+  await put(app, sam, { settings: [{ key: 'fullSyncDays', value: 30 }] })
+  await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 21 }] })
+  await put(app, cookie, { settings: [{ key: 'fullSyncDays', value: 14 }] })
+  assert.equal(valuesOf(await sectionsOf(app, cookie)).fullSyncDays, 14)
+  assert.equal(valuesOf(await sectionsOf(app, sam)).fullSyncDays, 30)
+  assert.equal(storedRows(app).length, 2)
+}))
+
+test('saving settings with no session gets 401', () => withApp(async (app) => {
+  assert.equal((await put(app, undefined, { settings: [{ key: 'videos', value: false }] })).status, 401)
+}))

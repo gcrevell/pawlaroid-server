@@ -8,7 +8,7 @@
     "node": ">=26"
   },
   "scripts": {
-    "build": "esbuild 'web/*.css' 'web/*.tsx' 'web/*.html' 'web/auth/*.tsx' 'web/auth/*.css' 'web/auth/*.html' 'web/settings/*.tsx' 'web/settings/*.css' 'web/settings/*.html' --outbase=web --bundle --minify --format=esm --loader:.html=copy --outdir=dist/web",
+    "build": "rm -rf dist/web && esbuild 'web/*.css' 'web/*.tsx' 'web/*.html' 'web/auth/*.tsx' 'web/auth/*.css' 'web/auth/*.html' 'web/settings/*.tsx' 'web/settings/*.css' 'web/settings/*.html' --outbase=web --bundle --minify --format=esm --loader:.html=copy --outdir=dist/web",
     "dev": "npm run build -- --watch",
     "prestart": "npm run build",
     "start": "node server/index.ts",

@@ -249,7 +249,7 @@ test("someone who isn't an admin doesn't see the sections only admins can change
 test('a number shows with its unit, and a size in GiB', async () => {
   const number = (value: number, unit?: string) => ({ key: `${value} ${unit}`, type: 'number', name: 'Number', value, unit })
   await openPage([{ ...uploads, settings: [number(7, 'days'), number(1, 'days'), number(50 * gibibyte, 'bytes'), number(1.5 * gibibyte, 'bytes'), number(3)] }])
-  assert.deepEqual(texts('dd'), ['7 days', '1 day', '50 GiB', '1.5 GiB', '3'])
+  assert.deepEqual(texts('dd > span'), ['7 days', '1 day', '50 GiB', '1.5 GiB', '3'])
 })
 
 test('the photo path is split after each slash, with its variables kept whole', async () => {

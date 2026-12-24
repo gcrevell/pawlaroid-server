@@ -192,6 +192,55 @@ test('a setting turned off while its own save is out still says how that went', 
   assert.deepEqual(texts('[role="alert"]').filter(Boolean), ['The disk is full.'])
 })
 
+const interval = { key: 'interval', type: 'number', name: 'Full sync interval', value: 7, unit: 'days', info: 'It compares everything.' }
+const about = () => screen.getByRole('button', { name: 'About Full sync interval' })
+const expanded = () => about().getAttribute('aria-expanded')
+const infoSaid = () => texts('.setting-info [role="status"]')
+
+test('only a setting with info has the button, which opens its text, and Escape closes it and returns focus', async () => {
+  await openPage([{ ...uploads, settings: [...uploads.settings, interval] }])
+  assert.equal(screen.getAllByRole('button', { name: /^About/ }).length, 1)
+  assert.deepEqual([expanded(), infoSaid()], ['false', ['']])
+  fireEvent.click(about())
+  await settle()
+  assert.deepEqual([expanded(), infoSaid()], ['true', ['It compares everything.']])
+  fireEvent.keyDown(document.body, { key: 'Escape' })
+  assert.deepEqual([expanded(), infoSaid()], ['false', ['']])
+  assert.ok(document.activeElement === about())
+})
+
+test('a press or focus elsewhere closes the info, and one on its text leaves it open', async () => {
+  await openPage([{ ...uploads, settings: [...uploads.settings, interval] }])
+  fireEvent.click(about())
+  await settle()
+  fireEvent.pointerDown(document.querySelector('.setting-info-bubble')!)
+  assert.equal(expanded(), 'true')
+  fireEvent.pointerDown(document.body)
+  assert.equal(expanded(), 'false')
+
+  fireEvent.click(about())
+  await settle()
+  assert.ok(document.activeElement === document.body) // as in Safari, which doesn't focus a clicked button
+  await act(() => { videos().focus() })
+  assert.equal(expanded(), 'false')
+})
+
+for (const { room, top, height, placement } of [
+  { room: 'below', top: 300, height: 110, placement: 'below' },
+  { room: 'only above', top: innerHeight - 100, height: 110, placement: 'above' },
+  { room: 'nowhere', top: 300, height: innerHeight, placement: 'below' },
+]) {
+  test(`the info opens ${placement} when there's room ${room}`, async () => {
+    await openPage([{ ...uploads, settings: [interval] }])
+    mock.method(Element.prototype, 'getBoundingClientRect', function (this: Element) {
+      return this.tagName === 'BUTTON' ? new DOMRect(0, top, 24, 24) : new DOMRect(0, top + 32, 300, height)
+    })
+    fireEvent.click(about())
+    await settle()
+    assert.equal(document.querySelector('.setting-info')!.getAttribute('data-placement'), placement)
+  })
+}
+
 test("someone who isn't an admin doesn't see the sections only admins can change", async () => {
   await openPage([files, uploads], false)
   assert.deepEqual(texts('h2'), ['Uploads'])

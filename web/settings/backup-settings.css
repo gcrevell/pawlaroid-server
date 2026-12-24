@@ -30,6 +30,27 @@
 .setting-error:not(:empty) { margin-top: 2px; }
 .setting-name--disabled, .setting-name--disabled + .setting-description { color: var(--text-muted); }
 
+/* The bubble lines up with the name, so it fits on a phone, and its arrow points at the button. */
+.setting-title { position: relative; display: flex; align-items: flex-end; min-width: 0; }
+.setting-info-button { position: relative; display: grid; place-items: center; width: 24px; height: 24px; margin: -1px 0 -1px 4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-muted); cursor: pointer; }
+.setting-info-button::before { content: ""; position: absolute; inset: -10px; }
+.setting-info-button svg { width: 16px; height: 16px; }
+.setting-info-button[aria-expanded="true"] { color: var(--accent-primary); }
+.setting-info-button:focus-visible { outline: 2px solid var(--accent-primary); }
+@media (hover: hover) { .setting-info-button:hover { color: var(--accent-primary); } }
+.setting-info-bubble {
+  position: absolute; z-index: 20; top: calc(100% + 9px); left: -12px;
+  width: max-content; max-width: min(300px, 100vw - 2 * (var(--gutter) + 5px)); padding: 10px 12px;
+  border: 1px solid var(--border-default); border-radius: 12px; background: var(--surface-panel);
+  color: var(--text-secondary); font-size: 14px; font-weight: 400; line-height: 1.45; text-wrap: pretty;
+}
+.setting-info-button[aria-expanded="true"]::after {
+  content: ""; position: absolute; z-index: 21; top: calc(100% + 4px); width: 10px; height: 10px;
+  border: solid var(--border-default); border-width: 1px 0 0 1px; background: var(--surface-panel); rotate: 45deg;
+}
+.setting-info[data-placement="above"] .setting-info-bubble { top: auto; bottom: 32px; }
+.setting-info[data-placement="above"] .setting-info-button::after { top: auto; bottom: calc(100% + 4px); border-width: 0 1px 1px 0; }
+
 .path-segment { display: inline-block; white-space: pre-wrap; }
 .path-variable { white-space: nowrap; }
 
@@ -37,6 +58,6 @@
 @media (width < 360px) { .setting-saved { font-size: 0; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .setting-saved { animation: setting-saved-in 160ms ease-out; }
-  @keyframes setting-saved-in { from { opacity: 0; } }
+  .setting-saved, .setting-info-bubble { animation: setting-text-in 160ms ease-out; }
+  @keyframes setting-text-in { from { opacity: 0; } }
 }

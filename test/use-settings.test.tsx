@@ -93,6 +93,7 @@ async function openSettings(loaded: object) {
   const load = globalThis.fetch as unknown as (path: string) => Promise<Response>
   mock.method(globalThis, 'fetch', (path: string, init: RequestInit) => init.method !== 'PUT' ? load(path) : new Promise<Response>((resolve, reject) => {
     const finish = (how: () => void) => { how(); return settle() }
+    init.signal?.addEventListener('abort', () => reject(init.signal?.reason as Error))
     saves.push({ init, reply: (response) => finish(() => resolve(response)), fail: () => finish(() => reject(new TypeError('Failed to fetch'))) })
   }))
   const view = render(<Settings />)
@@ -148,6 +149,24 @@ test("an answer doesn't undo another setting that's still being saved, and a fai
   assert.deepEqual(values(), { videos: false, screenshots: false })
   await saves[1].fail()
   assert.deepEqual(values(), { videos: false, screenshots: true })
+})
+
+test('a save the server never answers fails after 10 seconds, and the next one is sent', async () => {
+  const limits: { ms: number, end: AbortController }[] = []
+  mock.method(AbortSignal, 'timeout', (ms: number) => {
+    const end = new AbortController()
+    limits.push({ ms, end })
+    return end.signal
+  })
+  await openSettings({ videos: true, screenshots: true })
+  await change('videos', false)
+  await change('screenshots', false)
+  assert.equal(limits[0].ms, 10_000)
+  limits[0].end.abort(new DOMException('Too long', 'TimeoutError'))
+  await settle()
+  assert.deepEqual(values(), { videos: true, screenshots: false })
+  assert.deepEqual(page.statuses.videos, { step: 'failed', error: "Couldn't save this. The server didn't answer." })
+  assert.deepEqual(sent(), [body('videos', false), body('screenshots', false)])
 })
 
 test('leaving the page stops the save, and sends nothing after it', async () => {

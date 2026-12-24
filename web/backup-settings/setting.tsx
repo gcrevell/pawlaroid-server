@@ -1,12 +1,19 @@
-import type { SettingResponse } from '../api/types.ts'
+import type { SettingResponse, SettingValue } from '../api/types.ts'
 import { BooleanSetting } from './boolean-setting.tsx'
 import { DropdownSetting } from './dropdown-setting.tsx'
 import { NumberSetting } from './number-setting.tsx'
 import { PhotoPathSetting } from './photo-path-setting.tsx'
+import type { SaveStatus } from './use-settings.ts'
 
-export function Setting({ setting }: { setting: SettingResponse }) {
+interface SettingProps {
+  setting: SettingResponse
+  status?: SaveStatus
+  save: (value: SettingValue) => void
+}
+
+export function Setting({ setting, status, save }: SettingProps) {
   switch (setting.type) {
-    case 'boolean': return <BooleanSetting setting={setting} />
+    case 'boolean': return <BooleanSetting setting={setting} status={status} save={save} />
     case 'number': return <NumberSetting setting={setting} />
     case 'dropdown': return <DropdownSetting setting={setting} />
     case 'photoPath': return <PhotoPathSetting setting={setting} />

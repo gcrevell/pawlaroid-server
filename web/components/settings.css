@@ -46,9 +46,7 @@ body { --gutter: 16px; }
   padding: 14px 16px;
 }
 .settings-row + .settings-row { border-top: 1px solid var(--border-default); }
-.settings-row:has(.settings-row-description) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
 .settings-row-name { font-weight: 600; }
-.settings-row-description { margin: 2px 0 0; color: var(--text-secondary); font-size: 14px; font-weight: 400; line-height: 1.45; text-wrap: pretty; }
 .settings-row-value {
   display: flex;
   align-items: center;

@@ -1,7 +1,7 @@
 import './helpers/dom.ts'
 import { strict as assert } from 'node:assert'
 import { afterEach, mock, test } from 'node:test'
-import { act, render } from '@testing-library/preact'
+import { act, fireEvent, render, screen } from '@testing-library/preact'
 import { BackupSettingsPage } from '../web/backup-settings/backup-settings-page.tsx'
 
 const gibibyte = 1024 ** 3
@@ -20,7 +20,10 @@ const uploads = {
   ],
 }
 
-afterEach(() => mock.restoreAll())
+afterEach(() => {
+  mock.timers.reset()
+  mock.restoreAll()
+})
 
 async function openPage(sections: object[], isAdmin = true) {
   const answers: Record<string, object> = {
@@ -38,12 +41,59 @@ const shown = () => [...document.querySelectorAll('section')].map((section) => (
   rows: [...section.querySelectorAll('dl > div')].map((row) => texts('dt, dd', row)),
 }))
 
+const videos = () => screen.getByRole<HTMLInputElement>('switch', { name: 'Videos' })
+const settle = () => act(() => new Promise<void>((done) => setImmediate(done)))
+const tick = (ms: number) => act(() => { mock.timers.tick(ms) })
+const said = (role: string) => texts(`[role="${role}"]`, videos().closest('.settings-row')!)
+
+async function flipVideos(answer: () => Response) {
+  mock.method(globalThis, 'fetch', () => Promise.resolve().then(answer))
+  fireEvent.click(videos())
+  await settle()
+}
+
+const savedAs = (value: boolean) => () => Response.json({ settings: [{ sections: [{ ...uploads, settings: [{ ...uploads.settings[0], value }] }] }] })
+
 test('an admin sees every section and setting in the order the API sends them, with a description only for on and off', async () => {
   await openPage([uploads, files])
   assert.deepEqual(shown(), [
-    { head: ['Uploads', 'What is backed up.'], rows: [['Videos', 'On'], ['BurstsEvery frame.', 'Off'], ['Edits', 'Just the edit']] },
+    { head: ['Uploads', 'What is backed up.'], rows: [['Videos', ''], ['BurstsEvery frame.', ''], ['Edits', 'Just the edit']] },
     { head: ['Files', 'How photos are stored.'], rows: [['Path', path.value]] },
   ])
+})
+
+test('a setting that is on or off is a switch with its name and description', async () => {
+  await openPage([uploads])
+  assert.equal(videos().checked, true)
+  assert.equal(screen.getByRole<HTMLInputElement>('switch', { name: 'Bursts', description: 'Every frame.' }).checked, false)
+})
+
+test('Saved shows for 2 seconds, counted again from the next save', async () => {
+  await openPage([uploads])
+  assert.deepEqual([said('status'), said('alert')], [[''], ['']])
+  mock.timers.enable({ apis: ['setTimeout'] })
+  await flipVideos(savedAs(false))
+  assert.equal(videos().checked, false)
+  assert.deepEqual(said('status'), ['Saved'])
+  await tick(1500)
+  await flipVideos(savedAs(true))
+  await tick(1999)
+  assert.deepEqual(said('status'), ['Saved'])
+  await tick(1)
+  assert.deepEqual(said('status'), [''])
+})
+
+test('a failed save flips the switch back and shows why, until the next change', async () => {
+  await openPage([uploads])
+  await flipVideos(() => { throw new TypeError('Failed to fetch') })
+  assert.equal(videos().checked, true)
+  assert.deepEqual([said('status'), said('alert')], [[''], ["Couldn't save this. The server didn't answer."]])
+
+  await flipVideos(() => Response.json({ error: 'The disk is full.' }, { status: 500 }))
+  assert.deepEqual(said('alert'), ['The disk is full.'])
+
+  await flipVideos(savedAs(false))
+  assert.deepEqual([said('status'), said('alert')], [['Saved'], ['']])
 })
 
 test("someone who isn't an admin doesn't see the sections only admins can change", async () => {

@@ -1,10 +1,10 @@
 import type { SettingOfType } from '../api/types.ts'
-import { SettingsRow } from '../components/settings-section.tsx'
+import { SettingRow } from './setting-row.tsx'
 
 const gibibyte = 1024 ** 3
 
-export function NumberSetting({ setting }: { setting: SettingOfType<'number'> }) {
-  return <SettingsRow name={setting.name}>{withUnit(Number(setting.value), setting.unit)}</SettingsRow>
+export function NumberSetting({ setting, disabledReason }: { setting: SettingOfType<'number'>, disabledReason?: string }) {
+  return <SettingRow setting={setting} disabledReason={disabledReason}>{withUnit(Number(setting.value), setting.unit)}</SettingRow>
 }
 
 function withUnit(value: number, unit = ''): string {

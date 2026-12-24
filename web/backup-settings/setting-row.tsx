@@ -10,21 +10,23 @@ const savedShowsForMs = 2000
 interface SettingRowProps {
   setting: SettingResponse
   description?: string
+  disabledReason?: string
   status?: SaveStatus
   below?: ComponentChildren
   children: ComponentChildren
 }
 
 /** Its name and description have the IDs `<key>-name` and `<key>-description`, for the control to point at. */
-export function SettingRow({ setting, description, status, below, children }: SettingRowProps) {
+export function SettingRow({ setting, description, disabledReason, status, below, children }: SettingRowProps) {
   const justSaved = useJustSaved(status)
+  const explanation = disabledReason ?? description
   const name = (
     <>
-      <div class="setting-name">
+      <div class={disabledReason === undefined ? 'setting-name' : 'setting-name setting-name--disabled'}>
         <span id={`${setting.key}-name`}>{setting.name}</span>
         <span role="status">{justSaved && <span class="setting-saved"><Check />Saved</span>}</span>
       </div>
-      {description && <p class="setting-description" id={`${setting.key}-description`}>{description}</p>}
+      {explanation && <p class="setting-description" id={`${setting.key}-description`}>{explanation}</p>}
       <p class="setting-error" role="alert">{status?.step === 'failed' && status.error}</p>
     </>
   )

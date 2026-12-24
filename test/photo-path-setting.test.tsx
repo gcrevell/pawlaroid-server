@@ -81,3 +81,66 @@ test('Enter saves the path as typed', async () => {
   assert.deepEqual(sent, [' {USER_ID}/My photos '])
   assert.equal(text('dd code'), ' {USER_ID}/My photos ')
 })
+
+const variable = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+
+/** Types into the focused field as a browser does, which happy-dom can't. */
+function insertText(_command: string, _showUi: boolean, inserted: string) {
+  const focused = document.activeElement as HTMLTextAreaElement
+  const { value, selectionStart: start, selectionEnd: end } = focused
+  focused.value = value.slice(0, start) + inserted + value.slice(end)
+  focused.setSelectionRange(start + inserted.length, start + inserted.length)
+  return fireEvent.input(focused)
+}
+
+test('a click adds the variable at the cursor, at the end or in place of a selection, and returns to the field', () => {
+  Object.defineProperty(document, 'execCommand', { value: insertText, configurable: true })
+  try {
+    const add = (name: string, start: number, end: number) => {
+      type('ab/cd')
+      field().setSelectionRange(start, end)
+      variable(name).focus()
+      fireEvent.click(variable(name))
+      return [field().value, text('.path-ink'), field().selectionStart, field().selectionEnd, document.activeElement === field()]
+    }
+    assert.deepEqual(add('Add Month taken, {MM}', 3, 3), ['ab/{MM}cd', 'ab/{MM}cd', 7, 7, true])
+    assert.deepEqual(add('Add Day taken, {DD}', 5, 5), ['ab/cd{DD}', 'ab/cd{DD}', 9, 9, true])
+    assert.deepEqual(add('Add Year taken, {YYYY}', 1, 4), ['a{YYYY}d', 'a{YYYY}d', 7, 7, true])
+  } finally {
+    Reflect.deleteProperty(document, 'execCommand')
+  }
+})
+
+test('each button says which variable it adds, with an example', () => {
+  const buttons = [...screen.getByRole('group', { name: 'Add a variable' }).querySelectorAll('button')]
+  assert.deepEqual(buttons.map((button) => [button.getAttribute('aria-label'), button.title]), [
+    ['Add User ID, {USER_ID}', 'User ID, like 1'],
+    ['Add Username, {USER_NAME}', 'Username, like alex'],
+    ['Add Year taken, {YYYY}', 'Year taken, like 2026'],
+    ['Add Month taken, {MM}', 'Month taken, like 12'],
+    ['Add Day taken, {DD}', 'Day taken, like 06'],
+    ['Add Original filename, {FILENAME}', 'Original filename, like IMG_1234'],
+    ["Add Photo's ID on the server, {ASSET_ID}", "Photo's ID on the server, like 5821"],
+  ])
+})
+
+test('dragging a button drags its variable as text', () => {
+  const dragged: string[][] = []
+  const button = variable('Add Year taken, {YYYY}')
+  fireEvent.dragStart(button, { dataTransfer: { setData: (...data: string[]) => dragged.push(data) } })
+  assert.deepEqual([button.getAttribute('draggable'), dragged], ['true', [['text/plain', '{YYYY}']]])
+})
+
+test("while the path is being saved, the buttons don't change it", () => {
+  const inserted = mock.fn()
+  Object.defineProperty(document, 'execCommand', { value: inserted, configurable: true })
+  try {
+    type('{USER_ID}/{DD}')
+    fireEvent.click(save())
+    const button = variable('Add Month taken, {MM}')
+    fireEvent.click(button)
+    assert.deepEqual([button.getAttribute('aria-disabled'), button.getAttribute('draggable') === 'true', inserted.mock.callCount()], ['true', false, 0])
+  } finally {
+    Reflect.deleteProperty(document, 'execCommand')
+  }
+})

@@ -1,8 +1,8 @@
 import type { SettingOfType } from '../api/types.ts'
-import { SettingsRow } from '../components/settings-section.tsx'
+import { SettingRow } from './setting-row.tsx'
 
-export function PhotoPathSetting({ setting }: { setting: SettingOfType<'photoPath'> }) {
-  return <SettingsRow name={setting.name}><code>{String(setting.value).split(/(?<=\/)/).map(pathSegment)}</code></SettingsRow>
+export function PhotoPathSetting({ setting, disabledReason }: { setting: SettingOfType<'photoPath'>, disabledReason?: string }) {
+  return <SettingRow setting={setting} disabledReason={disabledReason}><code>{String(setting.value).split(/(?<=\/)/).map(pathSegment)}</code></SettingRow>
 }
 
 function pathSegment(segment: string) {

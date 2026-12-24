@@ -91,7 +91,13 @@
 @media (hover: hover) { .path-input:hover { border-color: var(--text-muted); } }
 .path-input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -1px; border-color: var(--accent-primary); }
 .path-input[aria-invalid="true"] { border-color: var(--state-error); }
-@media (width < 600px) { .path-ink, .path-input { padding-inline: 10px; letter-spacing: -0.05em; } }
+.path-example { margin: 0; overflow-wrap: anywhere; }
+.path-example span { margin-right: 8px; color: var(--text-secondary); font-size: 13px; font-weight: 600; }
+.path-warning:not(:empty) { margin-bottom: 8px; }
+@media (width < 600px) {
+  .path-ink, .path-input { padding-inline: 10px; letter-spacing: -0.05em; }
+  .path-example span { display: block; }
+}
 
 /* Only the tick, so a long name's row doesn't grow while it shows. */
 @media (width < 360px) { .setting-saved { font-size: 0; } }

@@ -39,7 +39,7 @@ function Probe() {
 beforeEach(() => {
   calls = []
   assigned = []
-  happyWindow.happyDOM.setURL('http://192.168.1.20:7875/devices')
+  happyWindow.happyDOM.setURL('http://192.168.1.20:7875/settings/devices')
   mock.method(location, 'assign', (url: string) => { assigned.push(url) })
   mock.method(globalThis, 'fetch', (path: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
     const settle = (finish: () => void) => act(async () => {
@@ -60,7 +60,8 @@ afterEach(() => {
   mock.restoreAll()
 })
 
-const title = () => screen.getByRole('heading', { name: 'Devices' })
+const title = () => screen.getByRole('heading', { name: 'Settings', level: 1 })
+const devicesHeading = () => screen.getByRole('heading', { name: 'Devices', level: 2 })
 const liveRegion = () => document.querySelector('[aria-live]')
 const tryAgain = () => screen.getByRole('button', { name: 'Try again' })
 const callTo = (path: string, load = 0) => calls.filter((call) => call.path === path)[load]
@@ -87,7 +88,7 @@ test('while loading, the page is its title and a Spinner saying "Loading your de
   assert.equal(region?.textContent, 'Loading your devices')
   assert.ok(region?.querySelector('.labeled-spinner .spinner--lg'))
   assert.ok(document.querySelector('.alert') === null)
-  assert.ok(screen.queryByRole('button') === null)
+  assert.ok(document.querySelector('main button') === null)
 })
 
 test('the page asks for who is signed in, the server info and the devices all at once', () => {
@@ -132,6 +133,15 @@ test("a call that can't reach the server fails the page with the client's messag
 test('the other calls are canceled once one has failed', async () => {
   await failToLoad()
   assert.deepEqual(calls.map((call) => call.signal.aborted), [true, true, true])
+})
+
+test('the top bar and the Settings tabs show, with Devices last and marked as the open tab', () => {
+  render(<DevicesPage />)
+  const tabs = screen.getByRole('navigation', { name: 'Settings pages' })
+  const links = [...tabs.querySelectorAll('a')]
+  assert.deepEqual(links.map((link) => link.textContent), ['General', 'Backup settings', 'Devices'])
+  assert.deepEqual(links.map((link) => link.getAttribute('aria-current')), [null, null, 'page'])
+  assert.ok(screen.getByRole('navigation', { name: 'Main' }))
 })
 
 test('Try again makes all three calls again, goes back to Loading and moves focus to the title', async () => {
@@ -186,7 +196,7 @@ test('once the page has loaded, the pairing address panel is under the title, ou
   await answerAll()
   const panel = screen.getByRole('region', { name: 'Pairing address' })
   assert.equal(panel.querySelector('code')?.textContent, 'http://192.168.1.20:7875')
-  assert.ok(title().compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)
+  assert.ok(devicesHeading().compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)
   assert.ok(!liveRegion()?.contains(panel))
 })
 
@@ -226,8 +236,8 @@ test('the title has a pill beside it with the number of devices, archived ones i
   const pill = document.querySelector('.devices-heading .pill')
   assert.equal(pill?.textContent, '2 devices')
   assert.equal(pill?.querySelector('.visually-hidden')?.textContent, ' devices')
-  assert.ok(!title().contains(pill ?? null))
-  assert.equal(title().textContent, 'Devices')
+  assert.ok(!devicesHeading().contains(pill ?? null))
+  assert.equal(devicesHeading().textContent, 'Devices')
 })
 
 test('one device is counted as "1 device"', async () => {
@@ -246,7 +256,7 @@ test('neither the list nor the count is there while loading or once the load has
 })
 
 test('a page address that phones cannot use puts the warning in the panel’s place, outside the live region', async () => {
-  happyWindow.happyDOM.setURL('http://localhost:7875/devices')
+  happyWindow.happyDOM.setURL('http://localhost:7875/settings/devices')
   render(<DevicesPage />)
   await answerAll()
   const alert = document.querySelector('.alert--warning')
@@ -462,7 +472,7 @@ test('Pair a device is not there while loading or once the load has failed', asy
 
 for (const [address, problem] of [['http://localhost:7875', 'localhost'], ['http://pawlaroid.example.com', 'plain-http']]) {
   test(`Pair a device is turned off for a ${problem} address, and pressing it opens nothing`, async () => {
-    happyWindow.happyDOM.setURL(`${address}/devices`)
+    happyWindow.happyDOM.setURL(`${address}/settings/devices`)
     render(<DevicesPage />)
     await answerAll()
     assert.equal(pairButton().disabled, true)
@@ -657,7 +667,7 @@ test('the prompt’s Pair a device opens the dialog, which quotes the address an
 })
 
 test('the prompt’s Pair a device is turned off for an address problem, under the warning, and pressing it opens nothing', async () => {
-  happyWindow.happyDOM.setURL('http://localhost:7875/devices')
+  happyWindow.happyDOM.setURL('http://localhost:7875/settings/devices')
   await loadWithoutDevices()
   assert.equal(promptButton().disabled, true)
   assert.ok(document.querySelector('.alert--warning')?.compareDocumentPosition(promptButton()) === Node.DOCUMENT_POSITION_FOLLOWING)

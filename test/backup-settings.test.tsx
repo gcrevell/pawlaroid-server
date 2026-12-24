@@ -61,7 +61,7 @@ test('an admin sees every section and setting in the order the API sends them, w
   await openPage([uploads, files])
   assert.deepEqual(shown(), [
     { head: ['Uploads', 'What is backed up.'], rows: [['Videos', ''], ['BurstsEvery frame.', ''], ['Edits', 'Just the editOriginal and editBoth are kept.Just the editIt replaces the original.', 'The original is deleted.']] },
-    { head: ['Files', 'How photos are stored.'], rows: [['Path', path.value]] },
+    { head: ['Files', 'How photos are stored.'], rows: [['Path', `${path.value}Change`]] },
   ])
 })
 

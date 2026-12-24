@@ -1,31 +1,11 @@
-.devices-page {
-  --gutter: 16px;
-  width: 100%;
-  max-width: calc(1100px + 2 * var(--gutter));
-  margin-inline: auto;
-  padding: 28px var(--gutter) 40px;
-}
+@import "../components/settings.css";
 
-.devices-heading { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.devices-heading { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: var(--gap); }
 .devices-heading .button { margin-inline-start: auto; }
+.devices-heading h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
 
-.devices-page h1 {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.devices-page h1:focus { outline: none; }
-
-.devices-status .alert { margin-top: 24px; }
-.devices-loading { display: flex; justify-content: center; margin-top: 120px; font-size: 19px; }
-.devices-load-failed .button { display: flex; width: fit-content; margin: 16px auto 0; }
-
-.devices-page > .alert { margin-top: 20px; }
-.devices-page > .alert code { font: 13px var(--font-mono); overflow-wrap: anywhere; }
+.settings-page > .alert { margin-top: 20px; }
+.settings-page > .alert code { font: 13px var(--font-mono); overflow-wrap: anywhere; }
 
 .pairing-address {
   display: grid;
@@ -45,7 +25,6 @@
 .pairing-address-note { grid-area: note; margin: 6px 0 0; color: var(--text-muted); font-size: 13px; }
 
 @media (width >= 600px) {
-  .devices-page { --gutter: 24px; padding-top: 40px; }
   .pairing-address {
     grid-template-columns: auto auto auto minmax(0, 1fr);
     grid-template-areas: "label value pill ." "note note note note";
@@ -56,7 +35,6 @@
 }
 
 @media (width >= 1024px) {
-  .devices-page { --gutter: 32px; }
   .pairing-address { grid-template-areas: "label value pill note"; }
   .pairing-address-note { margin: 0; text-align: right; }
 }

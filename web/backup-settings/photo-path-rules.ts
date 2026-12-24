@@ -1,11 +1,11 @@
 export const pathVariables = [
-  { text: '{USER_ID}', example: '1' },
-  { text: '{USER_NAME}', example: 'alex' },
-  { text: '{YYYY}', example: '2026' },
-  { text: '{MM}', example: '12' },
-  { text: '{DD}', example: '06' },
-  { text: '{FILENAME}', example: 'IMG_1234' },
-  { text: '{ASSET_ID}', example: '5821' },
+  { text: '{USER_ID}', name: 'User ID', example: '1' },
+  { text: '{USER_NAME}', name: 'Username', example: 'alex' },
+  { text: '{YYYY}', name: 'Year taken', example: '2026' },
+  { text: '{MM}', name: 'Month taken', example: '12' },
+  { text: '{DD}', name: 'Day taken', example: '06' },
+  { text: '{FILENAME}', name: 'Original filename', example: 'IMG_1234' },
+  { text: '{ASSET_ID}', name: "Photo's ID on the server", example: '5821' },
 ]
 
 const maxLength = 200

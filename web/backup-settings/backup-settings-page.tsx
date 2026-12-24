@@ -6,7 +6,7 @@ import { useSettings } from './use-settings.ts'
 export function BackupSettingsPage() {
   const { state, retry } = useSettings()
   const sections = state.status === 'ready'
-    ? state.settings.flatMap((group) => group.sections).filter((section) => state.isAdmin || !section.adminOnly)
+    ? state.sections.filter((section) => state.isAdmin || !section.adminOnly)
     : []
 
   return (

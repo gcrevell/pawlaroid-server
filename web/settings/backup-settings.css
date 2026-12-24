@@ -28,6 +28,7 @@
 .setting-saved svg { width: 16px; height: 16px; stroke-width: 2.5; }
 .setting-error { margin: 0; color: var(--state-error); font-size: 13px; font-weight: 500; line-height: 1.45; text-wrap: pretty; overflow-wrap: anywhere; }
 .setting-error:not(:empty) { margin-top: 2px; }
+.setting-name--disabled, .setting-name--disabled + .setting-description { color: var(--text-muted); }
 
 .path-segment { display: inline-block; white-space: pre-wrap; }
 .path-variable { white-space: nowrap; }

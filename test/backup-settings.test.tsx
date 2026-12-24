@@ -142,6 +142,56 @@ test("a failed pick goes back to the old option and to its warning or none", asy
   assert.deepEqual([editsButton().textContent, warningText()], ['Original and edit', ''])
 })
 
+const recordings = {
+  key: 'recordings', type: 'boolean', name: 'Screen recordings', value: true,
+  disabledWhen: { key: 'videos', is: false, message: 'Skipped while Videos is off.' },
+}
+const media = { ...uploads, id: 'media', name: 'Media', settings: [recordings] }
+const recordingsSwitch = (description: string) => {
+  const { disabled, checked } = screen.getByRole<HTMLInputElement>('switch', { name: 'Screen recordings', description })
+  return { disabled, checked }
+}
+
+test('a setting turned off by another says why at once, and keeps its own value for when that one is back on', async () => {
+  await openPage([uploads, media])
+  assert.deepEqual(recordingsSwitch(''), { disabled: false, checked: true })
+
+  mock.method(globalThis, 'fetch', () => new Promise(() => {}))
+  fireEvent.click(videos())
+  await settle()
+  assert.deepEqual(recordingsSwitch('Skipped while Videos is off.'), { disabled: true, checked: true })
+  fireEvent.click(videos())
+  await settle()
+  assert.deepEqual(recordingsSwitch(''), { disabled: false, checked: true })
+})
+
+test('a setting is back on when turning off the one it depends on fails', async () => {
+  await openPage([uploads, media])
+  await flipVideos(() => Response.json({ error: 'The disk is full.' }, { status: 500 }))
+  assert.deepEqual(recordingsSwitch(''), { disabled: false, checked: true })
+})
+
+test("a list turned off by another setting says why and can't be opened", async () => {
+  await openPage([{ ...uploads, settings: [{ ...uploads.settings[0], value: false }, { ...edits, disabledWhen: recordings.disabledWhen }] }])
+  assert.equal((editsButton() as HTMLButtonElement).disabled, true)
+  assert.deepEqual(texts('.setting-description', editsButton().closest('.settings-row')!), ['Skipped while Videos is off.'])
+})
+
+test('a setting turned off while its own save is out still says how that went', async () => {
+  await openPage([uploads, media])
+  const answers: ((answer: Response) => void)[] = []
+  mock.method(globalThis, 'fetch', () => new Promise<Response>((resolve) => { answers.push(resolve) }))
+  fireEvent.click(screen.getByRole('switch', { name: 'Screen recordings' }))
+  fireEvent.click(videos())
+  await settle()
+  assert.deepEqual(recordingsSwitch('Skipped while Videos is off.'), { disabled: true, checked: false })
+
+  answers[0](Response.json({ error: 'The disk is full.' }, { status: 500 }))
+  await settle()
+  assert.deepEqual(recordingsSwitch('Skipped while Videos is off.'), { disabled: true, checked: true })
+  assert.deepEqual(texts('[role="alert"]').filter(Boolean), ['The disk is full.'])
+})
+
 test("someone who isn't an admin doesn't see the sections only admins can change", async () => {
   await openPage([files, uploads], false)
   assert.deepEqual(texts('h2'), ['Uploads'])

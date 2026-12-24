@@ -5,16 +5,18 @@ import type { SaveStatus } from './use-settings.ts'
 
 interface BooleanSettingProps {
   setting: SettingOfType<'boolean'>
+  disabledReason?: string
   status?: SaveStatus
   save: (value: SettingValue) => void
 }
 
-export function BooleanSetting({ setting, status, save }: BooleanSettingProps) {
+export function BooleanSetting({ setting, disabledReason, status, save }: BooleanSettingProps) {
   return (
-    <SettingRow setting={setting} description={setting.description} status={status}>
+    <SettingRow setting={setting} description={setting.description} disabledReason={disabledReason} status={status}>
       <Switch
         aria-labelledby={`${setting.key}-name`}
-        aria-describedby={setting.description && `${setting.key}-description`}
+        aria-describedby={(disabledReason ?? setting.description) && `${setting.key}-description`}
+        disabled={disabledReason !== undefined}
         checked={setting.value === true}
         onChange={(event) => save(event.currentTarget.checked)}
       />

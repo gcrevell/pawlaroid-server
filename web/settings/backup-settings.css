@@ -51,11 +51,28 @@
 .setting-info[data-placement="above"] .setting-info-bubble { top: auto; bottom: 32px; }
 .setting-info[data-placement="above"] .setting-info-button::after { top: auto; bottom: calc(100% + 4px); border-width: 0 1px 1px 0; }
 
+.setting-change { flex: none; margin: -6px -13px -6px -3px; }
+.setting-change:focus-visible { outline-offset: -2px; }
+.settings-row:has(.setting-form) { grid-template-columns: minmax(0, 1fr); }
+/* Keeps the name where it was in the closed row. */
+.settings-row:has(.setting-form) .settings-row-name { padding-top: calc((32px - 1lh) / 2); }
+.setting-form { display: grid; gap: 8px; width: 100%; color: var(--text-primary); text-align: left; }
+.setting-form .field-label { display: none; }
+.setting-form .setting-error { margin-top: 0; }
+.setting-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.setting-actions [aria-disabled="true"] { cursor: default; opacity: 0.7; }
+
 .path-segment { display: inline-block; white-space: pre-wrap; }
 .path-variable { white-space: nowrap; }
 
 /* Only the tick, so a long name's row doesn't grow while it shows. */
 @media (width < 360px) { .setting-saved { font-size: 0; } }
+/* Beside Change, the tick keeps to the name's last line and hangs into the gap before the value. */
+@media (width < 440px) {
+  .settings-row:has(.setting-change) .setting-name { flex-wrap: nowrap; align-items: flex-end; column-gap: 2px; }
+  .settings-row:has(.setting-change) .setting-name > [role="status"] { flex: none; width: 8px; }
+  .settings-row:has(.setting-change) .setting-saved { gap: 0; width: 16px; padding-block: 3px; font-size: 0; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .setting-saved, .setting-info-bubble { animation: setting-text-in 160ms ease-out; }

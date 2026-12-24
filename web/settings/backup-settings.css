@@ -53,12 +53,18 @@
 
 .setting-change { flex: none; margin: -6px -13px -6px -3px; }
 .setting-change:focus-visible { outline-offset: -2px; }
+.settings-row:has(.setting-number) { grid-template-columns: auto minmax(min-content, 1fr); }
+.setting-number { white-space: nowrap; }
 .settings-row:has(.setting-form) { grid-template-columns: minmax(0, 1fr); }
 /* Keeps the name where it was in the closed row. */
 .settings-row:has(.setting-form) .settings-row-name { padding-top: calc((32px - 1lh) / 2); }
 .setting-form { display: grid; gap: 8px; width: 100%; color: var(--text-primary); text-align: left; }
 .setting-form .field-label { display: none; }
+.setting-field { position: relative; }
+.setting-field .input { padding-right: 60px; font-variant-numeric: tabular-nums; }
+.setting-unit { position: absolute; inset: 0 12px 0 auto; display: grid; place-items: center; color: var(--text-muted); pointer-events: none; }
 .setting-form .setting-error { margin-top: 0; }
+.setting-hint { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; text-wrap: pretty; }
 .setting-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .setting-actions [aria-disabled="true"] { cursor: default; opacity: 0.7; }
 

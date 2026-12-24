@@ -23,7 +23,7 @@ import { sessionCookies } from './sessions/session-cookie.ts'
 import { createSignInLimiter } from './sessions/sign-in-limiter.ts'
 import { listWebFiles, type WebFile } from './web-files.ts'
 
-const signedInPages = new Set(['/dashboard', '/settings'])
+const signedInPages = new Set(['/dashboard', '/settings', '/settings/backup-settings'])
 
 export interface AppOptions {
   routes: Route[]

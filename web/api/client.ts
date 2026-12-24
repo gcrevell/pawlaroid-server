@@ -1,4 +1,4 @@
-import type { Device, Info, PairingCode, PairingCodeStatus, User } from './types.ts'
+import type { Device, Info, PairingCode, PairingCodeStatus, SettingsResponse, User } from './types.ts'
 
 export class ApiError extends Error {}
 
@@ -11,6 +11,10 @@ export async function getMe(signal?: AbortSignal): Promise<User> {
 
 export function getInfo(signal?: AbortSignal): Promise<Info> {
   return get<Info>('/api/v1/info', signal)
+}
+
+export function getSettings(signal?: AbortSignal): Promise<SettingsResponse> {
+  return get<SettingsResponse>('/api/v1/settings', signal)
 }
 
 export async function getDevices(signal?: AbortSignal): Promise<Device[]> {

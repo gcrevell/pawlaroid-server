@@ -1,24 +1,14 @@
-body { --gutter: 16px; }
+@import "./components/settings.css";
 
-.settings-page {
-  width: 100%;
-  max-width: calc(1120px + 2 * var(--gutter));
-  margin-inline: auto;
-  padding: 32px var(--gutter) 48px;
-}
-
-.settings-page h1 {
+.connection-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
   margin: 0;
-  font-size: 28px;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  color: var(--text-secondary);
+  text-align: right;
 }
-
-@media (width >= 600px) {
-  body { --gutter: 24px; }
-}
-
-@media (width >= 1024px) {
-  body { --gutter: 32px; }
-}
+.connection-value > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.connection-value code { font: 14px/1.45 var(--font-mono); letter-spacing: -0.03em; }
+.connection-dot { align-self: center; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

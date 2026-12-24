@@ -1,51 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
+import { useCallback, useEffect, useRef } from 'preact/hooks'
 import { getDevices, getInfo, getMe } from '../api/client.ts'
 import type { Device, User } from '../api/types.ts'
+import { useLoad, type LoadState } from '../components/use-load.ts'
 import { pairingAddress, type PairingAddress } from './address.ts'
 
-export type DevicesPageState =
-  | { status: 'loading' }
-  | { status: 'failed'; error: string }
-  | { status: 'ready'; user: User; address: PairingAddress; devices: Device[]; loadedAt: Date }
+interface DevicesPageData {
+  user: User
+  address: PairingAddress
+  devices: Device[]
+  loadedAt: Date
+}
+
+export type DevicesPageState = LoadState<DevicesPageData>
 
 export function useDevicesPage(): {
   state: DevicesPageState
   retry: () => void
   reloadDevices: () => void
 } {
-  const [state, setState] = useState<DevicesPageState>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
+  const { state, setState, retry } = useLoad(loadDevicesPage)
   const reloading = useRef<AbortController | undefined>(undefined)
-  const canRetry = state.status === 'failed'
   const ready = state.status === 'ready'
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    void Promise.all([getMe(signal), getInfo(signal), getDevices(signal)])
-      .then(([user, info, devices]): DevicesPageState => ({
-        status: 'ready',
-        user,
-        address: pairingAddress(location.origin, info.publicUrl),
-        devices,
-        loadedAt: new Date(),
-      }))
-      .catch((err: unknown): DevicesPageState => ({ status: 'failed', error: err instanceof Error ? err.message : String(err) }))
-      .then((next) => {
-        if (signal.aborted) return
-        setState(next)
-        controller.abort() // stops the calls still out after one has failed
-      })
-    return () => controller.abort()
-  }, [attempt])
-
   useEffect(() => () => reloading.current?.abort(), [])
-
-  const retry = useCallback(() => {
-    if (!canRetry) return
-    setState({ status: 'loading' })
-    setAttempt((count) => count + 1)
-  }, [canRetry])
 
   const reloadDevices = useCallback(() => {
     if (!ready) return
@@ -59,7 +36,12 @@ export function useDevicesPage(): {
       },
       () => {}, // a failed reload keeps the list, and the next one tries again
     )
-  }, [ready])
+  }, [ready, setState])
 
   return { state, retry, reloadDevices }
+}
+
+async function loadDevicesPage(signal: AbortSignal): Promise<DevicesPageData> {
+  const [user, info, devices] = await Promise.all([getMe(signal), getInfo(signal), getDevices(signal)])
+  return { user, address: pairingAddress(location.origin, info.publicUrl), devices, loadedAt: new Date() }
 }

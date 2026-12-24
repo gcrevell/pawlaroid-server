@@ -13,7 +13,7 @@ Optional:
 
 ## Application settings
 
-Apart from the launch settings in `settings.json`, the server's settings are kept in the database. They can be listed and saved through the [API](api.md), and the web UI will get a settings page.
+Apart from the launch settings in `settings.json`, the server's settings are kept in the database. They can be listed and saved through the [API](api.md), and the web UI has a page for them that doesn't show them yet.
 
 The settings exist and can be saved, but only some are used so far. The Files settings are the photo path and the largest file the server accepts, which only an admin changes and which apply to every account. Of the per-account ones, Edits and Keep older edits decide what the server deletes once a new edit is stored or a photo is reverted. The other Uploads settings and the Sync ones aren't used yet.
 

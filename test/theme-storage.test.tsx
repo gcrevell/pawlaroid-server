@@ -35,7 +35,7 @@ test('picking Auto clears the choice saved under pawlaroid-theme', () => {
   assert.equal(localStorage.getItem('pawlaroid-theme'), null)
 })
 
-for (const page of ['auth/login', 'auth/logout', 'auth/setup', 'devices', 'dashboard']) {
+for (const page of ['auth/login', 'auth/logout', 'auth/setup', 'devices', 'dashboard', 'settings', 'settings/backup-settings']) {
   test(`${page}.html applies the choice saved under pawlaroid-theme before it paints`, () => {
     const html = readFileSync(new URL(`../web/${page}.html`, import.meta.url), 'utf8')
     assert.ok(html.includes("localStorage.getItem('pawlaroid-theme')"))

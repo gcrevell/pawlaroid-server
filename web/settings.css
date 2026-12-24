@@ -1,14 +1,3 @@
 @import "./components/settings.css";
 
-.connection-value {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin: 0;
-  color: var(--text-secondary);
-  text-align: right;
-}
-.connection-value > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.connection-value code { font: 14px/1.45 var(--font-mono); letter-spacing: -0.03em; }
 .connection-dot { align-self: center; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }

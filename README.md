@@ -64,7 +64,7 @@ These are only the settings needed to get the server running.
 
 ### Application settings
 
-All the other settings are kept in the database and set through the [API](docs/api.md), with a settings page in the web UI to come. The [roadmap](docs/roadmap.md#application-settings) lists what's built and what's planned.
+All the other settings are kept in the database and set through the [API](docs/api.md). The web UI's Settings page has them under Backup settings, though it can't show or change them yet. The [roadmap](docs/roadmap.md#application-settings) lists what's built and what's planned.
 
 ## Data
 

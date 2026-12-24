@@ -1,8 +1,9 @@
 import { Alert } from '@satellite-nebula/preact'
+import type { TargetedDragEvent } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import type { SettingOfType, SettingValue } from '../api/types.ts'
 import { ChangeableSetting, SettingForm, type Editing } from './changeable-setting.tsx'
-import { ColoredPath, PathField } from './path-field.tsx'
+import { ColoredPath, insertText, PathField } from './path-field.tsx'
 import { pathExample, pathProblem, pathVariables, pathWarning } from './photo-path-rules.ts'
 import type { SaveStatus } from './use-settings.ts'
 
@@ -40,6 +41,18 @@ function PhotoPathForm({ setting, editing, save }: PhotoPathFormProps) {
   const warning = shownProblem ? undefined : pathWarning(path)
   const { key, name, description } = setting
 
+  function insert(variable: string) {
+    if (editing.saving) return
+    field.current?.focus()
+    insertText(variable)
+  }
+
+  function drag(event: TargetedDragEvent<HTMLButtonElement>, variable: string) {
+    event.dataTransfer!.setData('text/plain', variable)
+    // Chrome refuses a drop onto selected text.
+    getSelection()?.removeAllRanges()
+  }
+
   function saveOrExplain() {
     if (!problem) return save(path)
     setExplained(path)
@@ -59,7 +72,22 @@ function PhotoPathForm({ setting, editing, save }: PhotoPathFormProps) {
       />
       <div>
         <p class="setting-error" id={`${key}-error`} role="alert">{shownProblem ?? editing.failure}</p>
-        <p class="setting-hint">Variables: {pathVariables.map(({ text }) => text).join(', ')}</p>
+        <div class="path-variables" role="group" aria-label="Add a variable">
+          {pathVariables.map(({ text, name: meaning, example }) => (
+            <button
+              key={text}
+              type="button"
+              aria-label={`Add ${meaning}, ${text}`}
+              aria-disabled={editing.saving}
+              title={`${meaning}, like ${example}`}
+              draggable={!editing.saving}
+              onClick={() => insert(text)}
+              onDragStart={(event) => drag(event, text)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
       </div>
       <p class="path-example"><span>Example</span> <code>{pathExample(path)}</code></p>
       <div id={`${key}-note`}>

@@ -50,5 +50,6 @@ test('the example is where the server would save the sample photo', () => {
 })
 
 test('the parts keep all of the text and give only known variables an example', () => {
-  assert.deepEqual(pathParts('a {MM}{DD}/{YEAR}'), [{ text: 'a ' }, { text: '{MM}', example: '12' }, { text: '{DD}', example: '06' }, { text: '/' }, { text: '{YEAR}' }])
+  const parts = pathParts('a {MM}{DD}/{YEAR}').map(({ text, example }) => [text, example])
+  assert.deepEqual(parts, [['a ', undefined], ['{MM}', '12'], ['{DD}', '06'], ['/', undefined], ['{YEAR}', undefined]])
 })

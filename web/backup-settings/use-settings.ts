@@ -3,6 +3,8 @@ import { getMe, getSettings, saveSetting, UnreachableError } from '../api/client
 import type { SectionResponse, SettingKey, SettingsResponse, SettingValue } from '../api/types.ts'
 import { useLoad, type LoadState } from '../components/use-load.ts'
 
+const longestSaveMs = 10_000
+
 interface SettingsData {
   isAdmin: boolean
   sections: SectionResponse[]
@@ -55,7 +57,8 @@ export function useSettings(): {
 
   async function send(key: SettingKey, value: SettingValue, signal: AbortSignal): Promise<SaveStatus> {
     try {
-      const sections = sectionsIn(await saveSetting(key, value, signal))
+      const orTooLong = AbortSignal.any([signal, AbortSignal.timeout(longestSaveMs)])
+      const sections = sectionsIn(await saveSetting(key, value, orTooLong))
       if (!signal.aborted) setState((current) => current.status === 'ready' ? { ...current, sections } : current)
       return { step: 'saved' }
     } catch (err) {

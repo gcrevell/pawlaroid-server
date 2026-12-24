@@ -69,7 +69,29 @@
 .setting-actions [aria-disabled="true"] { cursor: default; opacity: 0.7; }
 
 .path-segment { display: inline-block; white-space: pre-wrap; }
-.path-variable { white-space: nowrap; }
+.path-segment .path-variable { white-space: nowrap; }
+
+/* The textarea's own text is see-through. The same text, in color, is drawn behind it, so both have to wrap alike. */
+.path-field { position: relative; }
+.path-ink, .path-input {
+  box-sizing: border-box; min-height: 44px; margin: 0; padding: 9px 12px; border: 1px solid transparent; border-radius: var(--radius-control);
+  font: 16px/1.5 var(--font-mono); font-synthesis: none; font-variant-ligatures: none; letter-spacing: 0;
+  text-align: left; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.path-ink { background: var(--surface-sunken); }
+.path-ink .path-variable {
+  --tint: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  border-radius: 3px; background: var(--tint); box-shadow: 0 0 0 2px var(--tint); color: var(--accent-primary); font-weight: 600;
+}
+.path-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; resize: none;
+  border-color: var(--border-muted); background: none; color: transparent; caret-color: var(--text-primary);
+}
+.path-input::selection { background: color-mix(in srgb, var(--accent-primary) 30%, transparent); color: transparent; }
+@media (hover: hover) { .path-input:hover { border-color: var(--text-muted); } }
+.path-input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -1px; border-color: var(--accent-primary); }
+.path-input[aria-invalid="true"] { border-color: var(--state-error); }
+@media (width < 600px) { .path-ink, .path-input { padding-inline: 10px; letter-spacing: -0.05em; } }
 
 /* Only the tick, so a long name's row doesn't grow while it shows. */
 @media (width < 360px) { .setting-saved { font-size: 0; } }

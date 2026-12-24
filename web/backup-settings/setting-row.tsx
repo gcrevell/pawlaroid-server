@@ -11,11 +11,12 @@ interface SettingRowProps {
   setting: SettingResponse
   description?: string
   status?: SaveStatus
+  below?: ComponentChildren
   children: ComponentChildren
 }
 
 /** Its name and description have the IDs `<key>-name` and `<key>-description`, for the control to point at. */
-export function SettingRow({ setting, description, status, children }: SettingRowProps) {
+export function SettingRow({ setting, description, status, below, children }: SettingRowProps) {
   const justSaved = useJustSaved(status)
   const name = (
     <>
@@ -27,7 +28,7 @@ export function SettingRow({ setting, description, status, children }: SettingRo
       <p class="setting-error" role="alert">{status?.step === 'failed' && status.error}</p>
     </>
   )
-  return <SettingsRow name={name}>{children}</SettingsRow>
+  return <SettingsRow name={name} below={below}>{children}</SettingsRow>
 }
 
 function useJustSaved(status: SaveStatus | undefined): boolean {

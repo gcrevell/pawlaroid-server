@@ -15,7 +15,7 @@ export function Setting({ setting, status, save }: SettingProps) {
   switch (setting.type) {
     case 'boolean': return <BooleanSetting setting={setting} status={status} save={save} />
     case 'number': return <NumberSetting setting={setting} />
-    case 'dropdown': return <DropdownSetting setting={setting} />
+    case 'dropdown': return <DropdownSetting setting={setting} status={status} save={save} />
     case 'photoPath': return <PhotoPathSetting setting={setting} />
     default: return null
   }

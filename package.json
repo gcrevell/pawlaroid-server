@@ -18,8 +18,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@satellite-nebula/preact": "2026.12.10",
-    "lucide-preact": "1.94.0",
+    "@satellite-nebula/preact": "2026.12.22",
+    "lucide-preact": "1.96.0",
     "preact": "11.3.0",
     "qrcode-generator": "2.0.4"
   },
@@ -33,6 +33,6 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "happy-dom": "21.0.4",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0"
+    "typescript-eslint": "8.77.0"
   }
 }

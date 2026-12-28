@@ -112,6 +112,27 @@ test('deleting a user deletes their devices and leaves other users alone', () =>
   db.close()
 })
 
+function databaseWithSettings(): DatabaseSync {
+  const db = openDatabase(':memory:')
+  db.exec(`INSERT INTO users (id, username, created_at) VALUES (1, 'alex', 0), (2, 'sam', 0)`)
+  db.exec(`INSERT INTO settings (user_id, key, value, updated_at) VALUES (1, 'edits', '"edit"', 0), (2, 'edits', '"original"', 0), (NULL, 'photo_path', '"{FILENAME}"', 0)`)
+  return db
+}
+
+test('two accounts can save the same setting, but a second row for one account or for the server is refused', () => {
+  const db = databaseWithSettings()
+  assert.throws(() => db.exec(`INSERT INTO settings (user_id, key, value, updated_at) VALUES (1, 'edits', '"both"', 0)`), /UNIQUE constraint failed/)
+  assert.throws(() => db.exec(`INSERT INTO settings (user_id, key, value, updated_at) VALUES (NULL, 'photo_path', '"{ASSET_ID}"', 0)`), /UNIQUE constraint failed/)
+  db.close()
+})
+
+test('deleting an account deletes its settings and no others', () => {
+  const db = databaseWithSettings()
+  db.exec('DELETE FROM users WHERE id = 1')
+  assert.deepEqual(db.prepare('SELECT user_id FROM settings ORDER BY user_id').all().map((row) => row.user_id), [null, 2])
+  db.close()
+})
+
 function ownerIds(db: DatabaseSync): number[] {
   return db.prepare('SELECT id FROM users WHERE is_owner = 1').all().map((row) => row.id as number)
 }

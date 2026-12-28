@@ -99,7 +99,7 @@ async function setUp(t: TestContext, freeBytes = () => Promise.resolve(Infinity)
     return contents
   }
 
-  // Photo 1's files, each with its isNewest, as the lookup and the full sync both answer.
+  // The isNewest of each of these files of photo 1, undefined for one that isn't listed. The lookup and the full sync have to agree.
   const newest = async (...files: SentFile[]) => {
     const lookup = await fetch(`${app.base}/api/v1/assets/lookup`, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ cloudIds: ['cloud-1', 'cloud-2'], localIds: [] }),

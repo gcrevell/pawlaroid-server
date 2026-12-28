@@ -80,13 +80,13 @@ Photos go in the photos folder. Pawlaroid keeps unfinished uploads in `.incoming
 
 ### Metadata files
 
-Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its location and everything else the app sent about it, so all of that can be read without Pawlaroid. An admin can turn this off with the Metadata files setting. When it's turned on again, and each time Pawlaroid starts, it writes the files that are missing or out of date.
+Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its location and everything else the app sent about it, so all of that can be read without Pawlaroid. With the Metadata files setting, an admin can pick JSON instead, like `IMG_1234.json`, or turn them off. When that changes, and each time Pawlaroid starts, it writes the files that are missing or out of date.
 
 Photos with edits or Live Photo videos share one file by default, which other apps don't match to an edit like `IMG_1234_edited.HEIC`. With the Metadata file for setting on Every file, each file gets its own, like `IMG_1234.HEIC.xmp`, except the `.AAE` files. A metadata file for an edit or original that Pawlaroid deletes is deleted with it, including what other apps added to it.
 
-Immich and PhotoPrism read the date and location from these files. Immich only notices a new or changed one when its sidecar job runs, not when it scans the library.
+Immich and PhotoPrism read the date and location from the XMP files. Immich only notices a new or changed one when its sidecar job runs, not when it scans the library. The JSON files are for reading and scripts. Neither app uses them, and PhotoPrism logs a warning for each one.
 
-Other apps can save to the same file. Pawlaroid keeps what they add, and stops updating a date or location that one of them has changed. If a file with that name isn't XMP, Pawlaroid leaves it alone and says so in its log. A new photo never takes the name of a metadata file that's already there, since that file is about another photo.
+Other apps can save to the same file. Pawlaroid keeps what they add, and stops updating a date or location that one of them has changed in an XMP file. If a file with that name isn't an XMP file, or a JSON object when JSON is picked, Pawlaroid leaves it alone and says so in its log. A new photo never takes the name of a metadata file that's already there, since that file is about another photo.
 
 ## API
 

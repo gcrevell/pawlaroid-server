@@ -47,6 +47,7 @@ export const settingDefinitions = {
     options: [
       { value: 'off', name: 'Off', description: 'No new files, and the ones already there stay' },
       { value: 'xmp', name: 'XMP', description: "Immich and PhotoPrism read a photo's date and location from it" },
+      { value: 'json', name: 'JSON', description: "For reading and scripts; Immich and PhotoPrism don't use it" },
     ],
   },
   metadataScope: {

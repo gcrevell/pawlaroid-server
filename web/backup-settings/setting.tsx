@@ -15,7 +15,7 @@ interface SettingProps {
 export function Setting({ setting, disabledReason, status, save }: SettingProps) {
   switch (setting.type) {
     case 'boolean': return <BooleanSetting setting={setting} disabledReason={disabledReason} status={status} save={save} />
-    case 'number': return <NumberSetting setting={setting} disabledReason={disabledReason} />
+    case 'number': return <NumberSetting setting={setting} disabledReason={disabledReason} status={status} save={save} />
     case 'dropdown': return <DropdownSetting setting={setting} disabledReason={disabledReason} status={status} save={save} />
     case 'photoPath': return <PhotoPathSetting setting={setting} disabledReason={disabledReason} />
     default: return null

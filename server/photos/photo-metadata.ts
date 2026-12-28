@@ -11,7 +11,7 @@ interface FileMetadata {
   storedAt: string
 }
 
-// A detail with no value is undefined, so it's left out of what's written.
+// A detail with no value is undefined, so it's left out of what's written. Its key is still there, so that merging removes an old value.
 export interface PhotoMetadata {
   originalFilename: string
   takenAt?: string
@@ -68,7 +68,8 @@ export function photoMetadata(db: DatabaseSync, assetId: number, fileId: number 
     favorite: asset.favorite === 1,
     hidden: asset.hidden === 1,
     burstId,
-    ...(burstId === undefined ? {} : { burstSelection: asset.burstSelection, representsBurst: asset.representsBurst === 1 }),
+    burstSelection: burstId === undefined ? undefined : asset.burstSelection,
+    representsBurst: burstId === undefined ? undefined : asset.representsBurst === 1,
     cloudId: asset.cloudId,
     localId: asset.localId,
     modifiedAt: modifiedAt === undefined ? undefined : new Date(modifiedAt).toISOString(),

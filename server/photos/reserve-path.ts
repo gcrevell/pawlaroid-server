@@ -2,6 +2,7 @@ import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { serverSetting } from '../settings/stored-settings.ts'
+import { metadataFormats } from './metadata-formats.ts'
 import { filePath, fillTemplate, numbered, type PathAsset, type PathFile } from './photo-path.ts'
 
 type FileRow = PathFile & { assetId: number, path: string | null }
@@ -36,7 +37,7 @@ function freeBase(db: DatabaseSync, photosDir: string, asset: AssetRow, file: Pa
     const base = numbered(filled, number)
     const path = filePath(base, file)
     // A metadata file that's already there is about something else, like another camera's IMG_1234.
-    if (isNameFree(base) && isPathFree(path) && !isOnDisk(photosDir, `${base}.xmp`)) return { base, path }
+    if (isNameFree(base) && isPathFree(path) && !hasMetadata(photosDir, base)) return { base, path }
   }
 }
 
@@ -60,8 +61,12 @@ function freeChecks(db: DatabaseSync, photosDir: string, assetId: number) {
   const fileWithPath = db.prepare('SELECT 1 FROM asset_files WHERE path = ?')
   const isNameFree = (name: string) => !otherWithName.get({ name, assetId })
   const isPathFree = (path: string) =>
-    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !isOnDisk(photosDir, path) && !isOnDisk(photosDir, `${path}.xmp`)
+    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !isOnDisk(photosDir, path) && !hasMetadata(photosDir, path)
   return { isNameFree, isPathFree }
+}
+
+function hasMetadata(photosDir: string, path: string): boolean {
+  return Object.keys(metadataFormats).some((extension) => isOnDisk(photosDir, `${path}.${extension}`))
 }
 
 function isOnDisk(photosDir: string, path: string): boolean {

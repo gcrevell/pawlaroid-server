@@ -163,6 +163,40 @@ test("an upload is stored even if its metadata can't be checked", async (t) => {
   assert.match(log.join(''), /^Couldn't check the metadata files of photo 1\. no such table: metadata_files\. The photo itself is stored\.\n$/)
 })
 
+test('with JSON picked, storing a photo writes .json files and no .xmp, in both scopes', async (t) => {
+  const { save, describe, store, files, read, write } = await startPhotoServer(t)
+  const log = logOf(t)
+  save('metadataFormat', 'json')
+  await store([photo, video])
+  assert.deepEqual(files(), ['1/2026/12/IMG_1234.HEIC', '1/2026/12/IMG_1234.MOV', '1/2026/12/IMG_1234.json'])
+  write('1/2026/12/IMG_1234.json', read('1/2026/12/IMG_1234.json').replace('{', '{ "title": "Tea",'))
+  await describe([photo, video], { favorite: true })
+  const { title, favorite, files: listed } = JSON.parse(read('1/2026/12/IMG_1234.json')) as { title: string, favorite: boolean, files: unknown[] }
+  assert.deepEqual([title, favorite, listed.length], ['Tea', true, 2])
+
+  write('1/2026/12/IMG_1234.json', '[]')
+  await describe([photo, video], { favorite: false })
+  assert.equal(read('1/2026/12/IMG_1234.json'), '[]')
+  assert.match(log.join(''), /^Left .*IMG_1234\.json alone, because it isn't a JSON file that Pawlaroid can add to\./)
+
+  save('metadataScope', 'file')
+  await store([sentFile('photo', 'other'), sentFile('pairedVideo', 'other video', 'IMG_1234.MOV')], { originalFilename: 'IMG_5.HEIC' }, 2)
+  assert.deepEqual(files().filter((name) => name.includes('IMG_5')), ['HEIC', 'HEIC.json', 'MOV', 'MOV.json'].map((end) => `1/2026/12/IMG_5.${end}`))
+})
+
+test("an edit's metadata files in both formats are deleted with it", async (t) => {
+  const { save, describe, store, files } = await startPhotoServer(t)
+  save('keepOlderEdits', false)
+  save('metadataScope', 'file')
+  const stored = [photo, sentFile('fullSizePhoto', 'edit')]
+  await store(stored, { modifiedAt: '2026-12-07T00:00:00Z' })
+  save('metadataFormat', 'json')
+  await describe(stored, { modifiedAt: '2026-12-07T00:00:00Z' })
+  assert.equal(files().filter((name) => name.includes('_edited')).length, 3)
+  await describe([photo], { modifiedAt: '2026-12-08T00:00:00Z' })
+  assert.deepEqual(files(), ['HEIC', 'HEIC.json', 'HEIC.xmp'].map((end) => `1/2026/12/IMG_1234.${end}`))
+})
+
 test("a photo's file never goes into another photo's metadata file", async (t) => {
   const { save, describe, store, files, read } = await startPhotoServer(t)
   const log = logOf(t)

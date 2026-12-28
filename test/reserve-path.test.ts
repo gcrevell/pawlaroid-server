@@ -155,10 +155,10 @@ test("a name whose metadata file is already there is stepped over, because it's 
   writeFileSync(join(dir, month, 'IMG_1234-2.xmp'), "the photo's own metadata")
   assert.equal(reserve(photo, video), `${month}/IMG_1234-2.MOV`)
 
-  for (const name of ['IMG_1234-3.HEIC.xmp', 'IMG_1234-4.MOV.xmp']) writeFileSync(join(dir, month, name), 'its metadata')
+  for (const name of ['IMG_1234-3.HEIC.xmp', 'IMG_1234-4.json', 'IMG_1234-5.MOV.json']) writeFileSync(join(dir, month, name), 'its metadata')
   const next = addPhoto()
-  assert.equal(reserve(next, still), `${month}/IMG_1234-4.HEIC`)
-  assert.equal(reserve(next, video), `${month}/IMG_1234-4-2.MOV`)
+  assert.equal(reserve(next, still), `${month}/IMG_1234-5.HEIC`)
+  assert.equal(reserve(next, video), `${month}/IMG_1234-5-2.MOV`)
 })
 
 test('reserving twice gives the same path, even once the file is there', (t) => {

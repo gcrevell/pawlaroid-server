@@ -8,6 +8,7 @@ import { configDir } from './config-dir.ts'
 import { ConfigLockError, lockConfigDir } from './config-lock.ts'
 import { DatabaseError } from './db/database-error.ts'
 import { databaseFile, openDatabase } from './db/open-database.ts'
+import { cleanUpUploads } from './photos/clean-up-uploads.ts'
 import { openPhotosDir, photosDir } from './photos/photos-dir.ts'
 import { PhotosDirError } from './photos/photos-dir-error.ts'
 import { deleteExpiredSessions } from './sessions/sessions.ts'
@@ -72,6 +73,7 @@ openPhotos(photos)
 const dbFile = databaseFile()
 const db = open(dbFile)
 deleteExpiredSessions(db, Date.now())
+cleanUpUploads(db, photos)
 let setupCode: string | undefined
 if (!hasAccounts(db)) {
   setupCode = newSetupCode()

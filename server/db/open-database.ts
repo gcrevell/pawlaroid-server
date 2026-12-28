@@ -27,7 +27,7 @@ export function openDatabase(file: string, migrations: string[] = loadMigrations
     if (db?.isOpen) db.close()
     const errcode = (err as { errcode?: unknown }).errcode
     if (typeof errcode === 'number' && cantWriteCodes.includes(errcode & 0xff)) {
-      throw new DatabaseError(`Couldn't open ${file}. ${messageOf(err)} ${writableFolderAdvice(dirname(file))}`)
+      throw new DatabaseError(`Couldn't open ${file}. ${messageOf(err)} ${writableFolderAdvice(dirname(file), 'PAWLAROID_CONFIG_DIR')}`)
     }
     throw err
   }

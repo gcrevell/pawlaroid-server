@@ -7,6 +7,7 @@
 
 # Local data
 config/
+/photos/
 
 # Dependencies and builds
 node_modules/

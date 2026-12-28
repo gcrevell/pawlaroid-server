@@ -29,7 +29,7 @@ function writeDefaults(file: string): void {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, `${JSON.stringify(defaultSettings, null, 2)}\n`, { flag: 'wx' })
   } catch (err) {
-    throw new SettingsError(`Couldn't write the default settings to ${file}. ${messageOf(err)} ${writableFolderAdvice(dirname(file))}`)
+    throw new SettingsError(`Couldn't write the default settings to ${file}. ${messageOf(err)} ${writableFolderAdvice(dirname(file), 'PAWLAROID_CONFIG_DIR')}`)
   }
 }
 

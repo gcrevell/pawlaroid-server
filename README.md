@@ -18,7 +18,7 @@ Features:
 
 ```sh
 docker build -t pawlaroid .
-docker run -d --name pawlaroid --read-only -v pawlaroid-config:/config -p 7875:7875 pawlaroid
+docker run -d --name pawlaroid --read-only -v pawlaroid-config:/config -v pawlaroid-photos:/photos -p 7875:7875 pawlaroid
 ```
 
 Then create [the first account](#the-first-account) and sign in at `http://localhost:7875`. The container reports healthy once `GET /api/v1/info` answers.
@@ -52,7 +52,7 @@ For local development, `node scripts/add-admin.ts` adds an admin named `admin` w
 
 Pawlaroid keeps its launch settings in `settings.json` in its config folder. The first time it starts, it writes the file with the defaults. A setting left out of the file uses its default, and Pawlaroid won't start if one is wrong.
 
-The config folder is `config/` in the folder Pawlaroid runs from, or `PAWLAROID_CONFIG_DIR` if that's set. In the image it's `/config`, and a folder mounted there has to be writable by uid 1000, the image's `node` user.
+The config folder is `config/` in the folder Pawlaroid runs from, or `PAWLAROID_CONFIG_DIR` if that's set. The photos folder is `photos/` in the folder Pawlaroid runs from, or `PAWLAROID_PHOTOS_DIR` if that's set. In the image they're `/config` and `/photos`, and a folder mounted at either has to be writable by uid 1000, the image's `node` user. Pawlaroid won't start if it can't write to them.
 
 | Setting | Default | What it sets |
 | --- | --- | --- |
@@ -74,6 +74,8 @@ To back it up, copy the config folder while Pawlaroid is stopped. While it runs,
 
 Pawlaroid won't start on a `pawlaroid.db` from a newer version than it knows, for example after going back to an older image. Run the newer image again.
 
+Photos will go in the photos folder, once uploads are built. Pawlaroid keeps unfinished uploads in `.incoming/` there and empties it each time it starts, so don't put anything of your own in it.
+
 ## API
 
 The API is under `/api/v1`, and both the iOS app and the web UI use it. [docs/api.md](docs/api.md) lists its endpoints, and covers signing in, the sign-in limit and errors.
@@ -91,12 +93,12 @@ For a change to the Dockerfile or how the server starts, check that the image bu
 
 ```sh
 docker build -t pawlaroid:check .
-docker run -d --name pawlaroid-check --read-only -v pawlaroid-check-config:/config -p 127.0.0.1:17875:7875 pawlaroid:check
+docker run -d --name pawlaroid-check --read-only -v pawlaroid-check-config:/config -v pawlaroid-check-photos:/photos -p 127.0.0.1:17875:7875 pawlaroid:check
 docker inspect -f '{{.State.Health.Status}}' pawlaroid-check   # healthy within about 10 s
 curl 127.0.0.1:17875/api/v1/info                             # {"version":"dev","setupNeeded":true,"publicUrl":null}
 docker stop pawlaroid-check
 docker run --rm -v pawlaroid-check-config:/config --entrypoint ls pawlaroid:check /config   # lists pawlaroid.db and settings.json, with no -wal left over
-docker rm -f pawlaroid-check && docker volume rm pawlaroid-check-config
+docker rm -f pawlaroid-check && docker volume rm pawlaroid-check-config pawlaroid-check-photos
 ```
 
 To change the database, add a new file to `server/db/migrations/`, numbered after the last one, like `0002-what-it-does.sql`. Pawlaroid applies the new ones in order when it starts, so never edit a migration that has shipped.

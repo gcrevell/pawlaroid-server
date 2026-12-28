@@ -84,7 +84,7 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
     const refreshedCookie = authenticate(route, request, context)
     sendResponse(res, withCookie(await route.handle(request, context), refreshedCookie))
   } catch (err) {
-    if (err instanceof HttpError) return sendError(res, pathname, err.status, err.message, err.headers)
+    if (err instanceof HttpError) return sendError(res, pathname, err.status, err.message, err.headers, err.code)
     throw err
   }
 }
@@ -135,8 +135,8 @@ function pathnameOf(req: IncomingMessage): string {
   }
 }
 
-function sendError(res: ServerResponse, pathname: string, status: number, message: string, headers: OutgoingHttpHeaders = {}): void {
-  if (pathname === '/api' || pathname.startsWith('/api/')) sendJson(res, status, { error: message }, headers)
+function sendError(res: ServerResponse, pathname: string, status: number, message: string, headers: OutgoingHttpHeaders = {}, code?: string): void {
+  if (pathname === '/api' || pathname.startsWith('/api/')) sendJson(res, status, code === undefined ? { error: message } : { error: message, code }, headers)
   else sendText(res, status, `${message}\n`, headers)
 }
 

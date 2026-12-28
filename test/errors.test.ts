@@ -18,6 +18,14 @@ before(async () => {
           throw new HttpError(409, 'Already done.')
         },
       },
+      {
+        method: 'POST',
+        path: '/api/test/coded',
+        auth: 'public',
+        handle: () => {
+          throw new HttpError(403, 'Pair this device first.', { Connection: 'close' }, 'device_token_required')
+        },
+      },
     ],
   })
 })
@@ -31,6 +39,13 @@ test('an HttpError thrown by a route answers with its status as JSON', async () 
   assert.equal(res.status, 409)
   assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8')
   assert.deepEqual(await res.json(), { error: 'Already done.' })
+})
+
+test('an HttpError with a code sends it next to the error, and its headers still go out', async () => {
+  const res = await fetch(`${app.base}/api/test/coded`, { method: 'POST' })
+  assert.equal(res.status, 403)
+  assert.equal(res.headers.get('connection'), 'close')
+  assert.deepEqual(await res.json(), { error: 'Pair this device first.', code: 'device_token_required' })
 })
 
 test('an unknown path under /api is a JSON 404', async () => {

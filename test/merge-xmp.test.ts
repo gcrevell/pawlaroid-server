@@ -1,4 +1,6 @@
 import { strict as assert } from 'node:assert'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { mergeXmp, type Written } from '../server/photos/merge-xmp.ts'
 import type { PhotoMetadata } from '../server/photos/photo-metadata.ts'
@@ -37,6 +39,23 @@ test('what other apps added stays, as elements and as attributes', () => {
   for (const kept of [description, tags, 'xmp:Rating="4"', '<pawlaroid:favorite>false<']) assert.ok(text.includes(kept), kept)
 })
 
+test('unusual characters stay however often the file is merged', () => {
+  const odd = 'one\u2028two\u2029three\u0085four&#13;five'
+  const file = fileWith(`<dc:description>${odd}</dc:description>`, `xmp:Label="${odd}"`)
+  const twice = merge(merge(file.replace('><', '>\r\n<')).text).text
+  assert.ok(twice.includes(`<dc:description>${odd}<`) && twice.includes(`xmp:Label="${odd}"`))
+})
+
+test('a file that Immich changed keeps all of its changes', () => {
+  const immich = readFileSync(join(import.meta.dirname, 'fixtures/immich.xmp'), 'utf8')
+  const written = { takenAt: '2026-12-06T18:40:00-06:00', location: chicago }
+  const { text, written: recorded } = merge(immich, { ...photo, takenAt: newDate, location: oslo }, written)
+  const theirs = (xmp: string) => xmp.replaceAll("'", '"').replace(/\n\s*<rdf:Description[^>]*>\s*<pawlaroid:[^]*?<\/rdf:Description>/g, '').replace(/\s+/g, ' ').trim()
+  assert.equal(theirs(text), theirs(immich).replaceAll(' >', '>'))
+  assert.match(theirs(text), /2026-11-05T09:15:30.000-05:00.*44,30.738N.*Immich description.*<xmp:Rating>4/)
+  assert.deepEqual([valuesOf(text, 'pawlaroid:takenAt'), recorded], [[newDate], written])
+})
+
 test('merging again replaces the pawlaroid: fields, however the file writes them', () => {
   const again = merge(merge(fileWith('<xmp:Rating>4</xmp:Rating>')).text, { ...photo, favorite: true }, photo).text
   assert.deepEqual(valuesOf(again, 'pawlaroid:favorite'), ['true'])
@@ -62,6 +81,7 @@ test('a date is updated unless another app changed, added or removed it', () => 
     ['<exif:DateTimeOriginal>2001-01-01T00:00:00Z</exif:DateTimeOriginal>', date, ['2001-01-01T00:00:00Z'], date],
     ['<exif:DateTimeOriginal>2001-01-01T00:00:00Z</exif:DateTimeOriginal>', undefined, ['2001-01-01T00:00:00Z'], undefined],
     ['<exif:DateTimeOriginal>soon</exif:DateTimeOriginal>', date, ['soon'], date],
+    [`<exif:DateTimeOriginal>${date}</exif:DateTimeOriginal><exif:DateTimeOriginal>soon</exif:DateTimeOriginal>`, date, [date, 'soon'], date],
     ['', date, [], date],
     ['', undefined, [newDate], newDate],
     // Pawlaroid wrote this and stopped before it could record it.
@@ -81,6 +101,8 @@ test('a location is updated as a pair, unless another app changed, added or remo
   const cases: [string, Written['location'], string[], Written['location']][] = [
     [latitude + longitude, chicago, ['59,54.834N', '10,45.132E'], oslo],
     [latitude + moved, chicago, ['41,52.686N', '87,38W'], chicago],
+    [`<exif:GPSLatitude>41,52.688N</exif:GPSLatitude>${longitude}`, chicago, ['41,52.688N', '87,37.788W'], chicago],
+    [latitude + longitude + moved, chicago, ['41,52.686N', '87,37.788W', '87,38W'], chicago],
     [latitude + longitude, undefined, ['41,52.686N', '87,37.788W'], undefined],
     [latitude, chicago, ['41,52.686N'], chicago],
     ['', chicago, [], chicago],
@@ -99,10 +121,15 @@ test('the same date or location written differently counts as unchanged', () => 
   const inParis = '2026-12-07T01:20:00+01:00'
   assert.deepEqual(datesIn(merge(fileWith(`<exif:DateTimeOriginal>${inParis}</exif:DateTimeOriginal>`), { ...photo, takenAt: newDate }, photo).text), [inParis])
 
-  const inSeconds = 'exif:GPSLatitude="41,52,41.16N" exif:GPSLongitude="87,37.78800001W"'
-  const { text } = merge(fileWith('', inSeconds), { ...photo, location: oslo }, photo)
-  assert.deepEqual(locationsIn(text), ['59,54.834N', '10,45.132E'])
-  assert.doesNotMatch(text, /exif:GPSLatitude=/)
+  const sydney = { latitude: -33.8568, longitude: 151.2153 }
+  for (const [same, location] of [
+    ['exif:GPSLatitude="41,52,41.16N" exif:GPSLongitude="87,37.7884W"', chicago],
+    ['exif:GPSLatitude="33,51.40800001S" exif:GPSLongitude="151,12.918E"', sydney],
+  ] as const) {
+    const { text } = merge(fileWith('', same), { ...photo, location: oslo }, { location })
+    assert.deepEqual(locationsIn(text), ['59,54.834N', '10,45.132E'], same)
+    assert.doesNotMatch(text, /exif:GPSLatitude=/)
+  }
 })
 
 test('fields are found by namespace, in any rdf:Description, whatever the prefixes are', () => {
@@ -126,7 +153,7 @@ test('a file that starts with a byte order mark or a processing instruction merg
 
 test("a file that can't be merged gives nothing", () => {
   const files = [
-    '', 'not XML', '{"a": 1}', wrap('<rdf:Description>'), '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>', '<exif:a/>',
+    '', 'not XML', '{"a": 1}', wrap('<rdf:Description>'), '<x:xmpmeta xmlns:x="adobe:ns:meta/"/>', '<exif:a/>', fileWith('<dc:a b=c/>'), fileWith('<dc:a>&nbsp;</dc:a>'),
     `<!DOCTYPE x [<!ENTITY a "b">]>${fileWith('')}`, `<?xml version="1.0" encoding="ISO-8859-1"?>${fileWith('')}`,
   ]
   for (const file of files) assert.equal(mergeXmp(file, photo, {}), undefined, file)

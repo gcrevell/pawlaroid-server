@@ -44,7 +44,9 @@ function parse(text: string): Document | undefined {
   // The text was read as UTF-8, and is written as UTF-8 too.
   if (/^\uFEFF?<\?xml[^>]*encoding=["'](?!utf-8["'])/i.test(text)) return undefined
   try {
-    const doc = new DOMParser({ onError: onWarningStopParsing }).parseFromString(text.replace(/^\uFEFF/, ''), 'text/xml')
+    // By default the parser also turns other line separators, such as U+2028, into \n.
+    const normalizeLineEndings = (source: string) => source.replace(/\r\n?/g, '\n')
+    const doc = new DOMParser({ onError: onWarningStopParsing, normalizeLineEndings }).parseFromString(text.replace(/^\uFEFF/, ''), 'text/xml')
     return doc.doctype ? undefined : doc
   } catch {
     return undefined

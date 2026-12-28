@@ -19,14 +19,20 @@ type PathFile = Pick<AssetFields['files'][number], 'type' | 'originalFilename' |
 // A name on disk can be 255 bytes. The rest is room for a number, _edited and an extension.
 const maxNameLength = 200
 const extensionPattern = /\.([A-Za-z0-9]+)$/
-const allowedExtensions = ['heic', 'jpg', 'jpeg', 'png', 'dng', 'mov', 'mp4', 'aae']
+const allowedExtensions = ['heic', 'heif', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'tif', 'tiff', 'dng', 'mov', 'mp4', 'm4v', 'aae']
 const extensionsByUti = new Map([
   ['public.heic', 'heic'],
+  ['public.heif', 'heif'],
   ['public.jpeg', 'jpg'],
   ['public.png', 'png'],
+  ['com.compuserve.gif', 'gif'],
+  ['org.webmproject.webp', 'webp'],
+  ['public.avif', 'avif'],
+  ['public.tiff', 'tiff'],
   ['com.adobe.raw-image', 'dng'],
   ['com.apple.quicktime-movie', 'mov'],
   ['public.mpeg-4', 'mp4'],
+  ['com.apple.m4v-video', 'm4v'],
 ])
 const editedTypes: PathFile['type'][] = ['fullSizePhoto', 'fullSizeVideo', 'fullSizePairedVideo']
 

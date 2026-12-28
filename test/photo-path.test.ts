@@ -80,6 +80,23 @@ test('an edited video and a RAW are named like the original', () => {
   assert.equal(filePath('IMG_1', { type: 'alternatePhoto', originalFilename: 'IMG_1.DNG', uti: 'com.adobe.raw-image' }), 'IMG_1.DNG')
 })
 
+test('less common formats keep their extension, or get it from the UTI', () => {
+  const formats = [
+    ['GIF', 'com.compuserve.gif', 'gif'],
+    ['webp', 'org.webmproject.webp', 'webp'],
+    ['avif', 'public.avif', 'avif'],
+    ['HEIF', 'public.heif', 'heif'],
+    ['TIF', 'public.tiff', 'tiff'],
+    ['tiff', 'public.tiff', 'tiff'],
+    ['M4V', 'com.apple.m4v-video', 'm4v'],
+  ] as const
+  for (const [extension, uti, fallback] of formats) {
+    const type = extension === 'M4V' ? 'video' : 'photo'
+    assert.equal(filePath('a', { type, originalFilename: `a.${extension}`, uti }), `a.${extension}`)
+    assert.equal(filePath('a', { type, originalFilename: 'a', uti }), `a.${fallback}`)
+  }
+})
+
 test('an unknown extension falls back to the UTI, then to bin', () => {
   const pathOf = (originalFilename: string, uti: string) => filePath('a', { type: 'photo', originalFilename, uti })
   assert.equal(pathOf('a.exe', 'public.jpeg'), 'a.jpg')

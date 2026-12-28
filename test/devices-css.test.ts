@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-const css = readFileSync(new URL('../web/devices.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = readFileSync(new URL('../web/settings/devices.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const query = '@media (prefers-reduced-motion: no-preference) {'
 const start = css.indexOf(query)
 let end = start + query.length

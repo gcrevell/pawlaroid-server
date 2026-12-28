@@ -15,10 +15,18 @@ export function photoJson(metadata: PhotoMetadata): string {
 
 // Returns undefined for a file that isn't a JSON object, which has to be left alone.
 export function mergeJson(text: string, metadata: PhotoMetadata): { text: string, written: Written } | undefined {
+  const others = othersIn(text, metadata)
+  return others && { text: photoJson({ ...metadata, ...Object.fromEntries(others) }), written: metadata }
+}
+
+// What other apps added to a file, or undefined for one that isn't a JSON object.
+export function addedToJson(text: string, metadata: PhotoMetadata): string[] | undefined {
+  return othersIn(text, metadata)?.map((entry) => JSON.stringify(entry))
+}
+
+function othersIn(text: string, metadata: PhotoMetadata): [string, unknown][] | undefined {
   const found = objectIn(text)
-  if (!found) return undefined
-  const others = Object.fromEntries(Object.entries(found).filter(([key]) => !Object.hasOwn(metadata, key)))
-  return { text: photoJson({ ...metadata, ...others }), written: metadata }
+  return found && Object.entries(found).filter(([key]) => !Object.hasOwn(metadata, key))
 }
 
 function objectIn(text: string): object | undefined {

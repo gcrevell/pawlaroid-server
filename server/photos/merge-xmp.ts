@@ -7,6 +7,7 @@ export type Written = Pick<PhotoMetadata, 'takenAt' | 'location'>
 
 type Location = NonNullable<PhotoMetadata['location']>
 
+const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/'
 const photoshopNamespace = 'http://ns.adobe.com/photoshop/1.0/'
 const dateFields =['DateTimeOriginal']
 const locationFields = ['GPSLatitude', 'GPSLongitude']
@@ -19,11 +20,7 @@ export function mergeXmp(text: string, metadata: PhotoMetadata, written: Written
   const theirs = descriptionsIn(rdf)
   const ours = descriptionsIn(parse(photoXmp(metadata))!.documentElement!.getElementsByTagNameNS(rdfNamespace, 'RDF')[0])[0]
 
-  // Immich writes a date to both, and it and PhotoPrism read DateCreated first.
-  const dates = [...fieldsIn(theirs, exifNamespace, dateFields), ...fieldsIn(theirs, photoshopNamespace, ['DateCreated'])]
-  const coordinates = fieldsIn(theirs, exifNamespace, locationFields)
-  const isDateOurs = isOurs(dates, written.takenAt, metadata.takenAt, isDate)
-  const isLocationOurs = isOurs(coordinates, written.location, metadata.location, isLocation)
+  const { dates, coordinates, isDateOurs, isLocationOurs } = dateAndLocationIn(theirs, metadata, written)
   for (const field of fieldsIn(theirs, pawlaroidNamespace)) remove(field)
   for (const field of isDateOurs ? dates : fieldsIn([ours], exifNamespace, dateFields)) remove(field)
   for (const field of isLocationOurs ? coordinates : fieldsIn([ours], exifNamespace, locationFields)) remove(field)
@@ -39,6 +36,40 @@ export function mergeXmp(text: string, metadata: PhotoMetadata, written: Written
       takenAt: isDateOurs ? metadata.takenAt : written.takenAt,
       location: isLocationOurs ? metadata.location : written.location,
     },
+  }
+}
+
+// What other apps added to a file, or undefined for one that can't be merged into. Without what Pawlaroid wrote, a date or location counts as added.
+export function addedToXmp(text: string, metadata: PhotoMetadata, written?: Written): string[] | undefined {
+  const rdf = parse(text)?.getElementsByTagNameNS(rdfNamespace, 'RDF')[0]
+  if (!rdf) return undefined
+  const theirs = descriptionsIn(rdf)
+  const { dates, coordinates, isDateOurs, isLocationOurs } = dateAndLocationIn(theirs, metadata, written ?? {})
+  const ours = written ? [...isDateOurs ? dates : [], ...isLocationOurs ? coordinates : []] : []
+  const isField = ({ namespaceURI, localName }: Node) =>
+    namespaceURI && namespaceURI !== xmlnsNamespace && namespaceURI !== pawlaroidNamespace && !(namespaceURI === rdfNamespace && localName === 'about')
+  const others = Array.from(rdf.childNodes).filter((node) => !theirs.includes(node as Element))
+  return [...partsOf(theirs), ...others].filter((node) => isField(node) && !ours.includes(node)).map(summary)
+}
+
+// The same for a field that's an attribute and one that's an element, and whatever the prefixes and spacing are.
+function summary(node: Node): string {
+  const name = `{${node.namespaceURI}}${node.localName}`
+  const parts = node.nodeType === node.ELEMENT_NODE
+    ? partsOf([node as Element]).filter((part) => part.namespaceURI !== xmlnsNamespace && !isBlank(part))
+    : []
+  return parts.some(({ nodeType }) => nodeType !== node.TEXT_NODE) ? `${name}(${parts.map(summary).join()})` : `${name}=${node.textContent}`
+}
+
+function dateAndLocationIn(theirs: Element[], metadata: PhotoMetadata, written: Written) {
+  // Immich writes a date to both, and it and PhotoPrism read DateCreated first.
+  const dates = [...fieldsIn(theirs, exifNamespace, dateFields), ...fieldsIn(theirs, photoshopNamespace, ['DateCreated'])]
+  const coordinates = fieldsIn(theirs, exifNamespace, locationFields)
+  return {
+    dates,
+    coordinates,
+    isDateOurs: isOurs(dates, written.takenAt, metadata.takenAt, isDate),
+    isLocationOurs: isOurs(coordinates, written.location, metadata.location, isLocation),
   }
 }
 
@@ -61,9 +92,11 @@ function descriptionsIn(rdf: Element): Element[] {
 
 // A field can be an element or an attribute.
 function fieldsIn(descriptions: Element[], namespace: string, names?: string[]): Node[] {
-  return descriptions
-    .flatMap((description): Node[] => [...Array.from(description.attributes), ...Array.from(description.childNodes)])
-    .filter(({ namespaceURI, localName }) => namespaceURI === namespace && (!names || names.includes(localName!)))
+  return partsOf(descriptions).filter(({ namespaceURI, localName }) => namespaceURI === namespace && (!names || names.includes(localName!)))
+}
+
+function partsOf(elements: Element[]): Node[] {
+  return elements.flatMap((element): Node[] => [...Array.from(element.attributes), ...Array.from(element.childNodes)])
 }
 
 // If another app set the date Pawlaroid is about to write, it doesn't matter who did. That's also how a write looks when it stopped before it was recorded.

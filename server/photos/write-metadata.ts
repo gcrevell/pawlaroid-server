@@ -1,14 +1,14 @@
-import { isUtf8 } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import { lstatSync } from 'node:fs'
-import { readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, extname, join } from 'node:path'
+import { rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { messageOf } from '../message-of.ts'
 import { serverSetting } from '../settings/stored-settings.ts'
 import { metadataFormats, type MetadataFormat } from './metadata-formats.ts'
 import { photoMetadata, type PhotoMetadata } from './photo-metadata.ts'
 import { incomingDir } from './photos-dir.ts'
+import { formatOf, oldMetadata, readText, replaceMetadata, rowColumns, writtenIn, type MetadataRow } from './replace-metadata.ts'
 import { syncFolder } from './sync-folder.ts'
 
 interface MetadataFile {
@@ -22,14 +22,6 @@ interface OutdatedFile extends MetadataFile {
   metadata: PhotoMetadata
   text: string
   sha256: Buffer
-}
-
-interface MetadataRow {
-  id: number
-  assetId: number
-  takenAt: string | null
-  latitude: number | null
-  longitude: number | null
 }
 
 // Call this in a turn. A failure is only logged, because the photo itself is stored. Returns false when the disk is full.
@@ -55,7 +47,27 @@ async function writeOutdated(db: DatabaseSync, photosDir: string, assetId: numbe
       skipped.add(file.path)
     }
   }
+  if (skipped.size > 0) return true
+  try {
+    await replaceMetadata(db, photosDir, assetId, currentPaths(db, assetId))
+  } catch (err) {
+    log(`Couldn't replace an old metadata file of photo ${assetId}. ${messageOf(err)} Pawlaroid tries again the next time it starts.`)
+    return !isDiskFull(err as NodeJS.ErrnoException)
+  }
   return true
+}
+
+export function needsMetadata(db: DatabaseSync, assetId: number): boolean {
+  return outdatedMetadata(db, assetId).length > 0 || oldMetadataOf(db, assetId).length > 0
+}
+
+function oldMetadataOf(db: DatabaseSync, assetId: number): MetadataRow[] {
+  return oldMetadata(db, assetId, currentPaths(db, assetId))
+}
+
+function currentPaths(db: DatabaseSync, assetId: number): string[] {
+  const format = serverSetting(db, 'metadataFormat')
+  return format === 'off' ? [] : metadataFiles(db, assetId, format).map(({ path }) => path)
 }
 
 // SQLite's result code 13 is SQLITE_FULL, and the high bits add detail.
@@ -63,7 +75,7 @@ function isDiskFull({ code, errcode = 0 }: { code?: string, errcode?: number }):
   return code === 'ENOSPC' || (errcode & 0xff) === 13
 }
 
-export function outdatedMetadata(db: DatabaseSync, assetId: number): OutdatedFile[] {
+function outdatedMetadata(db: DatabaseSync, assetId: number): OutdatedFile[] {
   const format = serverSetting(db, 'metadataFormat')
   if (format === 'off') return []
   const isUpToDate = db.prepare('SELECT 1 FROM metadata_files WHERE path = ? AND content_sha256 = ?')
@@ -90,35 +102,27 @@ function metadataFiles(db: DatabaseSync, assetId: number, format: MetadataFormat
 async function update(db: DatabaseSync, photosDir: string, assetId: number, { path, fileId, format, metadata, text, sha256 }: OutdatedFile): Promise<boolean> {
   const file = join(photosDir, path)
   db.prepare('INSERT INTO metadata_files (asset_id, file_id, path) VALUES (?, ?, ?) ON CONFLICT (path) DO NOTHING').run(assetId, fileId, path)
-  const row = db.prepare(`
-    SELECT id, asset_id AS assetId, written_taken_at AS takenAt, written_latitude AS latitude, written_longitude AS longitude
-    FROM metadata_files WHERE path = ?
-  `).get(path) as unknown as MetadataRow
+  const row = db.prepare(`SELECT ${rowColumns} FROM metadata_files WHERE path = ?`).get(path) as unknown as MetadataRow
   if (row.assetId !== assetId) {
     log(`Didn't write a metadata file for photo ${assetId}, because ${file} belongs to photo ${row.assetId}.`)
     return false
   }
   const isThere = lstatSync(file, { throwIfNoEntry: false }) !== undefined
-  const merged = isThere ? await mergeInto(file, format, metadata, row) : { text, written: metadata }
-  if (!merged) {
+  // A new file starts from the one it replaces, so it has what other apps added there.
+  const start = isThere ? row : oldMetadataOf(db, assetId).find((old) => formatOf(old.path) === format)
+  const found = start && await readText(join(photosDir, start.path))
+  const merged = start && found !== undefined ? metadataFormats[format].merge(found, metadata, writtenIn(start)) : undefined
+  if (!merged && isThere) {
     log(`Left ${file} alone, because it isn't ${metadataFormats[format].file} that Pawlaroid can add to. Move or rename it, and Pawlaroid makes its own the next time it starts.`)
     return false
   }
   // So a write that's cut short is done again, even if the photo has gone back to its old details by then.
   db.prepare(`UPDATE metadata_files SET content_sha256 = x'' WHERE id = ? AND content_sha256 IS NOT NULL`).run(row.id)
-  await replaceFile(photosDir, file, merged.text)
-  const { takenAt = null, location } = merged.written
+  await replaceFile(photosDir, file, merged?.text ?? text)
+  const { takenAt = null, location } = merged?.written ?? metadata
   db.prepare('UPDATE metadata_files SET content_sha256 = ?, written_taken_at = ?, written_latitude = ?, written_longitude = ? WHERE id = ?')
     .run(sha256, takenAt, location?.latitude ?? null, location?.longitude ?? null, row.id)
   return true
-}
-
-async function mergeInto(file: string, format: MetadataFormat, metadata: PhotoMetadata, { takenAt, latitude, longitude }: MetadataRow) {
-  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return undefined
-  const bytes = await readFile(file)
-  if (!isUtf8(bytes)) return undefined
-  const location = latitude === null || longitude === null ? undefined : { latitude, longitude }
-  return metadataFormats[format].merge(bytes.toString(), metadata, { takenAt: takenAt ?? undefined, location })
 }
 
 async function replaceFile(photosDir: string, file: string, text: string): Promise<void> {
@@ -135,16 +139,16 @@ async function replaceFile(photosDir: string, file: string, text: string): Promi
 // Call this in a turn, for a photo's file that was removed. A file that Pawlaroid never finished writing, or that isn't metadata anymore, is someone else's, so it stays.
 export async function deleteMetadataOf(db: DatabaseSync, photosDir: string, storedPath: string): Promise<void> {
   const rows = db.prepare(`
-    SELECT metadata_files.id, metadata_files.asset_id AS assetId, metadata_files.path, content_sha256 IS NOT NULL AS isWritten,
-      written_taken_at AS takenAt, written_latitude AS latitude, written_longitude AS longitude
+    SELECT ${rowColumns}, content_sha256 IS NOT NULL AS isWritten
     FROM asset_files JOIN metadata_files ON metadata_files.asset_id = asset_files.asset_id AND file_id = asset_files.id
     WHERE asset_files.path = ?
-  `).all(storedPath) as unknown as (MetadataRow & { path: string, isWritten: number })[]
-  for (const row of rows) {
-    const file = join(photosDir, row.path)
-    const format = extname(row.path).slice(1) as MetadataFormat
-    if (row.isWritten && await mergeInto(file, format, photoMetadata(db, row.assetId), row)) await rm(file, { force: true })
-    db.prepare('DELETE FROM metadata_files WHERE id = ?').run(row.id)
+  `).all(storedPath) as unknown as (MetadataRow & { isWritten: number })[]
+  for (const { id, assetId, path, isWritten } of rows) {
+    const file = join(photosDir, path)
+    const text = isWritten ? await readText(file) : undefined
+    const isMetadata = text !== undefined && metadataFormats[formatOf(path)].added(text, photoMetadata(db, assetId)) !== undefined
+    if (isMetadata) await rm(file, { force: true })
+    db.prepare('DELETE FROM metadata_files WHERE id = ?').run(id)
   }
 }
 

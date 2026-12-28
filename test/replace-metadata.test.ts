@@ -1,0 +1,183 @@
+import { strict as assert } from 'node:assert'
+import { chmodSync } from 'node:fs'
+import { join } from 'node:path'
+import { test, type TestContext } from 'node:test'
+import { catchUpMetadata } from '../server/photos/catch-up-metadata.ts'
+import { addedToXmp } from '../server/photos/merge-xmp.ts'
+import type { SettingKey } from '../server/settings/setting-definitions.ts'
+import { logOf, sentFile, startPhotoServer } from './helpers/photo-server.ts'
+
+const photo = sentFile('photo', 'original')
+const edit = sentFile('fullSizePhoto', 'edit')
+const video = sentFile('pairedVideo', 'video', 'IMG_1234.MOV')
+const livePhoto = [photo, edit, video]
+
+const month = '1/2026/12/'
+const shared = `${month}IMG_1234.xmp`
+const ownFiles = ['IMG_1234.HEIC.xmp', 'IMG_1234.MOV.xmp', 'IMG_1234_edited.HEIC.xmp'].map((name) => month + name)
+const [ofPhoto, ofVideo] = ownFiles
+
+const tea = '<dc:description xmlns:dc="http://purl.org/dc/elements/1.1/">Tea</dc:description>'
+const coffee = tea.replace('Tea', 'Coffee')
+
+async function setUp(t: TestContext) {
+  const server = await startPhotoServer(t)
+  const { db, photosDir, save, files, read, write } = server
+  const log = logOf(t)
+  const change = async (key: SettingKey, value: string) => {
+    save(key, value)
+    await catchUpMetadata(db, photosDir)
+  }
+  const add = (path: string, details: string) => write(path, read(path).replace('</rdf:Description>', `${details}</rdf:Description>`))
+  const metadata = () => files().filter((path) => /\.(xmp|json)$/.test(path))
+  return { ...server, log, change, add, metadata }
+}
+
+test('a change of scope leaves only the new files, with what another app added', async (t) => {
+  const { store, read, log, change, add, metadata } = await setUp(t)
+  await store(livePhoto)
+  add(shared, tea)
+  await change('metadataScope', 'file')
+  assert.deepEqual(metadata(), ownFiles)
+  for (const path of ownFiles) assert.match(read(path), />Tea</)
+  assert.equal(read(ofVideo).match(/<pawlaroid:name>/g)?.length, 1)
+  await change('metadataScope', 'photo')
+  assert.deepEqual(metadata(), [shared])
+  assert.match(read(shared), />Tea</)
+  assert.equal(read(shared).match(/<pawlaroid:name>/g)?.length, 3)
+  assert.deepEqual(log, [])
+})
+
+test("what another app added to a Live Photo's video only stays in its old file, which is no longer updated", async (t) => {
+  const { store, describe, read, log, change, add, metadata } = await setUp(t)
+  await change('metadataScope', 'file')
+  await store(livePhoto)
+  add(ofPhoto, tea)
+  add(ofVideo, coffee)
+  await change('metadataScope', 'photo')
+  assert.deepEqual(metadata(), [ofVideo, shared].sort())
+  assert.match(read(shared), />Tea</)
+  assert.equal(log.length, 1)
+  assert.match(log[0], /^Kept .*IMG_1234\.MOV\.xmp, because another app added details/)
+
+  const before = read(ofVideo)
+  await describe(livePhoto, { favorite: true })
+  assert.equal(read(ofVideo), before)
+  assert.equal(log.length, 1)
+})
+
+test('a kept file is updated again after a change back, its date too', async (t) => {
+  const { store, describe, read, change, add, metadata } = await setUp(t)
+  await change('metadataScope', 'file')
+  await store(livePhoto)
+  add(ofVideo, coffee)
+  await change('metadataScope', 'photo')
+  await describe(livePhoto, { favorite: true, takenAt: '2026-12-09T10:00:00Z' })
+  await change('metadataScope', 'file')
+  assert.deepEqual(metadata(), ownFiles)
+  assert.match(read(ofVideo), />Coffee<[^]*<exif:DateTimeOriginal>2026-12-09T10:00:00\+00:00<[^]*favorite>true</)
+  assert.equal(read(ofVideo).match(/<exif:DateTimeOriginal>/g)?.length, 1)
+  assert.doesNotMatch(read(ofPhoto), /Coffee/)
+})
+
+test("without the original, the shared file starts from the edit's", async (t) => {
+  const { save, store, read, change, add, metadata } = await setUp(t)
+  save('edits', 'edit')
+  await change('metadataScope', 'file')
+  await store(livePhoto)
+  assert.deepEqual(metadata(), ownFiles.slice(1))
+  add(ownFiles[2], tea)
+  await change('metadataScope', 'photo')
+  assert.deepEqual(metadata(), [shared])
+  assert.match(read(shared), />Tea</)
+})
+
+test('a change of format deletes a file only Pawlaroid wrote, and keeps one with a rating or another date', async (t) => {
+  const { store, read, write, log, change, add, metadata } = await setUp(t)
+  const names = ['IMG_1', 'IMG_2', 'IMG_3'].map((name) => month + name)
+  for (const [index] of names.entries()) await store([sentFile('photo', `photo ${index}`)], { originalFilename: `IMG_${index + 1}.HEIC` }, index + 1)
+  add(`${names[1]}.xmp`, '<xmp:Rating xmlns:xmp="http://ns.adobe.com/xap/1.0/">4</xmp:Rating>')
+  write(`${names[2]}.xmp`, read(`${names[2]}.xmp`).replace('<exif:DateTimeOriginal>2026-12-06', '<exif:DateTimeOriginal>2020-01-01'))
+  await change('metadataFormat', 'json')
+  assert.deepEqual(metadata(), [`${names[0]}.json`, `${names[1]}.json`, `${names[1]}.xmp`, `${names[2]}.json`, `${names[2]}.xmp`])
+  assert.equal(log.length, 2)
+
+  write(`${names[0]}.json`, read(`${names[0]}.json`).replace('{', '{ "title": "Tea",'))
+  await change('metadataFormat', 'xmp')
+  assert.deepEqual(metadata(), [`${names[0]}.json`, ...names.map((name) => `${name}.xmp`)])
+  assert.equal(log.length, 3)
+  assert.match(read(`${names[2]}.xmp`), /<exif:DateTimeOriginal>2020-01-01/)
+})
+
+test('a file another app already made at the new name keeps its own details, and so does the old one', async (t) => {
+  const { store, read, write, change, add, metadata } = await setUp(t)
+  await store([photo])
+  write(ofPhoto, read(shared).replace(/<pawlaroid:[^]*<\/pawlaroid:files>/, coffee))
+  add(shared, tea)
+  await change('metadataScope', 'file')
+  assert.deepEqual(metadata(), [ofPhoto, shared])
+  assert.match(read(ofPhoto), />Coffee</)
+  assert.doesNotMatch(read(ofPhoto), /Tea/)
+  assert.match(read(shared), />Tea</)
+})
+
+test("an old file stays while a new one can't be written", async (t) => {
+  const { store, read, write, change, metadata } = await setUp(t)
+  await store(livePhoto)
+  const before = read(shared)
+  write(ofVideo, 'my notes')
+  await change('metadataScope', 'file')
+  assert.deepEqual(metadata(), [...ownFiles, shared].sort())
+  assert.equal(read(shared), before)
+})
+
+test('turning metadata files off and on again deletes nothing', async (t) => {
+  const { store, read, log, change, add, metadata } = await setUp(t)
+  await store(livePhoto)
+  add(shared, tea)
+  await change('metadataFormat', 'off')
+  assert.deepEqual(metadata(), [shared])
+  await change('metadataFormat', 'xmp')
+  assert.deepEqual(metadata(), [shared])
+  assert.match(read(shared), />Tea</)
+  assert.deepEqual(log, [])
+})
+
+test("an old file that wasn't deleted yet is deleted the next time", { skip: process.getuid?.() === 0 && 'root can delete anywhere' }, async (t) => {
+  const { db, photosDir, save, store, describe, read, write, log, metadata } = await setUp(t)
+  await store([photo])
+  const old = read(shared)
+  save('metadataScope', 'file')
+  await describe([photo])
+  assert.deepEqual(metadata(), [ofPhoto])
+
+  // As if Pawlaroid stopped just before it deleted the old file.
+  write(shared, old)
+  db.prepare(`INSERT INTO metadata_files (asset_id, path, content_sha256) VALUES (1, ?, x'00')`).run(shared)
+  chmodSync(join(photosDir, month), 0o500)
+  await catchUpMetadata(db, photosDir)
+  chmodSync(join(photosDir, month), 0o700)
+  assert.match(log.join(''), /^Couldn't replace an old metadata file of photo 1\. .*IMG_1234\.xmp/)
+  assert.deepEqual(metadata(), [ofPhoto, shared])
+  await catchUpMetadata(db, photosDir)
+  assert.deepEqual(metadata(), [ofPhoto])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM metadata_files').get()?.n, 1)
+})
+
+test('the same details count as the same however they are written, and any difference counts', () => {
+  const metadata = {
+    originalFilename: 'IMG_1234.HEIC', mediaType: 'image' as const, mediaSubtypes: 0, favorite: false, hidden: false, localId: 'local-1', files: [],
+  }
+  const added = (fields: string, attributes = '') => addedToXmp(`
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:other="http://purl.org/dc/elements/1.1/">
+      <rdf:Description rdf:about=""${attributes}>${fields}</rdf:Description>
+    </rdf:RDF>`, metadata)
+  const list = (...items: string[]) => `<dc:subject><rdf:Bag>${items.map((item) => `<rdf:li>${item}</rdf:li>`).join('\n  ')}</rdf:Bag></dc:subject>`
+  assert.deepEqual(added(''), [])
+  assert.deepEqual(added('<dc:title>Tea</dc:title>'), added('', ' other:title="Tea"'))
+  assert.deepEqual(added(list('a', 'b')), added(list('a', 'b').replaceAll('dc:', 'other:').replaceAll('\n  ', '')))
+  assert.notDeepEqual(added(list('a', 'b')), added(list('a', 'c')))
+  assert.notDeepEqual(added(list('a', 'b')), added(list('ab')))
+  assert.notDeepEqual(added('<dc:title xml:lang="en">Tea</dc:title>'), added('<dc:title xml:lang="fr">Tea</dc:title>'))
+  assert.equal(addedToXmp('my notes', metadata), undefined)
+})

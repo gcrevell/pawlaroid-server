@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { setImmediate } from 'node:timers/promises'
 import { messageOf } from '../message-of.ts'
 import { inTurn } from './store-file.ts'
-import { deleteMetadataOf, outdatedMetadata, writeMetadata } from './write-metadata.ts'
+import { deleteMetadataOf, needsMetadata, writeMetadata } from './write-metadata.ts'
 
 interface Pass {
   startsOver: boolean
@@ -41,7 +41,7 @@ async function run(db: DatabaseSync, photosDir: string, pass: Pass): Promise<voi
       const next = nextPhoto.get(id) as { id: number } | undefined
       if (!next) return
       id = next.id
-      const hasRoom = outdatedMetadata(db, id).length === 0 || await inTurn(() => writeMetadata(db, photosDir, next.id))
+      const hasRoom = !needsMetadata(db, id) || await inTurn(() => writeMetadata(db, photosDir, next.id))
       if (!hasRoom && !pass.startsOver) {
         return log('Stopped writing metadata files, because the disk is full. Free up some space for the photos and config folders, then restart Pawlaroid.')
       }

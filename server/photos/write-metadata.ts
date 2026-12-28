@@ -8,7 +8,7 @@ import { serverSetting } from '../settings/stored-settings.ts'
 import { metadataFormats, type MetadataFormat } from './metadata-formats.ts'
 import { photoMetadata, type PhotoMetadata } from './photo-metadata.ts'
 import { incomingDir } from './photos-dir.ts'
-import { formatOf, oldMetadata, readText, replaceMetadata, rowColumns, writtenIn, type MetadataRow } from './replace-metadata.ts'
+import { addedTo, formatOf, oldMetadata, readText, replaceMetadata, rowColumns, writtenIn, type MetadataRow } from './replace-metadata.ts'
 import { syncFolder } from './sync-folder.ts'
 
 interface MetadataFile {
@@ -51,7 +51,7 @@ async function writeOutdated(db: DatabaseSync, photosDir: string, assetId: numbe
   try {
     await replaceMetadata(db, photosDir, assetId, currentPaths(db, assetId))
   } catch (err) {
-    log(`Couldn't replace an old metadata file of photo ${assetId}. ${messageOf(err)} Pawlaroid tries again the next time it starts.`)
+    log(`Couldn't replace an old metadata file of photo ${assetId}. ${messageOf(err)} Pawlaroid tries again the next time the photo is described or it starts.`)
     return !isDiskFull(err as NodeJS.ErrnoException)
   }
   return true
@@ -116,8 +116,8 @@ async function update(db: DatabaseSync, photosDir: string, assetId: number, { pa
     log(`Left ${file} alone, because it isn't ${metadataFormats[format].file} that Pawlaroid can add to. Move or rename it, and Pawlaroid makes its own the next time it starts.`)
     return false
   }
-  // So a write that's cut short is done again, even if the photo has gone back to its old details by then.
-  db.prepare(`UPDATE metadata_files SET content_sha256 = x'' WHERE id = ? AND content_sha256 IS NOT NULL`).run(row.id)
+  // So a write that's cut short is done again, or replaced after a change of settings, even if the photo has gone back to its old details by then.
+  db.prepare(`UPDATE metadata_files SET content_sha256 = x'' WHERE id = ? AND (content_sha256 IS NOT NULL OR ?)`).run(row.id, isThere ? 0 : 1)
   await replaceFile(photosDir, file, merged?.text ?? text)
   const { takenAt = null, location } = merged?.written ?? metadata
   db.prepare('UPDATE metadata_files SET content_sha256 = ?, written_taken_at = ?, written_latitude = ?, written_longitude = ? WHERE id = ?')
@@ -143,12 +143,9 @@ export async function deleteMetadataOf(db: DatabaseSync, photosDir: string, stor
     FROM asset_files JOIN metadata_files ON metadata_files.asset_id = asset_files.asset_id AND file_id = asset_files.id
     WHERE asset_files.path = ?
   `).all(storedPath) as unknown as (MetadataRow & { isWritten: number })[]
-  for (const { id, assetId, path, isWritten } of rows) {
-    const file = join(photosDir, path)
-    const text = isWritten ? await readText(file) : undefined
-    const isMetadata = text !== undefined && metadataFormats[formatOf(path)].added(text, photoMetadata(db, assetId)) !== undefined
-    if (isMetadata) await rm(file, { force: true })
-    db.prepare('DELETE FROM metadata_files WHERE id = ?').run(id)
+  for (const row of rows) {
+    if (row.isWritten && await addedTo(photosDir, row, photoMetadata(db, row.assetId))) await rm(join(photosDir, row.path), { force: true })
+    db.prepare('DELETE FROM metadata_files WHERE id = ?').run(row.id)
   }
 }
 

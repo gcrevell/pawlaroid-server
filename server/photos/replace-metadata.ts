@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AssetFields } from '../api/asset-fields.ts'
 import type { Written } from './merge-xmp.ts'
 import { metadataFormats, type MetadataFormat } from './metadata-formats.ts'
-import { photoMetadata } from './photo-metadata.ts'
+import { photoMetadata, type PhotoMetadata } from './photo-metadata.ts'
 
 export interface MetadataRow {
   id: number
@@ -43,22 +43,25 @@ export async function replaceMetadata(db: DatabaseSync, photosDir: string, asset
   const old = oldMetadata(db, assetId, current)
   if (old.length === 0) return
   const metadata = photoMetadata(db, assetId)
-  const addedTo = async (path: string, written?: Written) => {
-    const text = await readText(join(photosDir, path))
-    return text === undefined ? undefined : metadataFormats[formatOf(path)].added(text, metadata, written)
-  }
-  const kept = await Promise.all(current.map((path) => addedTo(path)))
+  const rowOf = db.prepare(`SELECT ${rowColumns} FROM metadata_files WHERE path = ?`)
+  const kept = await Promise.all(current.map((path) => addedTo(photosDir, rowOf.get(path) as unknown as MetadataRow, metadata)))
   for (const row of old) {
     const file = join(photosDir, row.path)
-    const added = lstatSync(file, { throwIfNoEntry: false }) ? await addedTo(row.path, writtenIn(row)) : []
+    const added = lstatSync(file, { throwIfNoEntry: false }) ? await addedTo(photosDir, row, metadata) : []
     if (added?.every((addition) => kept.every((additions) => additions?.includes(addition)))) {
       await rm(file, { force: true })
       db.prepare('DELETE FROM metadata_files WHERE id = ?').run(row.id)
     } else {
       db.prepare('UPDATE metadata_files SET content_sha256 = NULL WHERE id = ?').run(row.id)
-      process.stderr.write(`Kept ${file}, because another app added details that aren't in the photo's new metadata. Pawlaroid no longer updates it, so delete it once you don't need them.\n`)
+      process.stderr.write(`Kept ${file}, because another app added or changed details in it that aren't in the photo's new metadata. Pawlaroid no longer updates it, so delete it once you don't need them.\n`)
     }
   }
+}
+
+// Returns undefined for a file that isn't metadata anymore.
+export async function addedTo(photosDir: string, row: MetadataRow, metadata: PhotoMetadata): Promise<string[] | undefined> {
+  const text = await readText(join(photosDir, row.path))
+  return text === undefined ? undefined : metadataFormats[formatOf(row.path)].added(text, metadata, writtenIn(row))
 }
 
 export function formatOf(path: string): MetadataFormat {

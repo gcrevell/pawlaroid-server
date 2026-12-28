@@ -39,17 +39,22 @@ export function mergeXmp(text: string, metadata: PhotoMetadata, written: Written
   }
 }
 
-// What other apps added to a file, or undefined for one that can't be merged into. Without what Pawlaroid wrote, a date or location counts as added.
-export function addedToXmp(text: string, metadata: PhotoMetadata, written?: Written): string[] | undefined {
+// What other apps added to a file, or undefined for one that can't be merged into. A date or location they changed or removed counts too.
+export function addedToXmp(text: string, metadata: PhotoMetadata, written: Written): string[] | undefined {
   const rdf = parse(text)?.getElementsByTagNameNS(rdfNamespace, 'RDF')[0]
   if (!rdf) return undefined
   const theirs = descriptionsIn(rdf)
-  const { dates, coordinates, isDateOurs, isLocationOurs } = dateAndLocationIn(theirs, metadata, written ?? {})
-  const ours = written ? [...isDateOurs ? dates : [], ...isLocationOurs ? coordinates : []] : []
-  const isField = ({ namespaceURI, localName }: Node) =>
-    namespaceURI && namespaceURI !== xmlnsNamespace && namespaceURI !== pawlaroidNamespace && !(namespaceURI === rdfNamespace && localName === 'about')
-  const others = Array.from(rdf.childNodes).filter((node) => !theirs.includes(node as Element))
-  return [...partsOf(theirs), ...others].filter((node) => isField(node) && !ours.includes(node)).map(summary)
+  const { dates, coordinates, isDateOurs, isLocationOurs } = dateAndLocationIn(theirs, metadata, written)
+  const skipped: Node[] = [rdf, ...theirs, ...isDateOurs ? dates : [], ...isLocationOurs ? coordinates : []]
+  const isAdded = (node: Node) => !skipped.includes(node) && !isBlank(node)
+    && node.namespaceURI !== xmlnsNamespace && node.namespaceURI !== pawlaroidNamespace
+    && !(node.localName === 'about' && (!node.namespaceURI || node.namespaceURI === rdfNamespace))
+  const around = rdf.parentNode?.nodeType === rdf.ELEMENT_NODE ? Array.from(rdf.parentNode.childNodes) : []
+  return [
+    ...[...partsOf(theirs), ...Array.from(rdf.childNodes), ...around].filter(isAdded).map(summary),
+    ...!isDateOurs && dates.length === 0 ? ['no date'] : [],
+    ...!isLocationOurs && coordinates.length === 0 ? ['no location'] : [],
+  ]
 }
 
 // The same for a field that's an attribute and one that's an element, and whatever the prefixes and spacing are.

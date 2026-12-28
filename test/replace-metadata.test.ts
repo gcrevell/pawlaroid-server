@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { chmodSync } from 'node:fs'
+import { chmodSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { catchUpMetadata } from '../server/photos/catch-up-metadata.ts'
@@ -58,7 +58,7 @@ test("what another app added to a Live Photo's video only stays in its old file,
   assert.deepEqual(metadata(), [ofVideo, shared].sort())
   assert.match(read(shared), />Tea</)
   assert.equal(log.length, 1)
-  assert.match(log[0], /^Kept .*IMG_1234\.MOV\.xmp, because another app added details/)
+  assert.match(log[0], /^Kept .*IMG_1234\.MOV\.xmp, because another app added or changed details/)
 
   const before = read(ofVideo)
   await describe(livePhoto, { favorite: true })
@@ -121,6 +121,65 @@ test('a file another app already made at the new name keeps its own details, and
   assert.match(read(shared), />Tea</)
 })
 
+test('an old file stays if only some of the new ones have what another app added', async (t) => {
+  const { store, read, write, change, add, metadata } = await setUp(t)
+  await store(livePhoto)
+  write(ofVideo, read(shared))
+  add(shared, tea)
+  await change('metadataScope', 'file')
+  assert.deepEqual(metadata(), [...ownFiles, shared].sort())
+  assert.match(read(ofPhoto), />Tea</)
+  assert.doesNotMatch(read(ofVideo), /Tea/)
+})
+
+test('a date or location that another app removed stays removed, or stays in the old file', async (t) => {
+  const { store, read, write, log, change, metadata } = await setUp(t)
+  const without = (path: string, field: string) => write(path, read(path).replaceAll(new RegExp(`<exif:${field}.*`, 'g'), ''))
+  await store(livePhoto, { location: { latitude: 41.8781, longitude: -87.6298 } })
+  without(shared, 'GPS')
+  await change('metadataScope', 'file')
+  assert.deepEqual(metadata(), ownFiles)
+  for (const path of ownFiles) assert.doesNotMatch(read(path), /exif:GPS/)
+
+  without(ofVideo, 'Date')
+  await change('metadataScope', 'photo')
+  assert.deepEqual(metadata(), [ofVideo, shared].sort())
+  assert.match(read(shared), /exif:Date/)
+  assert.doesNotMatch(read(shared), /exif:GPS/)
+  await change('metadataFormat', 'json')
+  assert.deepEqual(metadata(), [ofVideo, `${month}IMG_1234.json`, shared].sort())
+  assert.equal(log.length, 2)
+})
+
+test('the shared file starts from the newest edit, and an old file that is gone already is no problem', async (t) => {
+  const { photosDir, save, store, read, log, change, add, metadata } = await setUp(t)
+  save('edits', 'edit')
+  await change('metadataScope', 'file')
+  await store([photo, edit], { modifiedAt: '2026-12-07T00:00:00Z' })
+  await store([sentFile('fullSizePhoto', 'edit 2')], { modifiedAt: '2026-12-08T00:00:00Z' })
+  const [newest, oldest] = metadata()
+  assert.match(newest, /_edited-2\.HEIC\.xmp$/)
+  add(newest, tea)
+  rmSync(join(photosDir, oldest))
+  await change('metadataScope', 'photo')
+  assert.deepEqual(metadata(), [shared])
+  assert.match(read(shared), />Tea</)
+  assert.deepEqual(log, [])
+})
+
+test('a first write that was cut short is replaced after a change back', async (t) => {
+  const { db, save, store, describe, metadata } = await setUp(t)
+  await store([photo])
+  save('metadataScope', 'file')
+  db.exec(`CREATE TRIGGER cut_short BEFORE UPDATE OF written_taken_at ON metadata_files BEGIN SELECT RAISE(ABORT, 'cut short'); END`)
+  await describe([photo])
+  assert.deepEqual(metadata(), [ofPhoto, shared])
+  db.exec('DROP TRIGGER cut_short')
+  save('metadataScope', 'photo')
+  await describe([photo])
+  assert.deepEqual(metadata(), [shared])
+})
+
 test("an old file stays while a new one can't be written", async (t) => {
   const { store, read, write, change, metadata } = await setUp(t)
   await store(livePhoto)
@@ -168,10 +227,11 @@ test('the same details count as the same however they are written, and any diffe
   const metadata = {
     originalFilename: 'IMG_1234.HEIC', mediaType: 'image' as const, mediaSubtypes: 0, favorite: false, hidden: false, localId: 'local-1', files: [],
   }
-  const added = (fields: string, attributes = '') => addedToXmp(`
+  const added = (fields: string, attributes = '', around = '') => addedToXmp(`<x:xmpmeta xmlns:x="adobe:ns:meta/">
     <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:other="http://purl.org/dc/elements/1.1/">
       <rdf:Description rdf:about=""${attributes}>${fields}</rdf:Description>
-    </rdf:RDF>`, metadata)
+    </rdf:RDF>
+    ${around}</x:xmpmeta>`, metadata, {})
   const list = (...items: string[]) => `<dc:subject><rdf:Bag>${items.map((item) => `<rdf:li>${item}</rdf:li>`).join('\n  ')}</rdf:Bag></dc:subject>`
   assert.deepEqual(added(''), [])
   assert.deepEqual(added('<dc:title>Tea</dc:title>'), added('', ' other:title="Tea"'))
@@ -179,5 +239,7 @@ test('the same details count as the same however they are written, and any diffe
   assert.notDeepEqual(added(list('a', 'b')), added(list('a', 'c')))
   assert.notDeepEqual(added(list('a', 'b')), added(list('ab')))
   assert.notDeepEqual(added('<dc:title xml:lang="en">Tea</dc:title>'), added('<dc:title xml:lang="fr">Tea</dc:title>'))
-  assert.equal(addedToXmp('my notes', metadata), undefined)
+  assert.equal(added('<!-- a note -->', ' plain="1"', '<notes>Tea</notes>')?.length, 3)
+  assert.equal(added('</rdf:Description><dc:Thing/><rdf:Description>')?.length, 1)
+  assert.equal(addedToXmp('my notes', metadata, {}), undefined)
 })

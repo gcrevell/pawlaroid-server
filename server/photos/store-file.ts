@@ -1,4 +1,4 @@
-import { mkdir, open, rename, rm } from 'node:fs/promises'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import { dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
@@ -7,6 +7,8 @@ import { HttpError } from '../api/http-error.ts'
 import { receiveFile } from './receive-file.ts'
 import { deleteRemoved, markStored } from './replace-files.ts'
 import { reservePath } from './reserve-path.ts'
+import { syncFolder } from './sync-folder.ts'
+import { writeMetadata } from './write-metadata.ts'
 
 export interface WantedFile {
   userId: number
@@ -50,15 +52,11 @@ async function storeWantedFile(req: IncomingMessage, wanted: WantedFile, context
   }
 }
 
-// Never call this from inside a turn, which would wait for itself.
-export async function deleteInTurn({ db, photosDir }: Pick<AppContext, 'db' | 'photosDir'>, paths: string[]): Promise<void> {
-  if (paths.length > 0) await inTurn(() => deleteRemoved(db, photosDir, paths))
-}
-
 let lastTurn: Promise<unknown> = Promise.resolve()
 
-// Files are placed and deleted one at a time, so two uploads with the same bytes never both take the same missing file.
-function inTurn<T>(run: () => Promise<T>): Promise<T> {
+// Files are placed, written and deleted one at a time, so two uploads with the same bytes never both take the same missing file.
+// Never call this from inside a turn, which would wait for itself.
+export function inTurn<T>(run: () => Promise<T>): Promise<T> {
   const turn = lastTurn.then(run)
   lastTurn = turn.catch(() => {})
   return turn
@@ -76,6 +74,7 @@ async function placeFile(received: string, size: number, wanted: WantedFile, { d
   // If this fails, the file stays: SQLite can report an error for a change that it still has after a crash.
   const removed = markStored(db, wanted, id, size, now())
   await deleteRemoved(db, photosDir, removed)
+  await writeMetadata(db, photosDir, wanted.assetId)
   return { isNew: true }
 }
 
@@ -106,16 +105,4 @@ function refusal(status: number, message: string, code: string): HttpError {
 // A new folder can be lost in a power cut until its parent is synced.
 async function syncParents(lastMade: string, firstMade: string): Promise<void> {
   for (let made = lastMade; made.length >= firstMade.length; made = dirname(made)) await syncFolder(dirname(made))
-}
-
-async function syncFolder(path: string): Promise<void> {
-  const folder = await open(path, 'r')
-  try {
-    await folder.sync()
-  } catch (err) {
-    // A system answers with one of these when its file system can't sync folders.
-    if (!['EINVAL', 'EBADF'].includes((err as NodeJS.ErrnoException).code ?? '')) throw err
-  } finally {
-    await folder.close()
-  }
 }

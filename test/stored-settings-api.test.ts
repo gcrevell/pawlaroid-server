@@ -39,6 +39,7 @@ test('a new account gets every default, in the files, uploads and sync sections'
   assert.deepEqual(valuesOf(sections), {
     photoPath: '{USER_ID}/{YYYY}/{MM}/{FILENAME}',
     maxFileSizeBytes: 53_687_091_200,
+    metadataFormat: 'xmp',
     livePhotoVideos: true,
     rawWithJpeg: true,
     allBurstFrames: true,

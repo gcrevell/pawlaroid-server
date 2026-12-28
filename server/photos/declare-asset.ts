@@ -7,7 +7,7 @@ type DeclaredFile = AssetFields['files'][number]
 
 export interface DeclaredAsset extends SavedAsset {
   missing: DeclaredFile[]
-  // The paths of the edits that this description reverted, for deleteInTurn.
+  // The paths of the edits that this description reverted, for deleteRemoved.
   removed: string[]
 }
 

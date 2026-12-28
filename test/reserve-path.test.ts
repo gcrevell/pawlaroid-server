@@ -145,6 +145,17 @@ test("anything on disk that Pawlaroid doesn't know is stepped over", (t) => {
   assert.equal(reserve(photo, video), `${month}/IMG_1234-4-2.MOV`)
 })
 
+test("a name whose metadata file is already there is stepped over, because it's about another photo", (t) => {
+  const { db, dir, addPhoto, reserve } = setUp(t)
+  writeFileSync(join(dir, month, 'IMG_1234.CR2'), 'a photo from a camera')
+  writeFileSync(join(dir, month, 'IMG_1234.xmp'), 'its metadata')
+  const photo = addPhoto()
+  assert.equal(reserve(photo, still), `${month}/IMG_1234-2.HEIC`)
+  assert.equal(pathBase(db, photo), `${month}/IMG_1234-2`)
+  writeFileSync(join(dir, month, 'IMG_1234-2.xmp'), "the photo's own metadata")
+  assert.equal(reserve(photo, video), `${month}/IMG_1234-2.MOV`)
+})
+
 test('reserving twice gives the same path, even once the file is there', (t) => {
   const { db, dir, addPhoto } = setUp(t)
   const file = addAssetFile(db, addPhoto(), still)

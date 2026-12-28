@@ -35,7 +35,8 @@ function freeBase(db: DatabaseSync, photosDir: string, asset: AssetRow, file: Pa
   for (let number = 1; ; number += 1) {
     const base = numbered(filled, number)
     const path = filePath(base, file)
-    if (isNameFree(base) && isPathFree(path)) return { base, path }
+    // A metadata file that's already there is about something else, like another camera's IMG_1234.
+    if (isNameFree(base) && isPathFree(path) && !isOnDisk(photosDir, `${base}.xmp`)) return { base, path }
   }
 }
 
@@ -59,8 +60,12 @@ function freeChecks(db: DatabaseSync, photosDir: string, assetId: number) {
   const fileWithPath = db.prepare('SELECT 1 FROM asset_files WHERE path = ?')
   const isNameFree = (name: string) => !otherWithName.get({ name, assetId })
   const isPathFree = (path: string) =>
-    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !lstatSync(join(photosDir, path), { throwIfNoEntry: false })
+    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !isOnDisk(photosDir, path)
   return { isNameFree, isPathFree }
+}
+
+function isOnDisk(photosDir: string, path: string): boolean {
+  return lstatSync(join(photosDir, path), { throwIfNoEntry: false }) !== undefined
 }
 
 function findFile(db: DatabaseSync, id: number): FileRow {

@@ -78,6 +78,14 @@ Pawlaroid won't start on a `pawlaroid.db` from a newer version than it knows, fo
 
 Photos go in the photos folder. Pawlaroid keeps unfinished uploads in `.incoming/` there and empties it each time it starts, so don't put anything of your own in it.
 
+### Metadata files
+
+Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its location and everything else the app sent about it, so all of that can be read without Pawlaroid. An admin can turn this off with the Metadata files setting.
+
+Immich and PhotoPrism read the date and location from these files. Immich only notices a new or changed one when its sidecar job runs, not when it scans the library.
+
+Other apps can save to the same file. Pawlaroid keeps what they add, and stops updating a date or location that one of them has changed. If a file with that name isn't XMP, Pawlaroid leaves it alone and says so in its log. A new photo never takes the name of a metadata file that's already there, since that file is about another photo.
+
 ## API
 
 The API is under `/api/v1`, and both the iOS app and the web UI use it. [docs/api.md](docs/api.md) lists its endpoints, and covers signing in, the sign-in limit and errors.

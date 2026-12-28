@@ -42,7 +42,7 @@ test('a file whose row was never stored is deleted, and the path stays reserved 
   const { db, photosDir, write } = setUp(t)
   const deviceId = addDevice(db, alex)
   const headers = { Authorization: `Bearer ${addDeviceSession(db, alex, deviceId, 0)}` }
-  const assetId = addAsset(db, alex, { deviceId, localId: 'local-1' })
+  const assetId = addAsset(db, alex, { deviceId, localId: 'local-1', pathBase: '1/1970/01/IMG_0001' })
   addAssetFile(db, assetId, { size: photo.length, sha256: digest, path: photoPath })
   write(photoPath, 'cut off')
   cleanUpUploads(db, photosDir)
@@ -54,7 +54,7 @@ test('a file whose row was never stored is deleted, and the path stays reserved 
   try {
     const res = await fetch(`${app.base}/api/v1/assets/${assetId}/files/${digest.toString('hex')}`, { method: 'PUT', headers, body: photo })
     assert.equal(res.status, 201)
-    assert.deepEqual(readdirSync(join(photosDir, '1/1970/01')), ['IMG_0001.HEIC'])
+    assert.deepEqual(readdirSync(join(photosDir, '1/1970/01')), ['IMG_0001.HEIC', 'IMG_0001.xmp'])
     assert.equal(readFileSync(join(photosDir, photoPath), 'utf8'), 'a photo')
   } finally {
     await app.close()

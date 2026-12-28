@@ -102,7 +102,7 @@ async function setUp(t: TestContext, freeBytes = () => Promise.resolve(Infinity)
   // Photo 1's files, each with its isNewest, as the lookup and the full sync both answer.
   const newest = async (...files: SentFile[]) => {
     const lookup = await fetch(`${app.base}/api/v1/assets/lookup`, {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ cloudIds: ['cloud-1'], localIds: [] }),
+      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ cloudIds: ['cloud-1', 'cloud-2'], localIds: [] }),
     })
     const answer = await lookup.json() as { assets: { files: { type: string, sha256: string, isNewest: boolean }[] }[] }
     assert.deepEqual(await (await fetch(`${app.base}/api/v1/assets`, { headers })).json(), answer)
@@ -111,7 +111,7 @@ async function setUp(t: TestContext, freeBytes = () => Promise.resolve(Infinity)
   return { db, photosDir, clock, save, describe, put, store, kept, newest }
 }
 
-test('a stored edit is not the newest from when a second one is described, even before that one is stored', async (t) => {
+test('describing a second edit makes the first one not the newest, even before the second is stored', async (t) => {
   const { store, describe, put, newest } = await setUp(t)
   await store([photo, edit1], day(1))
   assert.deepEqual(await newest(photo, edit1), [true, true])
@@ -121,7 +121,21 @@ test('a stored edit is not the newest from when a second one is described, even 
   assert.deepEqual(await newest(photo, edit1, edit2), [true, false, true])
 })
 
-test('a stored edit is not the newest once a description leaves it out, until one that is not behind lists it again', async (t) => {
+test('a second edit described on its own still makes the first one not the newest', async (t) => {
+  const { store, describe, newest } = await setUp(t)
+  await store([edit1], day(1))
+  await describe([edit2], day(2))
+  assert.deepEqual(await newest(edit1), [false])
+})
+
+test("describing another photo later leaves this one's files the newest", async (t) => {
+  const { store, describe, newest } = await setUp(t)
+  await store([photo, edit1], day(1))
+  await describe([photo, edit2], day(2), 2)
+  assert.deepEqual(await newest(photo, edit1), [true, true])
+})
+
+test('leaving an edit out of a description makes it not the newest, until one that is not behind lists it again', async (t) => {
   const { store, describe, newest } = await setUp(t)
   await store([photo, edit1], day(1))
   await describe([photo], day(3))

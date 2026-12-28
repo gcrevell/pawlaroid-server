@@ -6,6 +6,7 @@ import type { Settings } from '../settings/settings.ts'
 
 export interface AppContext {
   db: DatabaseSync
+  photosDir: string
   setupCode: string | undefined
   now: () => number
   settings: Settings

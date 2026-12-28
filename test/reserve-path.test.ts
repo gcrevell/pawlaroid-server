@@ -71,11 +71,11 @@ test('a later file that clashes gets its own number, and its base stays', (t) =>
   const photo = addPhoto()
   reserve(photo, still)
   reserve(addPhoto('IMG_1234_edited.HEIC'), still)
-  reserve(addPhoto('IMG_1234-2.HEIC'), edits)
+  reserve(addPhoto('IMG_1234_edited-2.HEIC'), edits)
 
-  assert.equal(reserve(photo, edited), `${month}/IMG_1234_edited-2.HEIC`)
+  assert.equal(reserve(photo, edited), `${month}/IMG_1234_edited-3.HEIC`)
   assert.equal(reserve(photo, edits), `${month}/IMG_1234.AAE`)
-  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234-3.AAE`)
+  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234_edited-3.AAE`)
   assert.equal(pathBase(db, photo), `${month}/IMG_1234`)
 })
 
@@ -91,22 +91,22 @@ test("a first file whose path is another photo's later file moves its base", (t)
 
 test("a later file never takes another photo's name, whatever its extension", (t) => {
   const { addPhoto, reserve } = setUp(t)
-  const [photo, other] = [addPhoto(), addPhoto()]
+  const [photo, other] = [addPhoto(), addPhoto('IMG_1234_edited-2.HEIC')]
   assert.equal(reserve(photo, still), `${month}/IMG_1234.HEIC`)
-  assert.equal(reserve(other, still), `${month}/IMG_1234-2.HEIC`)
+  assert.equal(reserve(other, still), `${month}/IMG_1234_edited-2.HEIC`)
   assert.equal(reserve(photo, edits), `${month}/IMG_1234.AAE`)
-  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234-3.AAE`)
-  assert.equal(reserve(other, edits), `${month}/IMG_1234-2.AAE`)
+  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234_edited-3.AAE`)
+  assert.equal(reserve(other, edits), `${month}/IMG_1234_edited-2.AAE`)
 })
 
 test("a new base is never the name of another photo's file, whatever its extension", (t) => {
   const { db, addPhoto, reserve } = setUp(t)
-  const [photo, other] = [addPhoto(), addPhoto('img_1234.heic')]
+  const [photo, other] = [addPhoto(), addPhoto('img_1234_edited-2.heic')]
   reserve(photo, still)
   reserve(photo, edits)
-  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234-2.AAE`)
-  assert.equal(reserve(other, still), `${month}/img_1234-3.HEIC`)
-  assert.equal(pathBase(db, other), `${month}/img_1234-3`)
+  assert.equal(reserve(photo, { ...edits, sha256: Buffer.alloc(32, 2) }), `${month}/IMG_1234_edited-2.AAE`)
+  assert.equal(reserve(other, still), `${month}/img_1234_edited-2-2.HEIC`)
+  assert.equal(pathBase(db, other), `${month}/img_1234_edited-2-2`)
 })
 
 test("a first file that is an edit takes neither another photo's name nor its base", (t) => {

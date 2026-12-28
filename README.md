@@ -80,7 +80,7 @@ Photos go in the photos folder. Pawlaroid keeps unfinished uploads in `.incoming
 
 ### Metadata files
 
-Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its location and everything else the app sent about it, so all of that can be read without Pawlaroid. An admin can turn this off with the Metadata files setting.
+Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its location and everything else the app sent about it, so all of that can be read without Pawlaroid. An admin can turn this off with the Metadata files setting. When it's turned on again, and each time Pawlaroid starts, it writes the files that are missing or out of date.
 
 Immich and PhotoPrism read the date and location from these files. Immich only notices a new or changed one when its sidecar job runs, not when it scans the library.
 

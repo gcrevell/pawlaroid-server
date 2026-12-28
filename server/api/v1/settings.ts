@@ -1,3 +1,4 @@
+import { catchUpMetadata } from '../../photos/catch-up-metadata.ts'
 import { checkSetting } from '../../settings/check-setting.ts'
 import { settingDefinitions, type SettingDefinition, type SettingKey } from '../../settings/setting-definitions.ts'
 import { storeSettings, type SettingValue } from '../../settings/stored-settings.ts'
@@ -17,7 +18,7 @@ export function listSettings(request: ApiRequest, { db }: AppContext): ApiRespon
   return { body: settingsResponse(db, signedIn(request).user.id) }
 }
 
-export async function saveSettings(request: ApiRequest, { db, now }: AppContext): Promise<ApiResponse & { body: SettingsResponse }> {
+export async function saveSettings(request: ApiRequest, { db, photosDir, now }: AppContext): Promise<ApiResponse & { body: SettingsResponse }> {
   const { user } = signedIn(request)
   const changes = changesIn(await request.json())
   const adminOnly = user.is_admin === 1 ? undefined : changes.find(({ definition }) => definition.scope === 'server')
@@ -27,6 +28,7 @@ export async function saveSettings(request: ApiRequest, { db, now }: AppContext)
     if (problem) throw new HttpError(400, `Nothing was saved. Check ${definition.name}. ${problem}`, {}, 'invalid_setting')
   }
   storeSettings(db, user.id, changes.map(({ key, value }) => ({ key, value: value as SettingValue })), now())
+  if (changes.some(({ key }) => key === 'metadataFormat')) void catchUpMetadata(db, photosDir)
   return { body: settingsResponse(db, user.id) }
 }
 

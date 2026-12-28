@@ -26,16 +26,18 @@ interface MetadataRow {
   longitude: number | null
 }
 
-// Call this in a turn. A failure is only logged, because the photo itself is stored.
-export async function writeMetadata(db: DatabaseSync, photosDir: string, assetId: number): Promise<void> {
+// Call this in a turn. A failure is only logged, because the photo itself is stored. Returns false when the disk is full.
+export async function writeMetadata(db: DatabaseSync, photosDir: string, assetId: number): Promise<boolean> {
   try {
     let isWritten = true
     // The photo can be described again during a write.
     for (let file = outdatedMetadata(db, assetId); file && isWritten; file = outdatedMetadata(db, assetId)) {
       isWritten = await update(db, photosDir, assetId, file)
     }
+    return true
   } catch (err) {
     log(`Couldn't write the metadata file of photo ${assetId}. ${messageOf(err)} The photo itself is stored.`)
+    return (err as NodeJS.ErrnoException).code !== 'ENOSPC'
   }
 }
 
@@ -59,7 +61,7 @@ async function update(db: DatabaseSync, photosDir: string, assetId: number, { pa
   const isThere = lstatSync(file, { throwIfNoEntry: false }) !== undefined
   const merged = isThere ? await mergeInto(file, metadata, row) : { text, written: metadata }
   if (!merged) {
-    log(`Left ${file} alone, because it isn't an XMP file that Pawlaroid can add to. Move or rename it, and Pawlaroid makes its own the next time the photo changes.`)
+    log(`Left ${file} alone, because it isn't an XMP file that Pawlaroid can add to. Move or rename it, and Pawlaroid makes its own the next time it starts.`)
     return false
   }
   // So a write that's cut short is done again, even if the photo has gone back to its old details by then.

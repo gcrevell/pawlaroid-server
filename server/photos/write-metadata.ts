@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { messageOf } from '../message-of.ts'
 import { serverSetting } from '../settings/stored-settings.ts'
+import type { Written } from './merge-xmp.ts'
 import { metadataFormats, type MetadataFormat } from './metadata-formats.ts'
 import { photoMetadata, type PhotoMetadata } from './photo-metadata.ts'
 import { incomingDir } from './photos-dir.ts'
@@ -116,24 +117,29 @@ async function update(db: DatabaseSync, photosDir: string, assetId: number, { pa
     log(`Left ${file} alone, because it isn't ${metadataFormats[format].file} that Pawlaroid can add to. Move or rename it, and Pawlaroid makes its own the next time it starts.`)
     return false
   }
-  // So a write that's cut short is done again, or replaced after a change of settings, even if the photo has gone back to its old details by then.
-  db.prepare(`UPDATE metadata_files SET content_sha256 = x'' WHERE id = ? AND (content_sha256 IS NOT NULL OR ?)`).run(row.id, isThere ? 0 : 1)
-  await replaceFile(photosDir, file, merged?.text ?? text)
-  const { takenAt = null, location } = merged?.written ?? metadata
-  db.prepare('UPDATE metadata_files SET content_sha256 = ?, written_taken_at = ?, written_latitude = ?, written_longitude = ? WHERE id = ?')
-    .run(sha256, takenAt, location?.latitude ?? null, location?.longitude ?? null, row.id)
-  return true
-}
-
-async function replaceFile(photosDir: string, file: string, text: string): Promise<void> {
+  const written = merged?.written ?? metadata
   const temporary = join(incomingDir(photosDir), randomUUID())
   try {
-    await writeFile(temporary, text, { flag: 'wx', flush: true })
+    await writeFile(temporary, merged?.text ?? text, { flag: 'wx', flush: true })
+    // An empty hash, so a write that's cut short from here on is done again, even if the photo has gone back to its old details by then.
+    if (isThere) db.prepare(`UPDATE metadata_files SET content_sha256 = x'' WHERE id = ? AND content_sha256 IS NOT NULL`).run(row.id)
+    else record(db, row.id, Buffer.alloc(0), written)
     await rename(temporary, file)
+  } catch (err) {
+    // Another app may make this file before Pawlaroid does, and then it's theirs.
+    if (!isThere) record(db, row.id, null, {})
+    throw err
   } finally {
     await rm(temporary, { force: true })
   }
   await syncFolder(dirname(file))
+  record(db, row.id, sha256, written)
+  return true
+}
+
+function record(db: DatabaseSync, id: number, sha256: Buffer | null, { takenAt, location }: Written): void {
+  db.prepare('UPDATE metadata_files SET content_sha256 = ?, written_taken_at = ?, written_latitude = ?, written_longitude = ? WHERE id = ?')
+    .run(sha256, takenAt ?? null, location?.latitude ?? null, location?.longitude ?? null, id)
 }
 
 // Call this in a turn, for a photo's file that was removed. A file that Pawlaroid never finished writing, or that isn't metadata anymore, is someone else's, so it stays.

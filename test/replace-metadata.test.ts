@@ -5,7 +5,7 @@ import { test, type TestContext } from 'node:test'
 import { catchUpMetadata } from '../server/photos/catch-up-metadata.ts'
 import { addedToXmp } from '../server/photos/merge-xmp.ts'
 import type { SettingKey } from '../server/settings/setting-definitions.ts'
-import { logOf, sentFile, startPhotoServer } from './helpers/photo-server.ts'
+import { logOf, onRename, sentFile, startPhotoServer } from './helpers/photo-server.ts'
 
 const photo = sentFile('photo', 'original')
 const edit = sentFile('fullSizePhoto', 'edit')
@@ -167,17 +167,45 @@ test('the shared file starts from the newest edit, and an old file that is gone 
   assert.deepEqual(log, [])
 })
 
-test('a first write that was cut short is replaced after a change back', async (t) => {
-  const { db, save, store, describe, metadata } = await setUp(t)
+test('a first write that was cut short is replaced after a change back, and the date still follows the phone', async (t) => {
+  const { db, photosDir, save, store, describe, read, metadata } = await setUp(t)
   await store([photo])
   save('metadataScope', 'file')
-  db.exec(`CREATE TRIGGER cut_short BEFORE UPDATE OF written_taken_at ON metadata_files BEGIN SELECT RAISE(ABORT, 'cut short'); END`)
+  db.exec(`CREATE TRIGGER cut_short BEFORE UPDATE ON metadata_files WHEN length(NEW.content_sha256) = 32 BEGIN SELECT RAISE(ABORT, 'cut short'); END`)
   await describe([photo])
   assert.deepEqual(metadata(), [ofPhoto, shared])
   db.exec('DROP TRIGGER cut_short')
+  rmSync(join(photosDir, shared))
   save('metadataScope', 'photo')
-  await describe([photo])
-  assert.deepEqual(metadata(), [shared])
+  for (const day of ['2026-12-09', '2026-12-10']) {
+    await describe([photo], { takenAt: `${day}T10:00:00Z` })
+    assert.deepEqual(metadata(), [shared])
+    assert.match(read(shared), new RegExp(`<exif:DateTimeOriginal>${day}`))
+  }
+})
+
+test("a file another app made where Pawlaroid never wrote one isn't deleted with its edit", async (t) => {
+  const { db, save, store, put, describe, read, write, metadata } = await setUp(t)
+  save('keepOlderEdits', false)
+  save('metadataScope', 'file')
+  const ofEdit = ownFiles[2]
+  const theirs = '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/>'
+  let isTheirsFirst = false
+  onRename(t, (to) => {
+    if (!to.endsWith('_edited.HEIC.xmp') && !to.endsWith('_edited-2.HEIC.xmp')) return
+    if (isTheirsFirst) assert.equal(read(ofEdit), theirs)
+    throw new Error('not now')
+  })
+  await store([photo, edit], { modifiedAt: '2026-12-07T00:00:00Z' })
+  assert.deepEqual(metadata(), [ofPhoto])
+  assert.deepEqual({ ...db.prepare('SELECT content_sha256, written_taken_at FROM metadata_files WHERE path = ?').get(ofEdit) }, { content_sha256: null, written_taken_at: null })
+  write(ofEdit, theirs)
+  isTheirsFirst = true
+  // Pawlaroid tries to add to it, and fails again.
+  await describe([photo, edit], { modifiedAt: '2026-12-07T00:00:00Z', favorite: true })
+  await describe([photo], { modifiedAt: '2026-12-08T00:00:00Z' })
+  assert.equal(read(ofEdit), theirs)
+  assert.equal(await put(1, photo), 200)
 })
 
 test("an old file stays while a new one can't be written", async (t) => {
@@ -234,6 +262,7 @@ test('the same details count as the same however they are written, and any diffe
     ${around}</x:xmpmeta>`, metadata, {})
   const list = (...items: string[]) => `<dc:subject><rdf:Bag>${items.map((item) => `<rdf:li>${item}</rdf:li>`).join('\n  ')}</rdf:Bag></dc:subject>`
   assert.deepEqual(added(''), [])
+  assert.deepEqual(added('</rdf:Description><rdf:Description about="">'), [])
   assert.deepEqual(added('<dc:title>Tea</dc:title>'), added('', ' other:title="Tea"'))
   assert.deepEqual(added(list('a', 'b')), added(list('a', 'b').replaceAll('dc:', 'other:').replaceAll('\n  ', '')))
   assert.notDeepEqual(added(list('a', 'b')), added(list('a', 'c')))

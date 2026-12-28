@@ -10,6 +10,8 @@ WORKDIR /app
 ENV PAWLAROID_CONFIG_DIR=/config
 ENV PAWLAROID_PHOTOS_DIR=/photos
 COPY package.json ./
+# The server's only dependency. The others are built into dist/web.
+COPY --from=web /app/node_modules/@xmldom node_modules/@xmldom
 COPY server/ server/
 COPY --from=web /app/dist/web dist/web
 RUN mkdir /config /photos && chown node:node /config /photos

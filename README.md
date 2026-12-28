@@ -105,7 +105,7 @@ To change the database, add a new file to `server/db/migrations/`, numbered afte
 
 ## Roadmap
 
-Jobs, database backups, encryption and offsite backups are planned. The server already stores uploads, but the per-account upload settings aren't used yet. [docs/roadmap.md](docs/roadmap.md) describes each one.
+Jobs, database backups, encryption and offsite backups are planned. The server already stores uploads, but uses only two of the per-account upload settings, the ones for edits. [docs/roadmap.md](docs/roadmap.md) describes each one.
 
 ## License
 

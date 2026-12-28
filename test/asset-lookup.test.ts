@@ -14,7 +14,7 @@ interface Found {
   cloudId: string | null
   localId: string
   modifiedAt: string | null
-  files: { type: string, sha256: string }[]
+  files: { type: string, sha256: string, isNewest: boolean }[]
 }
 
 async function withApp(run: (app: StartedApp, deviceId: number, lookup: (body: unknown) => Promise<Response>) => Promise<void>): Promise<void> {
@@ -77,7 +77,7 @@ test('only stored files are listed, as lowercase hex, and the time as ISO 8601',
   addAssetFile(app.db, id, { type: 'fullSizePhoto', sha256: Buffer.alloc(32, 2) })
   addAssetFile(app.db, id, { type: 'pairedVideo', sha256: Buffer.alloc(32, 3), storedAt: 5, removedAt: 9 })
   assert.deepEqual(await found(await lookup({ cloudIds: [], localIds: ['local-1'] })), [
-    { cloudId: null, localId: 'local-1', id, modifiedAt: '2026-12-06T18:20:00.000Z', files: [{ type: 'photo', sha256: 'ab'.repeat(32) }] },
+    { cloudId: null, localId: 'local-1', id, modifiedAt: '2026-12-06T18:20:00.000Z', files: [{ type: 'photo', sha256: 'ab'.repeat(32), isNewest: true }] },
   ])
 }))
 
@@ -89,9 +89,9 @@ test('each asset gets its own files, in order of id', () => withApp(async (app, 
   addAssetFile(app.db, first, { type: 'photo', sha256: Buffer.alloc(32, 1), storedAt: 5 })
   addAssetFile(app.db, first, { type: 'pairedVideo', sha256: Buffer.alloc(32, 2), storedAt: 5 })
   assert.deepEqual(await found(await lookup({ cloudIds: [], localIds: ['local-3', 'local-2', 'local-1'] })), [
-    { cloudId: null, localId: 'local-1', id: first, modifiedAt: null, files: [{ type: 'photo', sha256: '01'.repeat(32) }, { type: 'pairedVideo', sha256: '02'.repeat(32) }] },
+    { cloudId: null, localId: 'local-1', id: first, modifiedAt: null, files: [{ type: 'photo', sha256: '01'.repeat(32), isNewest: true }, { type: 'pairedVideo', sha256: '02'.repeat(32), isNewest: true }] },
     { cloudId: null, localId: 'local-2', id: second, modifiedAt: null, files: [] },
-    { cloudId: null, localId: 'local-3', id: third, modifiedAt: null, files: [{ type: 'photo', sha256: '03'.repeat(32) }] },
+    { cloudId: null, localId: 'local-3', id: third, modifiedAt: null, files: [{ type: 'photo', sha256: '03'.repeat(32), isNewest: true }] },
   ])
 }))
 

@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { SettingResponse } from '../api/types.ts'
 import { SettingsRow } from '../components/settings-section.tsx'
+import { SettingInfo } from './setting-info.tsx'
 import type { SaveStatus } from './use-settings.ts'
 
 const savedShowsForMs = 2000
@@ -23,7 +24,10 @@ export function SettingRow({ setting, description, disabledReason, status, below
   const name = (
     <>
       <div class={disabledReason === undefined ? 'setting-name' : 'setting-name setting-name--disabled'}>
-        <span id={`${setting.key}-name`}>{setting.name}</span>
+        <span class="setting-title">
+          <span id={`${setting.key}-name`}>{setting.name}</span>
+          {setting.info && <SettingInfo name={setting.name} info={setting.info} />}
+        </span>
         <span role="status">{justSaved && <span class="setting-saved"><Check />Saved</span>}</span>
       </div>
       {explanation && <p class="setting-description" id={`${setting.key}-description`}>{explanation}</p>}

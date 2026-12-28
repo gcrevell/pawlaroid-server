@@ -40,8 +40,9 @@ async function run(db: DatabaseSync, photosDir: string, pass: Pass): Promise<voi
       const next = nextPhoto.get(id) as { id: number } | undefined
       if (!next) return
       id = next.id
-      if (outdatedMetadata(db, id) && !await inTurn(() => writeMetadata(db, photosDir, next.id))) {
-        return log('Stopped writing metadata files, because the disk that holds your photos is full. Free up some space on it, then restart Pawlaroid.')
+      const hasRoom = !outdatedMetadata(db, id) || await inTurn(() => writeMetadata(db, photosDir, next.id))
+      if (!hasRoom && !pass.startsOver) {
+        return log('Stopped writing metadata files, because the disk is full. Free up some space for the photos and config folders, then restart Pawlaroid.')
       }
     }
   } catch (err) {

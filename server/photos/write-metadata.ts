@@ -37,8 +37,13 @@ export async function writeMetadata(db: DatabaseSync, photosDir: string, assetId
     return true
   } catch (err) {
     log(`Couldn't write the metadata file of photo ${assetId}. ${messageOf(err)} The photo itself is stored.`)
-    return (err as NodeJS.ErrnoException).code !== 'ENOSPC'
+    return !isDiskFull(err as NodeJS.ErrnoException)
   }
+}
+
+// SQLite's result code 13 is SQLITE_FULL, and the high bits add detail.
+function isDiskFull({ code, errcode = 0 }: { code?: string, errcode?: number }): boolean {
+  return code === 'ENOSPC' || (errcode & 0xff) === 13
 }
 
 export function outdatedMetadata(db: DatabaseSync, assetId: number): OutdatedFile | undefined {

@@ -92,11 +92,41 @@ test("a file that can't be written doesn't stop the rest, and a full disk does",
   await full.catchUp()
   assert.deepEqual(full.written(), [])
   assert.deepEqual(log.map((line) => line.split('.')[0]), [
-    "Couldn't write the metadata file of photo 1", 'Stopped writing metadata files, because the disk that holds your photos is full',
+    "Couldn't write the metadata file of photo 1", 'Stopped writing metadata files, because the disk is full',
   ])
   code = ''
   await full.catchUp()
   assert.equal(full.written().length, 3)
+})
+
+test("a full disk under the database stops the rest too", async (t) => {
+  const { db, catchUp, written } = await withoutMetadata(t, 3)
+  const log = logOf(t)
+  const { page_count: pages } = db.prepare('PRAGMA page_count').get() as { page_count: number }
+  db.exec(`
+    CREATE TABLE filler (bytes BLOB);
+    CREATE TRIGGER fill BEFORE INSERT ON metadata_files BEGIN INSERT INTO filler VALUES (zeroblob(1000000)); END;
+    PRAGMA max_page_count = ${pages + 10};
+  `)
+  await catchUp()
+  assert.deepEqual(written(), [])
+  assert.deepEqual(log.map((line) => line.split('.')[0]), [
+    "Couldn't write the metadata file of photo 1", 'Stopped writing metadata files, because the disk is full',
+  ])
+})
+
+test('a setting that changes while the disk turns out to be full still gets its pass', async (t) => {
+  const { catchUp, written } = await withoutMetadata(t, 3)
+  const log = logOf(t)
+  let again: Promise<void> | undefined
+  onRename(t, () => {
+    if (again) return
+    again = catchUp()
+    throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' })
+  })
+  await catchUp()
+  assert.equal(written().length, 3)
+  assert.equal(log.length, 1)
 })
 
 test('turning metadata files on through the API writes them, and changing another setting does not', async (t) => {

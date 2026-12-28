@@ -40,6 +40,7 @@ test('a new account gets every default, in the files, uploads and sync sections'
     photoPath: '{USER_ID}/{YYYY}/{MM}/{FILENAME}',
     maxFileSizeBytes: 53_687_091_200,
     metadataFormat: 'xmp',
+    metadataScope: 'photo',
     livePhotoVideos: true,
     rawWithJpeg: true,
     allBurstFrames: true,

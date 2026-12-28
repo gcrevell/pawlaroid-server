@@ -91,9 +91,7 @@ test("a file that can't be written doesn't stop the rest, and a full disk does",
   log.length = 0
   await full.catchUp()
   assert.deepEqual(full.written(), [])
-  assert.deepEqual(log.map((line) => line.split('.')[0]), [
-    "Couldn't write the metadata file of photo 1", 'Stopped writing metadata files, because the disk is full',
-  ])
+  assert.match(log.join(''), /^Couldn't write .*IMG_1\.xmp\. .*\nStopped writing metadata files, because the disk is full\. .*\n$/)
   code = ''
   await full.catchUp()
   assert.equal(full.written().length, 3)
@@ -110,9 +108,7 @@ test("a full disk under the database stops the rest too", async (t) => {
   `)
   await catchUp()
   assert.deepEqual(written(), [])
-  assert.deepEqual(log.map((line) => line.split('.')[0]), [
-    "Couldn't write the metadata file of photo 1", 'Stopped writing metadata files, because the disk is full',
-  ])
+  assert.match(log.join(''), /^Couldn't write .*IMG_1\.xmp\. .*\nStopped writing metadata files, because the disk is full\. .*\n$/)
 })
 
 test('a setting that changes while the disk turns out to be full still gets its pass', async (t) => {
@@ -129,6 +125,25 @@ test('a setting that changes while the disk turns out to be full still gets its 
   assert.equal(log.length, 1)
 })
 
+test("the metadata file of an edit that was deleted is deleted, unless it's someone else's", async (t) => {
+  const { db, photosDir, save, store, write, read, files } = await startPhotoServer(t)
+  save('metadataScope', 'file')
+  const names = ['IMG_1234_edited', 'IMG_1234_edited-2', 'IMG_1234_edited-3', 'IMG_1234_edited-4'].map((name) => `1/2026/12/${name}.HEIC.xmp`)
+  await store([sentFile('photo', 'original'), ...names.map((name) => sentFile('fullSizePhoto', name))])
+  assert.ok(names.every((name) => files().includes(name)))
+  const [, sentAgain, unfinished, replaced] = names
+  // As if Pawlaroid stopped just after it deleted the edits, and one was described again since.
+  db.exec(`UPDATE asset_files SET removed_at = 2 WHERE type = 'fullSizePhoto'`)
+  db.prepare(`UPDATE asset_files SET stored_at = NULL, removed_at = NULL WHERE path || '.xmp' = ?`).run(sentAgain)
+  db.prepare('UPDATE metadata_files SET content_sha256 = NULL WHERE path = ?').run(unfinished)
+  const theirs = read(unfinished)
+  write(replaced, 'notes')
+  await catchUpMetadata(db, photosDir)
+  assert.deepEqual(files().filter((path) => path.endsWith('.xmp')), ['1/2026/12/IMG_1234.HEIC.xmp', unfinished, replaced].sort())
+  assert.deepEqual([read(unfinished), read(replaced)], [theirs, 'notes'])
+  assert.equal(db.prepare('SELECT count(*) AS n FROM metadata_files').get()?.n, 1)
+})
+
 test('turning metadata files on through the API writes them, and changing another setting does not', async (t) => {
   const { base, headers, written } = await withoutMetadata(t, 2)
   const put = async (key: string, value: unknown) => {
@@ -141,6 +156,8 @@ test('turning metadata files on through the API writes them, and changing anothe
   assert.deepEqual(written(), [])
   await put('metadataFormat', 'xmp')
   await t.waitFor(() => assert.deepEqual(written(), [xmp(1), xmp(2)]))
+  await put('metadataScope', 'file')
+  await t.waitFor(() => assert.ok(written().includes('1/2026/12/IMG_2.HEIC.xmp')))
 })
 
 test('the server writes missing files when it starts', async (t) => {

@@ -44,7 +44,8 @@ interface AssetRow extends Omit<PhotoMetadata, 'takenAt' | 'location' | 'favorit
   modifiedAt?: number
 }
 
-export function photoMetadata(db: DatabaseSync, assetId: number): PhotoMetadata {
+// Lists all of the photo's stored files, or only the one given.
+export function photoMetadata(db: DatabaseSync, assetId: number, fileId: number | null = null): PhotoMetadata {
   const row = db.prepare(`
     SELECT original_filename AS originalFilename, taken_at AS takenAt, taken_offset_minutes AS takenOffsetMinutes, latitude, longitude,
       media_type AS mediaType, media_subtypes AS mediaSubtypes, width, height, duration_ms AS durationMs, favorite, hidden,
@@ -72,15 +73,15 @@ export function photoMetadata(db: DatabaseSync, assetId: number): PhotoMetadata 
     localId: asset.localId,
     modifiedAt: modifiedAt === undefined ? undefined : new Date(modifiedAt).toISOString(),
     device: asset.device,
-    files: storedFiles(db, assetId),
+    files: storedFiles(db, assetId, fileId),
   }
 }
 
-function storedFiles(db: DatabaseSync, assetId: number): FileMetadata[] {
+function storedFiles(db: DatabaseSync, assetId: number, fileId: number | null): FileMetadata[] {
   const rows = db.prepare(`
     SELECT path, type, original_filename AS originalFilename, size, lower(hex(sha256)) AS sha256, stored_at AS storedAt
-    FROM asset_files WHERE asset_id = ? AND stored_at IS NOT NULL AND removed_at IS NULL ORDER BY id
-  `).all(assetId) as unknown as (Omit<FileMetadata, 'name' | 'storedAt'> & { path: string, storedAt: number })[]
+    FROM asset_files WHERE asset_id = :assetId AND stored_at IS NOT NULL AND removed_at IS NULL AND (:fileId IS NULL OR id = :fileId) ORDER BY id
+  `).all({ assetId, fileId }) as unknown as (Omit<FileMetadata, 'name' | 'storedAt'> & { path: string, storedAt: number })[]
   return rows.map(({ path, storedAt, ...file }) => ({ name: posix.basename(path), ...file, storedAt: new Date(storedAt).toISOString() }))
 }
 

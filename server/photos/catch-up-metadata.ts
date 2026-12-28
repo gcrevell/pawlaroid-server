@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { setImmediate } from 'node:timers/promises'
 import { messageOf } from '../message-of.ts'
 import { inTurn } from './store-file.ts'
-import { outdatedMetadata, writeMetadata } from './write-metadata.ts'
+import { deleteMetadataOf, outdatedMetadata, writeMetadata } from './write-metadata.ts'
 
 interface Pass {
   startsOver: boolean
@@ -26,6 +26,7 @@ export function catchUpMetadata(db: DatabaseSync, photosDir: string): Promise<vo
 
 async function run(db: DatabaseSync, photosDir: string, pass: Pass): Promise<void> {
   try {
+    await inTurn(() => deleteLeftovers(db, photosDir))
     const nextPhoto = db.prepare(`
       SELECT id FROM assets WHERE id > ? AND EXISTS (
         SELECT 1 FROM asset_files WHERE asset_id = assets.id AND stored_at IS NOT NULL AND removed_at IS NULL
@@ -40,7 +41,7 @@ async function run(db: DatabaseSync, photosDir: string, pass: Pass): Promise<voi
       const next = nextPhoto.get(id) as { id: number } | undefined
       if (!next) return
       id = next.id
-      const hasRoom = !outdatedMetadata(db, id) || await inTurn(() => writeMetadata(db, photosDir, next.id))
+      const hasRoom = outdatedMetadata(db, id).length === 0 || await inTurn(() => writeMetadata(db, photosDir, next.id))
       if (!hasRoom && !pass.startsOver) {
         return log('Stopped writing metadata files, because the disk is full. Free up some space for the photos and config folders, then restart Pawlaroid.')
       }
@@ -49,6 +50,20 @@ async function run(db: DatabaseSync, photosDir: string, pass: Pass): Promise<voi
     log(`Stopped writing metadata files. ${messageOf(err)} Pawlaroid tries again the next time it starts.`)
   } finally {
     passes.delete(db)
+  }
+}
+
+// Pawlaroid can stop after it deletes an edit or an original, but before it deletes that file's metadata file.
+async function deleteLeftovers(db: DatabaseSync, photosDir: string): Promise<void> {
+  const removed = db.prepare(`
+    SELECT asset_files.path FROM metadata_files JOIN asset_files ON asset_files.id = file_id WHERE stored_at IS NULL OR removed_at IS NOT NULL
+  `).all() as { path: string }[]
+  for (const { path } of removed) {
+    try {
+      await deleteMetadataOf(db, photosDir, path)
+    } catch (err) {
+      log(`Couldn't delete the metadata file of ${path}, which an edit or a revert replaced. ${messageOf(err)}`)
+    }
   }
 }
 

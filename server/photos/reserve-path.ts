@@ -60,7 +60,7 @@ function freeChecks(db: DatabaseSync, photosDir: string, assetId: number) {
   const fileWithPath = db.prepare('SELECT 1 FROM asset_files WHERE path = ?')
   const isNameFree = (name: string) => !otherWithName.get({ name, assetId })
   const isPathFree = (path: string) =>
-    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !isOnDisk(photosDir, path)
+    isNameFree(path.slice(0, path.lastIndexOf('.'))) && !fileWithPath.get(path) && !isOnDisk(photosDir, path) && !isOnDisk(photosDir, `${path}.xmp`)
   return { isNameFree, isPathFree }
 }
 

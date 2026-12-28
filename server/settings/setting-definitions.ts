@@ -49,6 +49,14 @@ export const settingDefinitions = {
       { value: 'xmp', name: 'XMP', description: "Immich and PhotoPrism read a photo's date and location from it" },
     ],
   },
+  metadataScope: {
+    scope: 'server', type: 'dropdown', default: 'photo', name: 'Metadata file for', description: 'Whether the files of one photo share a metadata file.',
+    options: [
+      { value: 'photo', name: 'Each photo', description: 'Like IMG_1234.xmp' },
+      { value: 'file', name: 'Every file', description: 'Like IMG_1234.HEIC.xmp, so edits and Live Photo videos have their own' },
+    ],
+    disabledWhen: { key: 'metadataFormat', is: 'off', message: 'Metadata files are off.' },
+  },
   livePhotoVideos: { scope: 'account', type: 'boolean', default: true, name: 'Live Photo videos' },
   rawWithJpeg: {
     scope: 'account', type: 'boolean', default: true, name: 'RAW alongside JPEG',
@@ -105,7 +113,7 @@ interface SettingSection {
 export const settingSections: readonly SettingSection[] = [
   {
     id: 'files', name: 'Files', icon: 'folder', description: 'How the server stores photos from every account.', adminOnly: true,
-    settings: ['photoPath', 'maxFileSizeBytes', 'metadataFormat'],
+    settings: ['photoPath', 'maxFileSizeBytes', 'metadataFormat', 'metadataScope'],
   },
   {
     id: 'uploads', name: 'Uploads', icon: 'upload', description: 'What every device on your account backs up. Turning a type off only stops new uploads.',

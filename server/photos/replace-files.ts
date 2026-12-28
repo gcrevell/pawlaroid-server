@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AssetFields } from '../api/asset-fields.ts'
 import { messageOf } from '../message-of.ts'
 import { accountSetting } from '../settings/stored-settings.ts'
+import { deleteMetadataOf } from './write-metadata.ts'
 
 type FileType = AssetFields['files'][number]['type']
 
@@ -60,7 +61,9 @@ export async function deleteRemoved(db: DatabaseSync, photosDir: string, paths: 
     const file = join(photosDir, path)
     try {
       const stored = db.prepare('SELECT 1 FROM asset_files WHERE path = ? AND stored_at IS NOT NULL AND removed_at IS NULL').get(path)
-      if (!stored) await rm(file, { force: true })
+      if (stored) continue
+      await rm(file, { force: true })
+      await deleteMetadataOf(db, photosDir, path)
     } catch (err) {
       process.stderr.write(`Couldn't delete ${file}, which an edit or a revert replaced. ${messageOf(err)}\n`)
     }

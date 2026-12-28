@@ -12,8 +12,13 @@ import { incomingDir } from './photos-dir.ts'
 import { syncFolder } from './sync-folder.ts'
 import { photoXmp } from './xmp.ts'
 
-interface OutdatedFile {
+interface MetadataFile {
   path: string
+  // Null when it's for the whole photo.
+  fileId: number | null
+}
+
+interface OutdatedFile extends MetadataFile {
   metadata: PhotoMetadata
   text: string
   sha256: Buffer
@@ -21,6 +26,7 @@ interface OutdatedFile {
 
 interface MetadataRow {
   id: number
+  assetId: number
   takenAt: string | null
   latitude: number | null
   longitude: number | null
@@ -29,16 +35,27 @@ interface MetadataRow {
 // Call this in a turn. A failure is only logged, because the photo itself is stored. Returns false when the disk is full.
 export async function writeMetadata(db: DatabaseSync, photosDir: string, assetId: number): Promise<boolean> {
   try {
-    let isWritten = true
-    // The photo can be described again during a write.
-    for (let file = outdatedMetadata(db, assetId); file && isWritten; file = outdatedMetadata(db, assetId)) {
-      isWritten = await update(db, photosDir, assetId, file)
-    }
-    return true
+    return await writeOutdated(db, photosDir, assetId)
   } catch (err) {
-    log(`Couldn't write the metadata file of photo ${assetId}. ${messageOf(err)} The photo itself is stored.`)
+    log(`Couldn't check the metadata files of photo ${assetId}. ${messageOf(err)} The photo itself is stored.`)
     return !isDiskFull(err as NodeJS.ErrnoException)
   }
+}
+
+async function writeOutdated(db: DatabaseSync, photosDir: string, assetId: number): Promise<boolean> {
+  const skipped = new Set<string>()
+  // The photo can be described again during a write, so what's outdated is checked again after each one.
+  const next = () => outdatedMetadata(db, assetId).find(({ path }) => !skipped.has(path))
+  for (let file = next(); file; file = next()) {
+    try {
+      if (!await update(db, photosDir, assetId, file)) skipped.add(file.path)
+    } catch (err) {
+      log(`Couldn't write ${join(photosDir, file.path)}. ${messageOf(err)} The photo itself is stored.`)
+      if (isDiskFull(err as NodeJS.ErrnoException)) return false
+      skipped.add(file.path)
+    }
+  }
+  return true
 }
 
 // SQLite's result code 13 is SQLITE_FULL, and the high bits add detail.
@@ -46,23 +63,40 @@ function isDiskFull({ code, errcode = 0 }: { code?: string, errcode?: number }):
   return code === 'ENOSPC' || (errcode & 0xff) === 13
 }
 
-export function outdatedMetadata(db: DatabaseSync, assetId: number): OutdatedFile | undefined {
-  if (serverSetting(db, 'metadataFormat') === 'off') return undefined
-  const metadata = photoMetadata(db, assetId)
-  if (metadata.files.length === 0) return undefined
-  const { path } = db.prepare(`SELECT path_base || '.xmp' AS path FROM assets WHERE id = ?`).get(assetId) as { path: string }
-  const text = photoXmp(metadata)
-  const sha256 = createHash('sha256').update(text).digest()
-  const isUpToDate = db.prepare('SELECT 1 FROM metadata_files WHERE path = ? AND content_sha256 = ?').get(path, sha256) !== undefined
-  return isUpToDate ? undefined : { path, metadata, text, sha256 }
+export function outdatedMetadata(db: DatabaseSync, assetId: number): OutdatedFile[] {
+  if (serverSetting(db, 'metadataFormat') === 'off') return []
+  const isUpToDate = db.prepare('SELECT 1 FROM metadata_files WHERE path = ? AND content_sha256 = ?')
+  return metadataFiles(db, assetId)
+    .map((file) => {
+      const metadata = photoMetadata(db, assetId, file.fileId)
+      const text = photoXmp(metadata)
+      return { ...file, metadata, text, sha256: createHash('sha256').update(text).digest() }
+    })
+    .filter(({ path, sha256 }) => !isUpToDate.get(path, sha256))
 }
 
-async function update(db: DatabaseSync, photosDir: string, assetId: number, { path, metadata, text, sha256 }: OutdatedFile): Promise<boolean> {
-  db.prepare('INSERT INTO metadata_files (asset_id, path) VALUES (?, ?) ON CONFLICT (path) DO NOTHING').run(assetId, path)
-  const row = db.prepare(`
-    SELECT id, written_taken_at AS takenAt, written_latitude AS latitude, written_longitude AS longitude FROM metadata_files WHERE path = ?
-  `).get(path) as unknown as MetadataRow
+function metadataFiles(db: DatabaseSync, assetId: number): MetadataFile[] {
+  const stored = 'asset_id = assets.id AND stored_at IS NOT NULL AND removed_at IS NULL'
+  const rows = serverSetting(db, 'metadataScope') === 'photo'
+    ? db.prepare(`SELECT path_base || '.xmp' AS path, NULL AS fileId FROM assets WHERE id = ? AND EXISTS (SELECT 1 FROM asset_files WHERE ${stored})`)
+    : db.prepare(`
+      SELECT path || '.xmp' AS path, asset_files.id AS fileId FROM assets JOIN asset_files ON ${stored}
+      WHERE assets.id = ? AND type != 'adjustmentData' ORDER BY asset_files.id
+    `)
+  return rows.all(assetId) as unknown as MetadataFile[]
+}
+
+async function update(db: DatabaseSync, photosDir: string, assetId: number, { path, fileId, metadata, text, sha256 }: OutdatedFile): Promise<boolean> {
   const file = join(photosDir, path)
+  db.prepare('INSERT INTO metadata_files (asset_id, file_id, path) VALUES (?, ?, ?) ON CONFLICT (path) DO NOTHING').run(assetId, fileId, path)
+  const row = db.prepare(`
+    SELECT id, asset_id AS assetId, written_taken_at AS takenAt, written_latitude AS latitude, written_longitude AS longitude
+    FROM metadata_files WHERE path = ?
+  `).get(path) as unknown as MetadataRow
+  if (row.assetId !== assetId) {
+    log(`Didn't write a metadata file for photo ${assetId}, because ${file} belongs to photo ${row.assetId}.`)
+    return false
+  }
   const isThere = lstatSync(file, { throwIfNoEntry: false }) !== undefined
   const merged = isThere ? await mergeInto(file, metadata, row) : { text, written: metadata }
   if (!merged) {
@@ -79,7 +113,7 @@ async function update(db: DatabaseSync, photosDir: string, assetId: number, { pa
 }
 
 async function mergeInto(file: string, metadata: PhotoMetadata, { takenAt, latitude, longitude }: MetadataRow) {
-  if (!lstatSync(file).isFile()) return undefined
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return undefined
   const bytes = await readFile(file)
   if (!isUtf8(bytes)) return undefined
   const location = latitude === null || longitude === null ? undefined : { latitude, longitude }
@@ -95,6 +129,20 @@ async function replaceFile(photosDir: string, file: string, text: string): Promi
     await rm(temporary, { force: true })
   }
   await syncFolder(dirname(file))
+}
+
+// Call this in a turn, for a photo's file that was removed. A file that Pawlaroid never finished writing, or that isn't XMP anymore, is someone else's, so it stays.
+export async function deleteMetadataOf(db: DatabaseSync, photosDir: string, storedPath: string): Promise<void> {
+  const row = db.prepare(`
+    SELECT metadata_files.id, metadata_files.asset_id AS assetId, metadata_files.path, content_sha256 IS NOT NULL AS isWritten,
+      written_taken_at AS takenAt, written_latitude AS latitude, written_longitude AS longitude
+    FROM asset_files JOIN metadata_files ON metadata_files.asset_id = asset_files.asset_id AND file_id = asset_files.id
+    WHERE asset_files.path = ?
+  `).get(storedPath) as MetadataRow & { path: string, isWritten: number } | undefined
+  if (!row) return
+  const file = join(photosDir, row.path)
+  if (row.isWritten && await mergeInto(file, photoMetadata(db, row.assetId), row)) await rm(file, { force: true })
+  db.prepare('DELETE FROM metadata_files WHERE id = ?').run(row.id)
 }
 
 function log(line: string): void {

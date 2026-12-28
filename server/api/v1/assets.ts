@@ -19,7 +19,7 @@ export async function describeAsset(request: ApiRequest, { db, photosDir, now }:
     throw new HttpError(413, `${tooLarge.originalFilename} is bigger than this server allows. An admin can raise the limit with the ${settingDefinitions.maxFileSizeBytes.name} setting.`, {}, 'file_too_large')
   }
   const { id, isNew, missing, removed } = declareAsset(db, user.id, deviceId, fields, now())
-  if (removed.length > 0 || outdatedMetadata(db, id)) {
+  if (removed.length > 0 || outdatedMetadata(db, id).length > 0) {
     await inTurn(async () => {
       await deleteRemoved(db, photosDir, removed)
       await writeMetadata(db, photosDir, id)

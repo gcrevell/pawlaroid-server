@@ -28,7 +28,7 @@ export async function saveSettings(request: ApiRequest, { db, photosDir, now }: 
     if (problem) throw new HttpError(400, `Nothing was saved. Check ${definition.name}. ${problem}`, {}, 'invalid_setting')
   }
   storeSettings(db, user.id, changes.map(({ key, value }) => ({ key, value: value as SettingValue })), now())
-  if (changes.some(({ key }) => key === 'metadataFormat')) void catchUpMetadata(db, photosDir)
+  if (changes.some(({ key }) => key === 'metadataFormat' || key === 'metadataScope')) void catchUpMetadata(db, photosDir)
   return { body: settingsResponse(db, user.id) }
 }
 

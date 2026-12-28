@@ -184,17 +184,19 @@ test('with JSON picked, storing a photo writes .json files and no .xmp, in both 
   assert.deepEqual(files().filter((name) => name.includes('IMG_5')), ['HEIC', 'HEIC.json', 'MOV', 'MOV.json'].map((end) => `1/2026/12/IMG_5.${end}`))
 })
 
-test("an edit's metadata files in both formats are deleted with it", async (t) => {
-  const { save, describe, store, files } = await startPhotoServer(t)
+test("an edit's metadata file is deleted with it, in either format", async (t) => {
+  const { save, describe, put, store, files } = await startPhotoServer(t)
   save('keepOlderEdits', false)
   save('metadataScope', 'file')
   const stored = [photo, sentFile('fullSizePhoto', 'edit')]
   await store(stored, { modifiedAt: '2026-12-07T00:00:00Z' })
   save('metadataFormat', 'json')
-  await describe(stored, { modifiedAt: '2026-12-07T00:00:00Z' })
-  assert.equal(files().filter((name) => name.includes('_edited')).length, 3)
   await describe([photo], { modifiedAt: '2026-12-08T00:00:00Z' })
-  assert.deepEqual(files(), ['HEIC', 'HEIC.json', 'HEIC.xmp'].map((end) => `1/2026/12/IMG_1234.${end}`))
+  assert.deepEqual(files(), ['HEIC', 'HEIC.json'].map((end) => `1/2026/12/IMG_1234.${end}`))
+  assert.equal(await put(await describe(stored, { modifiedAt: '2026-12-09T00:00:00Z' }), stored[1]), 201)
+  assert.deepEqual(files().filter((name) => name.includes('_edited')).map((name) => name.split('.').at(-1)), ['HEIC', 'json'])
+  await describe([photo], { modifiedAt: '2026-12-10T00:00:00Z' })
+  assert.deepEqual(files(), ['HEIC', 'HEIC.json'].map((end) => `1/2026/12/IMG_1234.${end}`))
 })
 
 test("a photo's file never goes into another photo's metadata file", async (t) => {

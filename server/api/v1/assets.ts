@@ -1,7 +1,7 @@
 import { declareAsset } from '../../photos/declare-asset.ts'
 import { deleteRemoved } from '../../photos/replace-files.ts'
 import { inTurn, storeFile } from '../../photos/store-file.ts'
-import { outdatedMetadata, writeMetadata } from '../../photos/write-metadata.ts'
+import { needsMetadata, writeMetadata } from '../../photos/write-metadata.ts'
 import { settingDefinitions } from '../../settings/setting-definitions.ts'
 import { serverSetting } from '../../settings/stored-settings.ts'
 import { signedInDevice, type ApiRequest } from '../api-request.ts'
@@ -19,7 +19,7 @@ export async function describeAsset(request: ApiRequest, { db, photosDir, now }:
     throw new HttpError(413, `${tooLarge.originalFilename} is bigger than this server allows. An admin can raise the limit with the ${settingDefinitions.maxFileSizeBytes.name} setting.`, {}, 'file_too_large')
   }
   const { id, isNew, missing, removed } = declareAsset(db, user.id, deviceId, fields, now())
-  if (removed.length > 0 || outdatedMetadata(db, id).length > 0) {
+  if (removed.length > 0 || needsMetadata(db, id)) {
     await inTurn(async () => {
       await deleteRemoved(db, photosDir, removed)
       await writeMetadata(db, photosDir, id)

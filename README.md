@@ -84,6 +84,8 @@ Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its 
 
 Photos with edits or Live Photo videos share one file by default, which other apps don't match to an edit like `IMG_1234_edited.HEIC`. With the Metadata file for setting on Every file, each file gets its own, like `IMG_1234.HEIC.xmp`, except the `.AAE` files. A metadata file for an edit or original that Pawlaroid deletes is deleted with it, including what other apps added to it.
 
+When either setting changes, Pawlaroid replaces the old files, but turning metadata files off deletes nothing. The new ones start with what other apps added to the old ones, except on a change between XMP and JSON. An old file stays if another app added, changed or removed something in it that isn't the same in every new one, but it is no longer updated, and the log names it. Immich keeps looking for the old file, so after a change run its sidecar job for all photos, before you edit any of them there.
+
 Immich and PhotoPrism read the date and location from the XMP files. Immich only notices a new or changed one when its sidecar job runs, not when it scans the library. The JSON files are for reading and scripts. Neither app uses them, and PhotoPrism logs a warning for each one.
 
 Other apps can save to the same file. Pawlaroid keeps what they add, and stops updating a date or location that one of them has changed in an XMP file. If a file with that name isn't an XMP file, or a JSON object when JSON is picked, Pawlaroid leaves it alone and says so in its log. A new photo never takes the name of a metadata file that's already there, since that file is about another photo.

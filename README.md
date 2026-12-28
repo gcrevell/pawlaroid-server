@@ -82,6 +82,8 @@ Photos go in the photos folder. Pawlaroid keeps unfinished uploads in `.incoming
 
 Each photo gets an XMP file next to it, like `IMG_1234.xmp`, with its date, its location and everything else the app sent about it, so all of that can be read without Pawlaroid. An admin can turn this off with the Metadata files setting. When it's turned on again, and each time Pawlaroid starts, it writes the files that are missing or out of date.
 
+Photos with edits or Live Photo videos share one file by default, which other apps don't match to an edit like `IMG_1234_edited.HEIC`. With the Metadata file for setting on Every file, each file gets its own, like `IMG_1234.HEIC.xmp`, except the `.AAE` files. A metadata file for an edit or original that Pawlaroid deletes is deleted with it.
+
 Immich and PhotoPrism read the date and location from these files. Immich only notices a new or changed one when its sidecar job runs, not when it scans the library.
 
 Other apps can save to the same file. Pawlaroid keeps what they add, and stops updating a date or location that one of them has changed. If a file with that name isn't XMP, Pawlaroid leaves it alone and says so in its log. A new photo never takes the name of a metadata file that's already there, since that file is about another photo.

@@ -113,7 +113,7 @@ test('a write that fails is logged, leaves nothing incoming, and is made up for 
   })
   await store([photo])
   assert.deepEqual(files(), ['1/2026/12/IMG_1234.HEIC'])
-  assert.match(log.join(''), /^Couldn't write the metadata file of photo 1\. ENOSPC: no space left on device\. The photo itself is stored\.\n$/)
+  assert.match(log.join(''), /^Couldn't write .*IMG_1234\.xmp\. ENOSPC: no space left on device\. The photo itself is stored\.\n$/)
   isFull = false
   await describe([photo])
   assert.deepEqual(favorites(read(path)), ['false'])
@@ -136,6 +136,35 @@ test('a photo described again while its file is written ends up with the newest 
   await first
   assert.deepEqual(favorites(read(path)), ['false'])
   await second
+})
+
+const namesIn = (xmp: string) => xmp.match(/(?<=pawlaroid:name>)IMG[^<]+/g)
+
+test('with a metadata file for every file, each lists only its own file, and a change updates them all', async (t) => {
+  const { save, describe, store, files, read } = await startPhotoServer(t)
+  save('metadataScope', 'file')
+  const stored = [photo, video, sentFile('fullSizePhoto', 'edit'), sentFile('fullSizePairedVideo', 'edited video', 'IMG_1234.MOV'), sentFile('adjustmentData', 'changes')]
+  await store(stored)
+  const written = files().filter((name) => name.endsWith('.xmp'))
+  const expected = ['IMG_1234.HEIC', 'IMG_1234.MOV', 'IMG_1234_edited.HEIC', 'IMG_1234_edited.MOV']
+  assert.deepEqual(written, expected.map((name) => `1/2026/12/${name}.xmp`))
+  assert.deepEqual(written.map((name) => namesIn(read(name))), expected.map((name) => [name]))
+  await describe(stored, { favorite: true })
+  assert.deepEqual(written.flatMap((name) => favorites(read(name))), ['true', 'true', 'true', 'true'])
+})
+
+test("a photo's file never goes into another photo's metadata file", async (t) => {
+  const { save, describe, store, files, read } = await startPhotoServer(t)
+  const log = logOf(t)
+  await store([photo, video], {}, 1)
+  await store([sentFile('photo', 'other', 'IMG_1234.HEIC.JPG')], { originalFilename: 'IMG_1234.HEIC.JPG' }, 2)
+  const taken = '1/2026/12/IMG_1234.HEIC.xmp'
+  const before = read(taken)
+  save('metadataScope', 'file')
+  await describe([photo, video], {}, 1)
+  assert.equal(read(taken), before)
+  assert.match(log[0], /^Didn't write a metadata file for photo 1, because .*IMG_1234\.HEIC\.xmp belongs to photo 2\.\n$/)
+  assert.ok(files().includes('1/2026/12/IMG_1234.MOV.xmp'))
 })
 
 test('with the setting off nothing is written, and the files already there stay', async (t) => {

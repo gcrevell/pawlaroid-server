@@ -166,6 +166,18 @@ test('without older edits, a new edit replaces every earlier one and its .AAE, a
   assert.equal(db.prepare('SELECT count(*) AS n FROM asset_files WHERE removed_at = 4000').get()?.n, 4)
 })
 
+test("a replaced edit takes its metadata file with it, and the others' stay", async (t) => {
+  const { db, photosDir, save, store } = await setUp(t)
+  save('metadataFormat', 'xmp')
+  save('metadataScope', 'file')
+  save('keepOlderEdits', false)
+  await store([photo, edit1])
+  await store([photo, edit2])
+  const written = db.prepare('SELECT path FROM metadata_files ORDER BY path').all().map(({ path }) => path as string)
+  assert.deepEqual(written, ['1/1970/01/IMG_0001.HEIC.xmp', '1/1970/01/IMG_0001_edited-2.HEIC.xmp'])
+  assert.deepEqual(readdirSync(join(photosDir, '1/1970/01')).filter((name) => name.endsWith('.xmp')).map((name) => `1/1970/01/${name}`).sort(), written)
+})
+
 test('with just the edit, an edit replaces the original of its own type, and no older edit', async (t) => {
   const pairs = [
     [photo, edit1],

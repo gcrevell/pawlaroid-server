@@ -208,7 +208,21 @@ test("a file another app made where Pawlaroid never wrote one isn't deleted with
   assert.equal(await put(1, photo), 200)
 })
 
-test("an old file stays while a new one can't be written", async (t) => {
+test("a file that couldn't be updated is still deleted with its edit", async (t) => {
+  const { save, store, describe, metadata } = await setUp(t)
+  save('keepOlderEdits', false)
+  save('metadataScope', 'file')
+  await store([photo, edit], { modifiedAt: '2026-12-07T00:00:00Z' })
+  onRename(t, (to) => {
+    if (to.endsWith('_edited.HEIC.xmp')) throw new Error('not now')
+  })
+  await describe([photo, edit], { modifiedAt: '2026-12-07T00:00:00Z', favorite: true })
+  assert.deepEqual(metadata(), [ofPhoto, ownFiles[2]])
+  await describe([photo], { modifiedAt: '2026-12-08T00:00:00Z' })
+  assert.deepEqual(metadata(), [ofPhoto])
+})
+
+test("an old file stays while a new one can't be written",async (t) => {
   const { store, read, write, change, metadata } = await setUp(t)
   await store(livePhoto)
   const before = read(shared)

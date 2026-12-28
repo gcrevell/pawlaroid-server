@@ -142,7 +142,7 @@ function record(db: DatabaseSync, id: number, sha256: Buffer | null, { takenAt, 
     .run(sha256, takenAt ?? null, location?.latitude ?? null, location?.longitude ?? null, id)
 }
 
-// Call this in a turn, for a photo's file that was removed. A file that Pawlaroid never finished writing, or that isn't metadata anymore, is someone else's, so it stays.
+// Call this in a turn, for a photo's file that was removed. A file that Pawlaroid never moved into place, or that isn't metadata anymore, is someone else's, so it stays.
 export async function deleteMetadataOf(db: DatabaseSync, photosDir: string, storedPath: string): Promise<void> {
   const rows = db.prepare(`
     SELECT ${rowColumns}, content_sha256 IS NOT NULL AS isWritten

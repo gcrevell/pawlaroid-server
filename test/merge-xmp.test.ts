@@ -94,6 +94,18 @@ test('a date is updated unless another app changed, added or removed it', () => 
   }
 })
 
+test("photoshop:DateCreated counts as the date too, so an old one doesn't hide a new date", () => {
+  const both = (created: string) => fileWith(
+    `<exif:DateTimeOriginal>${date}</exif:DateTimeOriginal><photoshop:DateCreated>${created}</photoshop:DateCreated>`,
+    'xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"',
+  )
+  const { text } = merge(both('2026-12-06T18:20:00.000-06:00'), { ...photo, takenAt: newDate }, photo)
+  assert.deepEqual([datesIn(text), valuesOf(text, 'photoshop:DateCreated')], [[newDate], []])
+  const changed = merge(both('2001-01-01T00:00:00Z'), { ...photo, takenAt: newDate }, photo)
+  assert.deepEqual([datesIn(changed.text), valuesOf(changed.text, 'photoshop:DateCreated')], [[date], ['2001-01-01T00:00:00Z']])
+  assert.equal(changed.written.takenAt, date)
+})
+
 test('a location is updated as a pair, unless another app changed, added or removed it', () => {
   const latitude = '<exif:GPSLatitude>41,52.686N</exif:GPSLatitude>'
   const longitude = '<exif:GPSLongitude>87,37.788W</exif:GPSLongitude>'

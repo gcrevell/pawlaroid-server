@@ -7,7 +7,8 @@ export type Written = Pick<PhotoMetadata, 'takenAt' | 'location'>
 
 type Location = NonNullable<PhotoMetadata['location']>
 
-const dateFields = ['DateTimeOriginal']
+const photoshopNamespace = 'http://ns.adobe.com/photoshop/1.0/'
+const dateFields =['DateTimeOriginal']
 const locationFields = ['GPSLatitude', 'GPSLongitude']
 
 // Returns undefined for a file that can't be merged into, which has to be left alone.
@@ -18,7 +19,8 @@ export function mergeXmp(text: string, metadata: PhotoMetadata, written: Written
   const theirs = descriptionsIn(rdf)
   const ours = descriptionsIn(parse(photoXmp(metadata))!.documentElement!.getElementsByTagNameNS(rdfNamespace, 'RDF')[0])[0]
 
-  const dates = fieldsIn(theirs, exifNamespace, dateFields)
+  // Immich writes a date to both, and it and PhotoPrism read DateCreated first.
+  const dates = [...fieldsIn(theirs, exifNamespace, dateFields), ...fieldsIn(theirs, photoshopNamespace, ['DateCreated'])]
   const coordinates = fieldsIn(theirs, exifNamespace, locationFields)
   const isDateOurs = isOurs(dates, written.takenAt, metadata.takenAt, isDate)
   const isLocationOurs = isOurs(coordinates, written.location, metadata.location, isLocation)

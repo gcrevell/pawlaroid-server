@@ -44,7 +44,9 @@ export function fillTemplate(template: string, asset: PathAsset, user: PathUser)
 }
 
 export function filePath(base: string, file: PathFile, number = 1): string {
-  const variant = editedTypes.includes(file.type) ? '_edited' : ''
+  // IMG_1234-2.AAE would look like part of another photo, IMG_1234-2.HEIC.
+  const isLaterEditFile = file.type === 'adjustmentData' && number > 1
+  const variant = isLaterEditFile || editedTypes.includes(file.type) ? '_edited' : ''
   return `${numbered(`${base}${variant}`, number)}.${extensionOf(file)}`
 }
 

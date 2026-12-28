@@ -67,7 +67,7 @@ test('each file of an edited Live Photo gets its own name', () => {
     ['pairedVideo', 'IMG_1234.MOV', 'com.apple.quicktime-movie', 'IMG_1234.MOV', 'IMG_1234-2.MOV'],
     ['fullSizePhoto', 'FullSizeRender.heic', 'public.heic', 'IMG_1234_edited.heic', 'IMG_1234_edited-2.heic'],
     ['fullSizePairedVideo', 'FullSizeRender.mov', 'com.apple.quicktime-movie', 'IMG_1234_edited.mov', 'IMG_1234_edited-2.mov'],
-    ['adjustmentData', 'Adjustments.plist', 'com.apple.property-list', 'IMG_1234.AAE', 'IMG_1234-2.AAE'],
+    ['adjustmentData', 'Adjustments.plist', 'com.apple.property-list', 'IMG_1234.AAE', 'IMG_1234_edited-2.AAE'],
   ] as const
   for (const [type, originalFilename, uti, first, second] of files) {
     assert.equal(filePath('IMG_1234', { type, originalFilename, uti }), first)

@@ -19,40 +19,20 @@ async function withApp(run: (app: StartedApp, token: string, clock: { t: number 
   }
 }
 
-function home(app: StartedApp, token?: string): Promise<Response> {
-  return fetch(`${app.base}/`, { redirect: 'manual', headers: token === undefined ? {} : { Cookie: `pawlaroid_session=${token}` } })
-}
-
 function assertSentToSignIn(res: Response, setCookie: string[]): void {
   assert.equal(res.status, 302)
   assert.equal(res.headers.get('location'), '/auth/login')
   assert.deepEqual(res.headers.getSetCookie(), setCookie)
 }
 
-test('GET / sends someone who isn\'t signed in to the sign-in page', () => withApp(async (app) => {
-  assertSentToSignIn(await home(app), [])
-}))
-
-test('GET / says hello world once signed in', () => withApp(async (app, token) => {
-  const res = await home(app, token)
-  assert.equal(res.status, 200)
-  assert.equal(res.headers.get('content-type'), 'text/plain; charset=utf-8')
-  assert.equal(await res.text(), 'hello world\n')
-}))
-
-test('GET / clears a cookie for a session that no longer exists, and sends it to sign in', () => withApp(async (app) => {
-  assertSentToSignIn(await home(app, 'not-a-session'), [cleared])
-}))
-
-test('GET / still counts a session idle for exactly its lifetime as signed in', () => withApp(async (app, token, clock) => {
-  clock.t = sessionLifetime
-  assert.equal((await home(app, token)).status, 200)
-}))
-
-test('GET / ends a session idle for longer than its lifetime, and sends it to sign in', () => withApp(async (app, token, clock) => {
-  clock.t = sessionLifetime + 1
-  assertSentToSignIn(await home(app, token), [cleared])
-  assert.deepEqual(app.db.prepare('SELECT id FROM sessions').all(), [])
+test('/ redirects to the Dashboard, signed in or not', () => withApp(async (app, token) => {
+  for (const method of ['GET', 'HEAD']) {
+    for (const cookie of ['', `pawlaroid_session=${token}`]) {
+      const res = await fetch(`${app.base}/`, { method, redirect: 'manual', headers: { Cookie: cookie } })
+      assert.equal(res.status, 302)
+      assert.equal(res.headers.get('location'), '/dashboard')
+    }
+  }
 }))
 
 function dashboard(app: StartedApp, token?: string, method = 'GET'): Promise<Response> {
@@ -71,7 +51,18 @@ test('GET /dashboard clears a cookie for a session that no longer exists, and se
   assertSentToSignIn(await dashboard(app, 'not-a-session'), [cleared])
 }))
 
-test('GET /dashboard answers the page once signed in', () => withApp(async (app, token) => {
+test('GET /dashboard still counts a session idle for exactly its lifetime as signed in', () => withApp(async (app, token, clock) => {
+  clock.t = sessionLifetime
+  assert.equal((await dashboard(app, token)).status, 200)
+}))
+
+test('GET /dashboard ends a session idle for longer than its lifetime, and sends it to sign in', () => withApp(async (app, token, clock) => {
+  clock.t = sessionLifetime + 1
+  assertSentToSignIn(await dashboard(app, token), [cleared])
+  assert.deepEqual(app.db.prepare('SELECT id FROM sessions').all(), [])
+}))
+
+test('GET /dashboard answers the page once signed in',() => withApp(async (app, token) => {
   const res = await dashboard(app, token)
   assert.equal(res.status, 200)
   assert.match(await res.text(), /<title>Dashboard · Pawlaroid<\/title>/)

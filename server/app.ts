@@ -61,8 +61,7 @@ export function createApp(options: AppOptions): (req: IncomingMessage, res: Serv
 
 async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, context: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const pathname = pathnameOf(req)
-  if (req.method === 'GET' && pathname === '/') return sendHome(req, res, context)
-  const redirect = req.method === 'GET' || req.method === 'HEAD' ? accountPageRedirect(pathname, context.db) : undefined
+  const redirect = req.method === 'GET' || req.method === 'HEAD' ? pageRedirect(pathname, context.db) : undefined
   if (redirect !== undefined) {
     return send(res, 302, { Location: redirect })
   }
@@ -95,10 +94,6 @@ async function respond(allRoutes: Route[], webFiles: Map<string, WebFile>, conte
   }
 }
 
-function sendHome(req: IncomingMessage, res: ServerResponse, context: AppContext): void {
-  if (signedInOrRedirect(req, res, context)) sendText(res, 200, 'hello world\n')
-}
-
 function signedInOrRedirect(req: IncomingMessage, res: ServerResponse, context: AppContext): boolean {
   const { token, session } = currentSession(context.cookies.tokenFrom(req.headers.cookie), context)
   if (session !== undefined) return true
@@ -106,7 +101,8 @@ function signedInOrRedirect(req: IncomingMessage, res: ServerResponse, context: 
   return false
 }
 
-function accountPageRedirect(pathname: string, db: DatabaseSync): string | undefined {
+function pageRedirect(pathname: string, db: DatabaseSync): string | undefined {
+  if (pathname === '/') return '/dashboard'
   if (pathname === '/auth/login') return hasAccounts(db) ? undefined : '/auth/setup'
   if (pathname === '/auth/setup') return hasAccounts(db) ? '/auth/login' : undefined
   return undefined

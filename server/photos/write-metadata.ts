@@ -62,6 +62,8 @@ async function update(db: DatabaseSync, photosDir: string, assetId: number, { pa
     log(`Left ${file} alone, because it isn't an XMP file that Pawlaroid can add to. Move or rename it, and Pawlaroid makes its own the next time the photo changes.`)
     return false
   }
+  // So a write that's cut short is done again, even if the photo has gone back to its old details by then.
+  db.prepare(`UPDATE metadata_files SET content_sha256 = x'' WHERE id = ? AND content_sha256 IS NOT NULL`).run(row.id)
   await replaceFile(photosDir, file, merged.text)
   const { takenAt = null, location } = merged.written
   db.prepare('UPDATE metadata_files SET content_sha256 = ?, written_taken_at = ?, written_latitude = ?, written_longitude = ? WHERE id = ?')

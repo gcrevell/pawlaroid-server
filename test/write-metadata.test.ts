@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { mkdirSync, statSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { logOf, onRename, sentFile, startPhotoServer } from './helpers/photo-server.ts'
 
 const photo = sentFile('photo', 'original')
@@ -50,20 +51,57 @@ test('what another app added or changed survives an update', async (t) => {
 })
 
 test("anything there that isn't an XMP file is left as it is, and the photo is still stored", async (t) => {
-  const { photosDir, describe, put, read, write } = await startPhotoServer(t)
+  const { photosDir, save, describe, put, store, read, write } = await startPhotoServer(t)
   const log = logOf(t)
-  mkdirSync(join(photosDir, '1/2026/12/folder.xmp'), { recursive: true })
+  const names = ['notes', 'latin', 'folder', 'link']
+  save('metadataFormat', 'off')
+  for (const [index, name] of names.entries()) await store([sentFile('photo', name)], { originalFilename: `${name}.HEIC` }, index + 1)
   write('1/2026/12/notes.xmp', 'my notes')
   write('1/2026/12/latin.xmp', Buffer.from('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">Caf\xE9</rdf:RDF>', 'latin1'))
+  mkdirSync(join(photosDir, '1/2026/12/folder.xmp'))
   symlinkSync('notes.xmp', join(photosDir, '1/2026/12/link.xmp'))
-  for (const [index, name] of ['notes', 'latin', 'folder', 'link'].entries()) {
-    const file = sentFile('photo', name)
-    const id = await describe([file], { originalFilename: `${name}.HEIC` }, index + 1)
-    assert.equal(await put(id, file), 201)
-    assert.match(log[index], new RegExp(`^Left .*${name}.xmp alone`))
+  save('metadataFormat', 'xmp')
+  for (const [index, name] of names.entries()) {
+    const edit = sentFile('fullSizePhoto', `${name}, edited`)
+    const files = [sentFile('photo', name), edit]
+    const id = await describe(files, { originalFilename: `${name}.HEIC` }, index + 1)
+    assert.match(log.splice(0).join(''), new RegExp(`^Left .*${name}.xmp alone.*\n$`))
+    assert.equal(await put(id, edit), 201)
+    assert.equal(log.splice(0).length, 1)
   }
   assert.equal(read('1/2026/12/notes.xmp'), 'my notes')
-  assert.equal(log.length, 4)
+})
+
+test("a new photo stays away from another photo's metadata file", async (t) => {
+  const { photosDir, store, files, read, write } = await startPhotoServer(t)
+  mkdirSync(join(photosDir, '1/2026/12'), { recursive: true })
+  write('1/2026/12/IMG_1234.CR2', 'a photo from a camera')
+  write(path, 'its metadata')
+  await store([photo])
+  assert.deepEqual(files(), ['1/2026/12/IMG_1234-2.HEIC', '1/2026/12/IMG_1234-2.xmp', '1/2026/12/IMG_1234.CR2', path])
+  assert.equal(read(path), 'its metadata')
+})
+
+test('a revert takes the edit out of the metadata file', async (t) => {
+  const { save, describe, store, read } = await startPhotoServer(t)
+  save('keepOlderEdits', false)
+  const names =() => read(path).match(/(?<=pawlaroid:name>)IMG[^<]+/g)
+  await store([photo, sentFile('fullSizePhoto', 'edit')], { modifiedAt: '2026-12-07T00:00:00Z' })
+  assert.deepEqual(names(), ['IMG_1234.HEIC', 'IMG_1234_edited.HEIC'])
+  await describe([photo], { modifiedAt: '2026-12-08T00:00:00Z' })
+  assert.deepEqual(names(), ['IMG_1234.HEIC'])
+})
+
+test('a write that is cut short before it is recorded is done again, even for the old details', async (t) => {
+  const { db, describe, store, read } = await startPhotoServer(t)
+  logOf(t)
+  await store([photo])
+  db.exec(`CREATE TRIGGER cut_short BEFORE UPDATE OF written_taken_at ON metadata_files BEGIN SELECT RAISE(ABORT, 'cut short'); END`)
+  await describe([photo], { favorite: true })
+  assert.deepEqual(favorites(read(path)), ['true'])
+  db.exec('DROP TRIGGER cut_short')
+  await describe([photo], { favorite: false })
+  assert.deepEqual(favorites(read(path)), ['false'])
 })
 
 test('a write that fails is logged, leaves nothing incoming, and is made up for by the next change', async (t) => {
@@ -82,7 +120,7 @@ test('a write that fails is logged, leaves nothing incoming, and is made up for 
 })
 
 test('a photo described again while its file is written ends up with the newest details', async (t) => {
-  const { describe, store, read } = await startPhotoServer(t)
+  const { db, describe, store, read } = await startPhotoServer(t)
   await store([photo])
   const writing = Promise.withResolvers<void>()
   const resume = Promise.withResolvers<void>()
@@ -92,10 +130,12 @@ test('a photo described again while its file is written ends up with the newest 
   })
   const first = describe([photo], { favorite: true })
   await writing.promise
-  await describe([photo], { favorite: false })
+  const second = describe([photo], { favorite: false })
+  while (db.prepare('SELECT favorite FROM assets').get()?.favorite) await setTimeout(1)
   resume.resolve()
   await first
   assert.deepEqual(favorites(read(path)), ['false'])
+  await second
 })
 
 test('with the setting off nothing is written, and the files already there stay', async (t) => {

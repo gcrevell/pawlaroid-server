@@ -21,14 +21,17 @@ export function SettingsSection({ id, name, description, children }: SettingsSec
 
 interface SettingsRowProps {
   name: ComponentChildren
+  /** Fills the row's width under the name and value. */
+  below?: ComponentChildren
   children: ComponentChildren
 }
 
-export function SettingsRow({ name, children }: SettingsRowProps) {
+export function SettingsRow({ name, below, children }: SettingsRowProps) {
   return (
     <div class="settings-row">
       <dt class="settings-row-name">{name}</dt>
       <dd class="settings-row-value">{children}</dd>
+      {below !== undefined && <dd class="settings-row-below">{below}</dd>}
     </div>
   )
 }

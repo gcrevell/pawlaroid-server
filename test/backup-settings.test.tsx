@@ -8,7 +8,10 @@ const gibibyte = 1024 ** 3
 const path = { key: 'path', type: 'photoPath', name: 'Path', description: 'Where photos go.', value: '{USER_ID}/My photos/{YYYY}-{MM}/{FILENAME}' }
 const edits = {
   key: 'edits', type: 'dropdown', name: 'Edits', description: 'What to back up.', value: 'edit',
-  options: [{ value: 'both', name: 'Original and edit', description: '' }, { value: 'edit', name: 'Just the edit', description: '' }],
+  options: [
+    { value: 'both', name: 'Original and edit', description: 'Both are kept.' },
+    { value: 'edit', name: 'Just the edit', description: 'It replaces the original.', warning: 'The original is deleted.' },
+  ],
 }
 const files = { id: 'files', name: 'Files', icon: 'folder', description: 'How photos are stored.', adminOnly: true, settings: [path] }
 const uploads = {
@@ -57,7 +60,7 @@ const savedAs = (value: boolean) => () => Response.json({ settings: [{ sections:
 test('an admin sees every section and setting in the order the API sends them, with a description only for on and off', async () => {
   await openPage([uploads, files])
   assert.deepEqual(shown(), [
-    { head: ['Uploads', 'What is backed up.'], rows: [['Videos', ''], ['BurstsEvery frame.', ''], ['Edits', 'Just the edit']] },
+    { head: ['Uploads', 'What is backed up.'], rows: [['Videos', ''], ['BurstsEvery frame.', ''], ['Edits', 'Just the editOriginal and editBoth are kept.Just the editIt replaces the original.', 'The original is deleted.']] },
     { head: ['Files', 'How photos are stored.'], rows: [['Path', path.value]] },
   ])
 })
@@ -94,6 +97,49 @@ test('a failed save flips the switch back and shows why, until the next change',
 
   await flipVideos(savedAs(false))
   assert.deepEqual([said('status'), said('alert')], [['Saved'], ['']])
+})
+
+const editsButton = () => screen.getByRole('button', { name: /^Edits/ })
+const warning = () => document.querySelector('.settings-row-below')!
+const warningText = () => warning().textContent
+
+async function pickEdits(name: string, answer: () => Response) {
+  const fetch = mock.method(globalThis, 'fetch', () => Promise.resolve().then(answer))
+  fireEvent.click(editsButton())
+  fireEvent.click(screen.getByRole('option', { name }))
+  await settle()
+  return fetch.mock.calls.map(({ arguments: [, init] }) => init?.body)
+}
+
+const editsSavedAs = (value: string) => () => Response.json({ settings: [{ sections: [{ ...uploads, settings: [{ ...edits, value }] }] }] })
+
+test('picking an option saves its value', async () => {
+  await openPage([uploads])
+  assert.deepEqual(await pickEdits('Original and edit', editsSavedAs('both')), [JSON.stringify({ settings: [{ key: 'edits', value: 'both' }] })])
+  assert.equal(editsButton().textContent, 'Original and edit')
+  assert.deepEqual(texts('[role="status"]', editsButton().closest('.settings-row')!), ['Saved', ''])
+})
+
+test("the chosen option's warning shows under the row in a live region that was already there, and the others show none", async () => {
+  await openPage([uploads])
+  const region = warning().firstElementChild
+  assert.equal(warningText(), 'The original is deleted.')
+  await pickEdits('Original and edit', editsSavedAs('both'))
+  assert.equal(warningText(), '')
+  await pickEdits('Just the edit', editsSavedAs('edit'))
+  assert.equal(warningText(), 'The original is deleted.')
+  assert.ok(warning().firstElementChild === region && region?.getAttribute('role') === 'status')
+})
+
+test("a failed pick goes back to the old option and to its warning or none", async () => {
+  const fail = () => Response.json({ error: 'The disk is full.' }, { status: 500 })
+  await openPage([uploads])
+  await pickEdits('Original and edit', fail)
+  assert.deepEqual([editsButton().textContent, warningText()], ['Just the edit', 'The original is deleted.'])
+
+  await pickEdits('Original and edit', editsSavedAs('both'))
+  await pickEdits('Just the edit', fail)
+  assert.deepEqual([editsButton().textContent, warningText()], ['Original and edit', ''])
 })
 
 test("someone who isn't an admin doesn't see the sections only admins can change", async () => {

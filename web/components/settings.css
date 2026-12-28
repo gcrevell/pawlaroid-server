@@ -57,6 +57,9 @@ body { --gutter: 16px; }
   text-align: right;
 }
 .settings-row-value > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.settings-row:has(.settings-row-below) { grid-auto-rows: auto; row-gap: 0; }
+.settings-row-below { grid-column: 1 / -1; margin: 0; }
+.settings-row-below > :not(:empty) { margin-top: 12px; }
 .settings-row-value code { font: 14px/1.45 var(--font-mono); letter-spacing: -0.03em; }
 
 @media (width >= 600px) {

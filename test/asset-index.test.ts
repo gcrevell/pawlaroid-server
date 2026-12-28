@@ -76,7 +76,7 @@ test('an asset has the lookup’s shape, with only its stored files', () => with
   addAssetFile(app.db, id, { type: 'photo', sha256: Buffer.alloc(32, 0xab), storedAt: 5 })
   addAssetFile(app.db, id, { type: 'pairedVideo' })
   assert.deepEqual(await (await list()).json(), {
-    assets: [{ cloudId: 'cloud-1', localId: 'local-1', id, modifiedAt: null, files: [{ type: 'photo', sha256: 'ab'.repeat(32) }] }],
+    assets: [{ cloudId: 'cloud-1', localId: 'local-1', id, modifiedAt: null, files: [{ type: 'photo', sha256: 'ab'.repeat(32), isNewest: true }] }],
   })
 }))
 

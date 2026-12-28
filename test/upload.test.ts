@@ -92,7 +92,7 @@ test('a declared photo is stored at its path, and the lookup lists it', async (t
     method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ cloudIds: [], localIds: ['local-1'] }),
   })
   const { assets } = await lookup.json() as { assets: { files: unknown }[] }
-  assert.deepEqual(assets.map((asset) => asset.files), [[{ type: 'photo', sha256 }]])
+  assert.deepEqual(assets.map((asset) => asset.files), [[{ type: 'photo', sha256, isNewest: true }]])
 })
 
 test('sending to a stored photo gets 200 without receiving the body, with the hash in either case', async (t) => {

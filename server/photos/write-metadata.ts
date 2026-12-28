@@ -34,6 +34,15 @@ interface MetadataRow {
 
 // Call this in a turn. A failure is only logged, because the photo itself is stored. Returns false when the disk is full.
 export async function writeMetadata(db: DatabaseSync, photosDir: string, assetId: number): Promise<boolean> {
+  try {
+    return await writeOutdated(db, photosDir, assetId)
+  } catch (err) {
+    log(`Couldn't check the metadata files of photo ${assetId}. ${messageOf(err)} The photo itself is stored.`)
+    return !isDiskFull(err as NodeJS.ErrnoException)
+  }
+}
+
+async function writeOutdated(db: DatabaseSync, photosDir: string, assetId: number): Promise<boolean> {
   const skipped = new Set<string>()
   // The photo can be described again during a write, so what's outdated is checked again after each one.
   const next = () => outdatedMetadata(db, assetId).find(({ path }) => !skipped.has(path))
@@ -104,7 +113,7 @@ async function update(db: DatabaseSync, photosDir: string, assetId: number, { pa
 }
 
 async function mergeInto(file: string, metadata: PhotoMetadata, { takenAt, latitude, longitude }: MetadataRow) {
-  if (!lstatSync(file).isFile()) return undefined
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) return undefined
   const bytes = await readFile(file)
   if (!isUtf8(bytes)) return undefined
   const location = latitude === null || longitude === null ? undefined : { latitude, longitude }
@@ -122,15 +131,17 @@ async function replaceFile(photosDir: string, file: string, text: string): Promi
   await syncFolder(dirname(file))
 }
 
-// Call this in a turn, for a photo's file that was removed. A file Pawlaroid never finished writing may be another app's, so it stays.
+// Call this in a turn, for a photo's file that was removed. A file that Pawlaroid never finished writing, or that isn't XMP anymore, is someone else's, so it stays.
 export async function deleteMetadataOf(db: DatabaseSync, photosDir: string, storedPath: string): Promise<void> {
   const row = db.prepare(`
-    SELECT metadata_files.id, metadata_files.path, content_sha256 IS NOT NULL AS isWritten
+    SELECT metadata_files.id, metadata_files.asset_id AS assetId, metadata_files.path, content_sha256 IS NOT NULL AS isWritten,
+      written_taken_at AS takenAt, written_latitude AS latitude, written_longitude AS longitude
     FROM asset_files JOIN metadata_files ON metadata_files.asset_id = asset_files.asset_id AND file_id = asset_files.id
     WHERE asset_files.path = ?
-  `).get(storedPath) as { id: number, path: string, isWritten: number } | undefined
+  `).get(storedPath) as MetadataRow & { path: string, isWritten: number } | undefined
   if (!row) return
-  if (row.isWritten) await rm(join(photosDir, row.path), { force: true })
+  const file = join(photosDir, row.path)
+  if (row.isWritten && await mergeInto(file, photoMetadata(db, row.assetId), row)) await rm(file, { force: true })
   db.prepare('DELETE FROM metadata_files WHERE id = ?').run(row.id)
 }
 

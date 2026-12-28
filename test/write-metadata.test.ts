@@ -153,6 +153,16 @@ test('with a metadata file for every file, each lists only its own file, and a c
   assert.deepEqual(written.flatMap((name) => favorites(read(name))), ['true', 'true', 'true', 'true'])
 })
 
+test("an upload is stored even if its metadata can't be checked", async (t) => {
+  const { db, describe, put, files } = await startPhotoServer(t)
+  const log = logOf(t)
+  const id = await describe([photo])
+  db.exec('ALTER TABLE metadata_files RENAME TO gone')
+  assert.equal(await put(id, photo), 201)
+  assert.deepEqual(files(), ['1/2026/12/IMG_1234.HEIC'])
+  assert.match(log.join(''), /^Couldn't check the metadata files of photo 1\. no such table: metadata_files\. The photo itself is stored\.\n$/)
+})
+
 test("a photo's file never goes into another photo's metadata file", async (t) => {
   const { save, describe, store, files, read } = await startPhotoServer(t)
   const log = logOf(t)

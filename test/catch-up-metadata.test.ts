@@ -125,19 +125,22 @@ test('a setting that changes while the disk turns out to be full still gets its 
   assert.equal(log.length, 1)
 })
 
-test('the metadata file of an edit that was deleted is deleted, unless Pawlaroid never wrote it', async (t) => {
+test("the metadata file of an edit that was deleted is deleted, unless it's someone else's", async (t) => {
   const { db, photosDir, save, store, write, read, files } = await startPhotoServer(t)
   save('metadataScope', 'file')
-  await store([sentFile('photo', 'original'), sentFile('fullSizePhoto', 'edit 1'), sentFile('fullSizePhoto', 'edit 2')])
-  const edits = files().filter((path) => path.endsWith('_edited.HEIC.xmp') || path.endsWith('_edited-2.HEIC.xmp'))
-  assert.equal(edits.length, 2)
-  // As if Pawlaroid stopped just after it deleted both edits.
+  const names = ['IMG_1234_edited', 'IMG_1234_edited-2', 'IMG_1234_edited-3', 'IMG_1234_edited-4'].map((name) => `1/2026/12/${name}.HEIC.xmp`)
+  await store([sentFile('photo', 'original'), ...names.map((name) => sentFile('fullSizePhoto', name))])
+  assert.ok(names.every((name) => files().includes(name)))
+  const [, sentAgain, unfinished, replaced] = names
+  // As if Pawlaroid stopped just after it deleted the edits, and one was described again since.
   db.exec(`UPDATE asset_files SET removed_at = 2 WHERE type = 'fullSizePhoto'`)
-  db.prepare('UPDATE metadata_files SET content_sha256 = NULL WHERE path = ?').run(edits[1])
-  write(edits[1], 'notes')
+  db.prepare(`UPDATE asset_files SET stored_at = NULL, removed_at = NULL WHERE path || '.xmp' = ?`).run(sentAgain)
+  db.prepare('UPDATE metadata_files SET content_sha256 = NULL WHERE path = ?').run(unfinished)
+  const theirs = read(unfinished)
+  write(replaced, 'notes')
   await catchUpMetadata(db, photosDir)
-  assert.deepEqual(files().filter((path) => path.endsWith('.xmp')), ['1/2026/12/IMG_1234.HEIC.xmp', edits[1]].sort())
-  assert.equal(read(edits[1]), 'notes')
+  assert.deepEqual(files().filter((path) => path.endsWith('.xmp')), ['1/2026/12/IMG_1234.HEIC.xmp', unfinished, replaced].sort())
+  assert.deepEqual([read(unfinished), read(replaced)], [theirs, 'notes'])
   assert.equal(db.prepare('SELECT count(*) AS n FROM metadata_files').get()?.n, 1)
 })
 

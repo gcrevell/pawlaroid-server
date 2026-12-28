@@ -11,6 +11,7 @@ import { HttpError } from './api/http-error.ts'
 import { matchPath } from './api/match-path.ts'
 import { readJson } from './api/read-json.ts'
 import type { Route } from './api/route.ts'
+import { freeBytes as freeBytesOf } from './photos/free-bytes.ts'
 import { defaultSettings } from './settings/default-settings.ts'
 import type { Settings } from './settings/settings.ts'
 import { authenticate } from './sessions/authenticate.ts'
@@ -31,16 +32,18 @@ export interface AppOptions {
   webDir?: string
   setupCode?: string
   now?: () => number
+  freeBytes?: AppContext['freeBytes']
   settings?: Settings
 }
 
 export function createApp(options: AppOptions): (req: IncomingMessage, res: ServerResponse) => void {
-  const { db, photosDir, setupCode, now = Date.now, settings = defaultSettings } = options
+  const { db, photosDir, setupCode, now = Date.now, freeBytes = freeBytesOf, settings = defaultSettings } = options
   const context: AppContext = {
     db,
     photosDir,
     setupCode,
     now,
+    freeBytes,
     settings,
     cookies: sessionCookies(settings),
     signInLimiter: createSignInLimiter(now),

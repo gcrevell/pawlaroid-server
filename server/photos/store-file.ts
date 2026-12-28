@@ -19,13 +19,27 @@ interface FileRow {
   storedAt: number | null
 }
 
-type StoreContext = Pick<AppContext, 'db' | 'photosDir' | 'now'>
+type StoreContext = Pick<AppContext, 'db' | 'photosDir' | 'now' | 'freeBytes'>
+
+const spareBytes = 1024 ** 3
 
 export async function storeFile(req: IncomingMessage, wanted: WantedFile, context: StoreContext): Promise<{ isNew: boolean }> {
-  const { db, photosDir } = context
+  try {
+    return await storeWantedFile(req, wanted, context)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOSPC') throw err
+    throw refusal(507, 'The disk that holds your photos is full. Free up some space on it, then try again.', 'disk_full')
+  }
+}
+
+async function storeWantedFile(req: IncomingMessage, wanted: WantedFile, context: StoreContext): Promise<{ isNew: boolean }> {
+  const { db, photosDir, freeBytes } = context
   const { id, size, storedAt } = findFile(db, wanted)
   if (storedAt !== null) return { isNew: false }
   checkLength(req, size)
+  if (await freeBytes(photosDir) < size + spareBytes) {
+    throw refusal(507, 'The disk that holds your photos needs more free room for this file. Free up some space on it, then try again.', 'not_enough_space')
+  }
   reservePath(db, photosDir, id)
   const received = await receiveFile(req, photosDir, { size, sha256: wanted.sha256 })
   try {

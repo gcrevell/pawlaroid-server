@@ -64,7 +64,7 @@ These are only the settings needed to get the server running.
 
 ### Application settings
 
-All the other settings will be set in the web UI and kept in the database. None of them are built yet; the [roadmap](docs/roadmap.md#application-settings) lists the plans.
+All the other settings are kept in the database and set through the [API](docs/api.md), with a settings page in the web UI to come. The [roadmap](docs/roadmap.md#application-settings) lists what's built and what's planned.
 
 ## Data
 
@@ -105,7 +105,7 @@ To change the database, add a new file to `server/db/migrations/`, numbered afte
 
 ## Roadmap
 
-Uploads, jobs, database backups, encryption and offsite backups are planned, along with the settings that go with them. [docs/roadmap.md](docs/roadmap.md) describes each one.
+Uploads, jobs, database backups, encryption and offsite backups are planned. The upload settings already exist, but nothing uses them until uploads are built. [docs/roadmap.md](docs/roadmap.md) describes each one.
 
 ## License
 

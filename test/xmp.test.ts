@@ -113,11 +113,18 @@ test('text from the phone is escaped, without the characters XML refuses', (t) =
   assert.equal(valueOf(xmp, 'pawlaroid:originalFilename'), 'a &amp; &lt;b&gt; "c" \'d\' 🐾&#13;.HEIC')
 })
 
-test("files that aren't stored, or were removed, aren't listed", (t) => {
+test('a yes or no from the phone is written either way', (t) => {
+  const xmp = xmpOf(t, { favorite: false, hidden: true, representsBurst: false })
+  assert.deepEqual(['favorite', 'hidden', 'representsBurst'].map((name) => valueOf(xmp, `pawlaroid:${name}`)), ['false', 'true', 'false'])
+})
+
+test("the stored files are listed in order, without ones that aren't stored or were removed", (t) => {
   const xmp = xmpOf(t, {}, [
-    { path: '1/kept.HEIC', storedAt: 1 },
-    { path: '1/waiting.MOV', type: 'pairedVideo' },
+    { path: '1/first.HEIC', storedAt: 1 },
+    { path: '1/waiting.HEIC', type: 'alternatePhoto' },
     { path: '1/removed.HEIC', type: 'fullSizePhoto', storedAt: 1, removedAt: 2 },
+    { path: '1/second.MOV', type: 'pairedVideo', storedAt: 1 },
   ])
-  assert.deepEqual(xmp.match(/(?<=<pawlaroid:name>)[^<]+/g), ['kept.HEIC'])
+  assert.deepEqual(xmp.match(/(?<=<pawlaroid:name>)[^<]+/g), ['first.HEIC', 'second.MOV'])
+  assert.match(xmp, /<\/rdf:li>\n {10}<rdf:li /)
 })

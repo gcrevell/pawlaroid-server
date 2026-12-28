@@ -21,10 +21,9 @@ The settings exist and can be saved, but only some are used so far. The Files se
 
 #### Path
 
-The photo path setting exists: it's the path a photo is saved to, including its filename, mixing text with variables such as `{USER_ID}`, `{YYYY}`, `{MM}`, `{DD}` (the capture date) and `{FILENAME}`. Still planned:
+The photo path setting exists: it's the path a photo is saved to, including its filename, mixing text with variables such as `{USER_ID}`, `{YYYY}`, `{MM}`, `{DD}` (the capture date) and `{FILENAME}`. The Settings page has a button for each variable, to click or to drag into the path. Still planned:
 
 * More variables, such as the upload date, the device that uploaded it and the media type
-* A settings page that sets the path by dragging and dropping variables
 * Optional parts of a path, such as a suffix for a duplicate that adds `-(2)` to the second file without putting `-(1)` on the first
 
 #### Other upload settings

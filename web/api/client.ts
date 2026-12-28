@@ -1,6 +1,7 @@
-import type { Device, Info, PairingCode, PairingCodeStatus, SettingsResponse, User } from './types.ts'
+import type { Device, Info, PairingCode, PairingCodeStatus, SettingKey, SettingsResponse, SettingValue, User } from './types.ts'
 
 export class ApiError extends Error {}
+export class UnreachableError extends ApiError {}
 
 const problem = 'Pawlaroid had a problem. Try again.'
 const pairingCodeLifetime = 3 * 60 * 1000
@@ -15,6 +16,16 @@ export function getInfo(signal?: AbortSignal): Promise<Info> {
 
 export function getSettings(signal?: AbortSignal): Promise<SettingsResponse> {
   return get<SettingsResponse>('/api/v1/settings', signal)
+}
+
+export async function saveSetting(key: SettingKey, value: SettingValue, signal?: AbortSignal): Promise<SettingsResponse> {
+  const { body } = await send<SettingsResponse>('/api/v1/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ settings: [{ key, value }] }),
+    signal,
+  })
+  return body
 }
 
 export async function getDevices(signal?: AbortSignal): Promise<Device[]> {
@@ -42,7 +53,7 @@ async function send<T>(path: string, init: RequestInit): Promise<{ body: T; resp
   try {
     response = await fetch(path, init)
   } catch (err) {
-    throw isAbort(err) ? err : new ApiError("Couldn't reach Pawlaroid. Check your connection and try again.")
+    throw isAbort(err) ? err : new UnreachableError("Couldn't reach Pawlaroid. Check your connection and try again.")
   }
   if (response.status === 401) {
     location.assign('/auth/login')

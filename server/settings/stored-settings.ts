@@ -1,9 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { settingDefinitions } from './setting-definitions.ts'
-import type { SettingDefinition } from './setting-definitions.ts'
+import type { SettingDefinition, SettingKey } from './setting-definitions.ts'
 
 type Definitions = typeof settingDefinitions
-type SettingKey = keyof Definitions
 type KeyInScope<Scope extends SettingDefinition['scope']> = {
   [Key in SettingKey]: Definitions[Key]['scope'] extends Scope ? Key : never
 }[SettingKey]

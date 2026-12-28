@@ -1,4 +1,22 @@
 @import "../components/settings.css";
 
+.settings-row:has(.switch) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+.settings-row .switch { margin-block: -7px; padding-block: 7px; }
+
+.setting-name { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+.setting-description { margin: 2px 0 0; color: var(--text-secondary); font-size: 14px; font-weight: 400; line-height: 1.45; text-wrap: pretty; }
+.setting-saved { display: flex; align-items: center; gap: 4px; color: var(--state-success); font-size: 13px; }
+.setting-saved svg { width: 16px; height: 16px; stroke-width: 2.5; }
+.setting-error { margin: 0; color: var(--state-error); font-size: 13px; font-weight: 500; line-height: 1.45; text-wrap: pretty; overflow-wrap: anywhere; }
+.setting-error:not(:empty) { margin-top: 2px; }
+
 .path-segment { display: inline-block; white-space: pre-wrap; }
 .path-variable { white-space: nowrap; }
+
+/* Only the tick, so a long name's row doesn't grow while it shows. */
+@media (width < 360px) { .setting-saved { font-size: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .setting-saved { animation: setting-saved-in 160ms ease-out; }
+  @keyframes setting-saved-in { from { opacity: 0; } }
+}

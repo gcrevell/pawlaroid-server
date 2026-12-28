@@ -20,18 +20,14 @@ export function SettingsSection({ id, name, description, children }: SettingsSec
 }
 
 interface SettingsRowProps {
-  name: string
-  description?: string
+  name: ComponentChildren
   children: ComponentChildren
 }
 
-export function SettingsRow({ name, description, children }: SettingsRowProps) {
+export function SettingsRow({ name, children }: SettingsRowProps) {
   return (
     <div class="settings-row">
-      <dt class="settings-row-name">
-        {name}
-        {description && <p class="settings-row-description">{description}</p>}
-      </dt>
+      <dt class="settings-row-name">{name}</dt>
       <dd class="settings-row-value">{children}</dd>
     </div>
   )

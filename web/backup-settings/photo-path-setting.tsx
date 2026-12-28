@@ -1,11 +1,12 @@
 import type { SettingOfType } from '../api/types.ts'
+import { ColoredPath } from './path-field.tsx'
 import { SettingRow } from './setting-row.tsx'
 
 export function PhotoPathSetting({ setting, disabledReason }: { setting: SettingOfType<'photoPath'>, disabledReason?: string }) {
-  return <SettingRow setting={setting} disabledReason={disabledReason}><code>{String(setting.value).split(/(?<=\/)/).map(pathSegment)}</code></SettingRow>
-}
-
-function pathSegment(segment: string) {
-  const parts = segment.split(/(\{\w+\})/)
-  return <span class="path-segment">{parts.map((part) => part.startsWith('{') ? <span class="path-variable">{part}</span> : part)}</span>
+  const segments = String(setting.value).split(/(?<=\/)/)
+  return (
+    <SettingRow setting={setting} disabledReason={disabledReason}>
+      <code>{segments.map((segment) => <span class="path-segment"><ColoredPath path={segment} /></span>)}</code>
+    </SettingRow>
+  )
 }

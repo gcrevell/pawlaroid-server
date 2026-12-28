@@ -4,6 +4,7 @@ import { signedIn, signedInDevice } from '../server/api/api-request.ts'
 import type { Route } from '../server/api/route.ts'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { createSession, sessionLifetime } from '../server/sessions/sessions.ts'
+import { webDir } from '../server/web-files.ts'
 import { addDevice, addDeviceSession } from './helpers/add-device.ts'
 import { createAccount, sessionToken, signIn } from './helpers/sign-in.ts'
 import { startApp, type StartedApp } from './helpers/start-app.ts'
@@ -18,7 +19,7 @@ const deviceUploadRoutes: Route[] = ['POST', 'PUT'].map((method) => ({ method, p
 
 async function withApp(run: (app: StartedApp, bearerToken: string, cookieToken: string, clock: { t: number }) => Promise<void>): Promise<void> {
   const clock = { t: 0 }
-  const app = await startApp({ routes: [...v1Routes, deviceIdRoute, deviceOnlyRoute, ...deviceUploadRoutes], now: () => clock.t })
+  const app = await startApp({ routes: [...v1Routes, deviceIdRoute, deviceOnlyRoute, ...deviceUploadRoutes], webDir, now: () => clock.t })
   try {
     await createAccount(app)
     const { id } = app.db.prepare(`SELECT id FROM users WHERE username = 'alex'`).get() as { id: number }
@@ -112,11 +113,11 @@ test('signing out with a cookie still clears it', () => withApp(async (app, _bea
   assert.deepEqual(res.headers.getSetCookie(), [cleared])
 }))
 
-test('GET / ignores the header and goes by the cookie alone', () => withApp(async (app, bearer, cookie) => {
-  const res = await get(app, '/', { Authorization: `Bearer ${bearer}` })
+test('GET /dashboard ignores the header and goes by the cookie alone', () => withApp(async (app, bearer, cookie) => {
+  const res = await get(app, '/dashboard', { Authorization: `Bearer ${bearer}` })
   assert.equal(res.status, 302)
   assert.equal(res.headers.get('location'), '/auth/login')
-  assert.equal((await get(app, '/', { Authorization: 'Bearer not-a-session', Cookie: `pawlaroid_session=${cookie}` })).status, 200)
+  assert.equal((await get(app, '/dashboard', { Authorization: 'Bearer not-a-session', Cookie: `pawlaroid_session=${cookie}` })).status, 200)
 }))
 
 function addSession(app: StartedApp): string {

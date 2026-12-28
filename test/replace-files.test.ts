@@ -29,11 +29,37 @@ const edit1 = sentFile('fullSizePhoto', 'edit 1')
 const edit2 = sentFile('fullSizePhoto', 'edit 2')
 const edit3 = sentFile('fullSizePhoto', 'edit 3')
 
-async function setUp(t: TestContext) {
+const changes1 = sentFile('adjustmentData', 'changes 1')
+const video = sentFile('pairedVideo', 'video')
+const editedVideo = sentFile('fullSizePairedVideo', 'edited video')
+
+const day = (number: number) => `2026-12-0${number}T00:00:00Z`
+
+// Holds every delete of a stored file until resume is called.
+function holdDeletes(t: TestContext, photosDir: string) {
+  const { rm } = fs
+  const deleting = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  t.mock.method(fs, 'rm', async (...args: Parameters<typeof rm>) => {
+    if (!String(args[0]).startsWith(incomingDir(photosDir))) {
+      deleting.resolve()
+      await resume.promise
+    }
+    await rm(...args)
+  })
+  syncBuiltinESMExports()
+  t.after(() => {
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
+  })
+  return { deleting: deleting.promise, resume: resume.resolve }
+}
+
+async function setUp(t: TestContext, freeBytes = () => Promise.resolve(Infinity)) {
   const photosDir = mkdtempSync(join(tmpdir(), 'pawlaroid-replace-'))
   openPhotosDir(photosDir)
   const clock = { t: 1000 }
-  const app = await startApp({ routes: v1Routes, photosDir, now: () => clock.t })
+  const app = await startApp({ routes: v1Routes, photosDir, now: () => clock.t, freeBytes })
   t.after(async () => {
     await app.close()
     rmSync(photosDir, { recursive: true, force: true })
@@ -252,7 +278,7 @@ test('a file that cannot be deleted is logged, and the new edit is stored', asyn
   const log = t.mock.method(process.stderr, 'write', () => true)
   await describe([edit2])
   assert.equal(await put(edit2), 201)
-  assert.ok(String(log.mock.calls[0].arguments[0]).startsWith(`Couldn't delete ${path}, which an edit replaced. `))
+  assert.ok(String(log.mock.calls[0].arguments[0]).startsWith(`Couldn't delete ${path}, which an edit or a revert replaced. `))
   assert.deepEqual(db.prepare('SELECT removed_at FROM asset_files ORDER BY id').all().map((row) => row.removed_at), [3000, null])
 })
 
@@ -274,27 +300,214 @@ test('an edit sent again while its old file is being deleted is stored', async (
   save('keepOlderEdits', false)
   await store([edit1])
   await describe([edit2])
-  const { rm } = fs
-  const deleting = Promise.withResolvers<void>()
-  const resume = Promise.withResolvers<void>()
-  t.mock.method(fs, 'rm', async (...args: Parameters<typeof rm>) => {
-    if (!String(args[0]).startsWith(incomingDir(photosDir))) {
-      deleting.resolve()
-      await resume.promise
-    }
-    await rm(...args)
-  })
-  syncBuiltinESMExports()
-  t.after(() => {
-    t.mock.restoreAll()
-    syncBuiltinESMExports()
-  })
+  const { deleting, resume } = holdDeletes(t, photosDir)
   const second = put(edit2)
-  await Promise.race([deleting.promise, second])
+  await Promise.race([deleting, second])
   await describe([edit1])
   const first = put(edit1)
   await Promise.race([first, setTimeout(200)])
-  resume.resolve()
+  resume()
   assert.deepEqual(await Promise.all([second, first]), [201, 201])
   assert.deepEqual(kept(), ['edit 1'])
+})
+
+test('a revert with the original stored removes the edit and its .AAE at once, even if a later edit never arrived', async (t) => {
+  const { save, store, describe, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo, edit1, changes1], day(1))
+  await describe([photo, edit2], day(2))
+  await describe([photo], day(3))
+  assert.deepEqual(kept(), ['original'])
+})
+
+test("a revert leaves another photo's edit alone, even one that is waiting for its own original", async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo, edit1], day(1))
+  const [original, edit, newOriginal] = [sentFile('photo', 'other original'), sentFile('fullSizePhoto', 'other edit'), sentFile('photo', 'other new original')]
+  await describe([original, edit], day(1), 2)
+  assert.equal(await put(edit, edit.content, 2), 201)
+  await describe([photo], day(2))
+  assert.equal(await put(original, original.content, 2), 201)
+  assert.deepEqual(kept(), ['original', 'other edit', 'other original'])
+  await describe([newOriginal], day(2), 2)
+  await store([photo, video], day(3))
+  assert.deepEqual(kept(), ['original', 'other edit', 'other original', 'video'])
+})
+
+test('a reverted Live Photo keeps its edits, a late one too, until both originals are stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  save('edits', 'edit')
+  await store([edit1, changes1], day(1))
+  await describe([edit1, changes1, editedVideo], day(2))
+  await describe([photo, video], day(3))
+  assert.equal(await put(photo), 201)
+  assert.equal(await put(editedVideo), 201)
+  assert.deepEqual(kept(), ['changes 1', 'edit 1', 'edited video', 'original'])
+  assert.equal(await put(video), 201)
+  assert.deepEqual(kept(), ['original', 'video'])
+})
+
+test('a revert that leaves out an original keeps the edit of it until that original is stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  save('edits', 'edit')
+  await describe([photo, sentFile('pairedVideo', 'never sent')], day(1))
+  await store([photo, video], day(1))
+  const other = sentFile('pairedVideo', 'other video')
+  await describe([other], day(1), 2)
+  assert.equal(await put(other, other.content, 2), 201)
+  await store([edit1, changes1, editedVideo], day(2))
+  assert.deepEqual(kept(), ['changes 1', 'edit 1', 'edited video', 'other video'])
+  save('livePhotoVideos', false)
+  await store([photo], day(3))
+  assert.deepEqual(kept(), ['edited video', 'original', 'other video'])
+  await store([photo, video], day(4))
+  assert.deepEqual(kept(), ['original', 'other video', 'video'])
+})
+
+test('an edit that arrives after its revert is not kept once the original is stored', async (t) => {
+  const { save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo], day(1))
+  await describe([photo, edit1], day(2))
+  await describe([photo], day(3))
+  assert.equal(await put(edit1), 201)
+  assert.deepEqual(kept(), ['original'])
+})
+
+test('a description without the edit is no revert when its time is not newer, or while edits are not backed up', async (t) => {
+  for (const [modifiedAt, edits] of [[day(2), 'both'], [null, 'both'], [day(1), 'both'], [day(3), 'original']] as const) {
+    const { save, store, describe, put, kept } = await setUp(t)
+    save('keepOlderEdits', false)
+    await store([edit1], day(2))
+    save('edits', edits)
+    await describe([photo], modifiedAt)
+    save('edits', 'both')
+    assert.equal(await put(photo), 201)
+    await describe([photo], modifiedAt)
+    assert.deepEqual(kept(), ['edit 1', 'original'], `${modifiedAt} ${edits}`)
+  }
+})
+
+test('a reverted edit is removed only if the settings say so when the original is stored', async (t) => {
+  for (const [key, value] of [['keepOlderEdits', true], ['edits', 'original']] as const) {
+    const { save, store, describe, put, kept } = await setUp(t)
+    save('keepOlderEdits', false)
+    await store([edit1], day(1))
+    await describe([photo], day(2))
+    save(key, value)
+    assert.equal(await put(photo), 201)
+    await describe([photo], day(3))
+    assert.deepEqual(kept(), ['edit 1', 'original'])
+    save('keepOlderEdits', false)
+    save('edits', 'both')
+    assert.deepEqual(kept(), ['edit 1', 'original'])
+    await store([photo, video], day(3))
+    assert.deepEqual(kept(), ['original', 'video'])
+  }
+})
+
+test('only a description that is not behind brings a reverted edit back', async (t) => {
+  for (const [modifiedAt, expected] of [[day(3), ['edit 1', 'original']], [day(1), ['original']]] as const) {
+    const { save, store, describe, put, kept } = await setUp(t)
+    save('keepOlderEdits', false)
+    await store([edit1], day(1))
+    await describe([photo], day(2))
+    await describe([photo, edit1], modifiedAt)
+    assert.equal(await put(photo), 201)
+    assert.deepEqual(kept(), expected)
+  }
+})
+
+test('after a revert a new edit is stored, and so is an old one that is sent again', async (t) => {
+  const { save, store, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo, edit1], day(1))
+  await store([photo, edit2], day(2))
+  await store([photo], day(3))
+  assert.deepEqual(kept(), ['original'])
+  await store([photo, edit1], day(1))
+  assert.deepEqual(kept(), ['edit 1', 'original'])
+  await store([photo, edit2], day(4))
+  assert.deepEqual(kept(), ['edit 2', 'original'])
+  await store([photo, edit3], day(5))
+  assert.deepEqual(kept(), ['edit 3', 'original'])
+})
+
+test('a revert answers once its files are deleted, or logged when they cannot be', async (t) => {
+  const { db, photosDir, save, store, describe } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo, edit1], day(1))
+  const path = join(photosDir, db.prepare('SELECT path FROM asset_files WHERE id = 2').get()?.path as string)
+  rmSync(path)
+  mkdirSync(path)
+  const log = t.mock.method(process.stderr, 'write', () => true)
+  await describe([photo], day(2))
+  assert.ok(String(log.mock.calls[0].arguments[0]).startsWith(`Couldn't delete ${path}, which an edit or a revert replaced. `))
+})
+
+test('when the reverted edit cannot be marked as removed, it stays and the description is not saved', async (t) => {
+  t.mock.method(process.stderr, 'write', () => true)
+  const { db, save, store, describe, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo, edit1], day(1))
+  db.exec(`CREATE TRIGGER refuse BEFORE UPDATE OF removed_at ON asset_files WHEN NEW.removed_at > 0 BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+  await assert.rejects(describe([photo], day(2)))
+  assert.deepEqual(kept(), ['edit 1', 'original'])
+  assert.equal(db.prepare('SELECT modified_at FROM assets').get()?.modified_at, Date.parse(day(1)))
+})
+
+test('a reverted edit sent again while its old file is being deleted is stored', async (t) => {
+  const { photosDir, save, store, describe, put, kept } = await setUp(t)
+  save('keepOlderEdits', false)
+  await store([photo, edit1], day(1))
+  const { deleting, resume } = holdDeletes(t, photosDir)
+  const revert = describe([photo], day(2))
+  await Promise.race([deleting, revert])
+  await describe([photo, edit1], day(3))
+  const again = put(edit1)
+  await Promise.race([again, setTimeout(200)])
+  resume()
+  await revert
+  assert.equal(await again, 201)
+  assert.deepEqual(kept(), ['edit 1', 'original'])
+})
+
+test('a reverted edit that is stored again before its delete has its turn stays', async (t) => {
+  const checking = Promise.withResolvers<void>()
+  const finishCheck = Promise.withResolvers<void>()
+  let isHeld = false
+  const { db, photosDir, save, store, describe, put, kept } = await setUp(t, async () => {
+    if (isHeld) {
+      isHeld = false
+      checking.resolve()
+      await finishCheck.promise
+    }
+    return Infinity
+  })
+  save('keepOlderEdits', false)
+  await store([photo], day(1))
+  await describe([edit2], day(1), 2)
+  await put(edit2, edit2.content, 2)
+  await describe([edit3], day(2), 2)
+  await describe([photo, edit1], day(2))
+
+  isHeld = true
+  const slow = put(edit1)
+  await checking.promise
+  assert.equal(await put(edit1), 201)
+  const { deleting, resume } = holdDeletes(t, photosDir)
+  const other = put(edit3, edit3.content, 2)
+  await Promise.race([deleting, other])
+  finishCheck.resolve()
+  await setTimeout(200)
+  const revert = describe([photo], day(3))
+  await t.waitFor(() => assert.equal(db.prepare('SELECT count(*) AS n FROM asset_files WHERE removed_at IS NOT NULL AND asset_id = 1').get()?.n, 1), { timeout: 20_000 })
+  await describe([photo, edit1], day(4))
+  resume()
+  assert.deepEqual(await Promise.all([other, slow]), [201, 201])
+  await revert
+  assert.deepEqual(kept(), ['edit 1', 'edit 3', 'original'])
 })

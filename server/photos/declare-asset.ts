@@ -1,14 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { AssetFields } from '../api/asset-fields.ts'
+import { originalOf, outdated, revertEdits } from './replace-files.ts'
 import { saveAsset, type SavedAsset } from './save-asset.ts'
 
 type DeclaredFile = AssetFields['files'][number]
 
-// The declared_at of a file that only a device behind the others has described. It ranks below every real time.
-export const outdated = 0
-
 export interface DeclaredAsset extends SavedAsset {
   missing: DeclaredFile[]
+  // The paths of the edits that this description reverted, for deleteInTurn.
+  removed: string[]
 }
 
 export function declareAsset(db: DatabaseSync, userId: number, deviceId: number, fields: AssetFields, now: number): DeclaredAsset {
@@ -21,8 +21,10 @@ export function declareAsset(db: DatabaseSync, userId: number, deviceId: number,
       const isStored = declareFile(db, asset.id, file, declaredAt)
       if (!isStored) missing.push(file)
     }
+    const isRevert = asset.isNewer && !fields.files.some(({ type }) => originalOf.has(type))
+    const removed = isRevert ? revertEdits(db, { userId, assetId: asset.id }, now) : []
     db.exec('COMMIT')
-    return { ...asset, missing }
+    return { ...asset, missing, removed }
   } catch (err) {
     if (db.isTransaction) db.exec('ROLLBACK')
     throw err
@@ -49,7 +51,8 @@ function declareFile(db: DatabaseSync, assetId: number, { type, originalFilename
       original_filename = excluded.original_filename,
       uti = excluded.uti,
       size = iif(stored_at IS NULL, excluded.size, size),
-      declared_at = max(declared_at, excluded.declared_at)
+      declared_at = max(declared_at, excluded.declared_at),
+      reverted_at = iif(excluded.declared_at > declared_at, NULL, reverted_at)
     RETURNING stored_at
   `).get({ ...file, originalFilename, uti, size, declaredAt }) as { stored_at: number | null }
   return storedAt !== null

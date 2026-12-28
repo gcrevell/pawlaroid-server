@@ -68,6 +68,7 @@ async function setUp(t: TestContext, freeBytes = () => Promise.resolve(Infinity)
   db.exec(`INSERT INTO users (id, username, created_at) VALUES (${alex}, 'alex', 0), (${sam}, 'sam', 0)`)
   const headers = { Authorization: `Bearer ${addDeviceSession(db, alex, addDevice(db, alex), 0)}` }
   const save = (key: SettingKey, value: SettingValue, userId = alex) => storeSettings(db, userId, [{ key, value }], 0)
+  save('metadataFormat', 'off')
 
   // Each description comes a second after the one before, and the first photo described has to be photo 1.
   const describe = async (files: SentFile[], modifiedAt: string | null = null, id = 1) => {

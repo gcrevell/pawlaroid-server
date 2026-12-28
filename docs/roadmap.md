@@ -6,16 +6,15 @@ Little of this is built yet. It's what Pawlaroid is heading toward, roughly in o
 
 The main feature: the iOS and iPadOS app uploads photos to the server. The server stores photos sent through the [API](api.md) already. Every upload is auditable, so you can see which device uploaded a photo, and when. Where uploads are saved, and what they're named, is set in the [upload settings](#upload-settings).
 
-Optional:
+Each stored photo has a [metadata file](../README.md#metadata-files) next to it, unless that's turned off. Still planned, and optional:
 
-* Metadata files -- A metadata file saved next to each original
 * Checksums -- A checksum kept for each file, with an error reported when one no longer matches
 
 ## Application settings
 
 Apart from the launch settings in `settings.json`, the server's settings are kept in the database. They can be listed and saved through the [API](api.md), and the web UI's Settings page lists and changes them.
 
-The settings exist and can be saved, but only some are used so far. The Files settings are the photo path and the largest file the server accepts, which only an admin changes and which apply to every account. Of the per-account ones, Edits and Keep older edits decide what the server deletes once a new edit is stored or a photo is reverted. The other Uploads settings and the Sync ones aren't used yet.
+The settings exist and can be saved, but only some are used so far. The Files settings are the photo path, the largest file the server accepts and the metadata files, which only an admin changes and which apply to every account. Of the per-account ones, Edits and Keep older edits decide what the server deletes once a new edit is stored or a photo is reverted. The other Uploads settings and the Sync ones aren't used yet.
 
 ### Upload settings
 
@@ -30,8 +29,6 @@ The photo path setting exists: it's the path a photo is saved to, including its 
 
 Planned:
 
-* External metadata
-  * Saved in a file next to the media file, like `{filename}.ext`
 * Duplicate check
   * Filename only
   * Metadata

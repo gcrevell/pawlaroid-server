@@ -31,6 +31,7 @@ async function withPhone(run: (phone: Phone) => Promise<void>): Promise<void> {
   const app = await startApp({ routes: v1Routes, now: () => clock.t })
   try {
     await createAccount(app)
+    storeSettings(app.db, 1, [{ key: 'metadataFormat', value: 'off' }], 0)
     const { id } = app.db.prepare('SELECT id FROM users').get() as { id: number }
     const token = addDeviceSession(app.db, id, addDevice(app.db, id), 0)
     const send: Phone['send'] = (files, headers = { Authorization: `Bearer ${token}` }) => fetch(`${app.base}/api/v1/assets`, {

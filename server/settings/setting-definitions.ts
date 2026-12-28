@@ -42,6 +42,13 @@ export const settingDefinitions = {
     scope: 'server', type: 'number', default: 50 * gibibyte, min: gibibyte, step: 10 * gibibyte, unit: 'bytes', name: 'Largest file',
     description: 'The server refuses anything bigger.',
   },
+  metadataFormat: {
+    scope: 'server', type: 'dropdown', default: 'xmp', name: 'Metadata files', description: "A file next to each photo with its date, location and other details.",
+    options: [
+      { value: 'off', name: 'Off', description: 'No new files, and the ones already there stay' },
+      { value: 'xmp', name: 'XMP', description: "Immich and PhotoPrism read a photo's date and location from it" },
+    ],
+  },
   livePhotoVideos: { scope: 'account', type: 'boolean', default: true, name: 'Live Photo videos' },
   rawWithJpeg: {
     scope: 'account', type: 'boolean', default: true, name: 'RAW alongside JPEG',
@@ -98,7 +105,7 @@ interface SettingSection {
 export const settingSections: readonly SettingSection[] = [
   {
     id: 'files', name: 'Files', icon: 'folder', description: 'How the server stores photos from every account.', adminOnly: true,
-    settings: ['photoPath', 'maxFileSizeBytes'],
+    settings: ['photoPath', 'maxFileSizeBytes', 'metadataFormat'],
   },
   {
     id: 'uploads', name: 'Uploads', icon: 'upload', description: 'What every device on your account backs up. Turning a type off only stops new uploads.',

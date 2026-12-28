@@ -10,6 +10,7 @@ import { test, type TestContext } from 'node:test'
 import { setTimeout } from 'node:timers/promises'
 import { v1Routes } from '../server/api/v1/routes.ts'
 import { incomingDir, openPhotosDir } from '../server/photos/photos-dir.ts'
+import { storeSettings } from '../server/settings/stored-settings.ts'
 import { addAsset, addAssetFile, type AssetFileOptions } from './helpers/add-asset.ts'
 import { addDevice, addDeviceSession } from './helpers/add-device.ts'
 import { fileHandlePrototype } from './helpers/file-handle.ts'
@@ -38,6 +39,7 @@ async function setUp(t: TestContext) {
   })
   const { db } = app
   db.exec(`INSERT INTO users (id, username, created_at) VALUES (${alex}, 'alex', 0), (${sam}, 'sam', 0)`)
+  storeSettings(db, alex, [{ key: 'metadataFormat', value: 'off' }], 0)
   const deviceId = addDevice(db, alex)
   const headers = { Authorization: `Bearer ${addDeviceSession(db, alex, deviceId, 0)}` }
   const assetId = addAsset(db, alex, { deviceId, localId: 'local-1' })
